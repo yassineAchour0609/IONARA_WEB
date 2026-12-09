@@ -8,6 +8,10 @@ const app = require('./app');
 const PORT = process.env.PORT || 5000;
 
 function startServer() {
+  const admins = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim()).filter(Boolean);
+  console.log(admins.length
+    ? `Admin panel: ${admins.length} email(s) in ADMIN_EMAILS become administrators when they sign in.`
+    : 'Admin panel: ADMIN_EMAILS is empty in backend/.env, so nobody is promoted to admin automatically.');
   app.listen(PORT, '127.0.0.1', () => console.log(`IONARA API ready on http://127.0.0.1:${PORT}`));
 }
 
