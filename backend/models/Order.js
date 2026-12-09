@@ -38,7 +38,17 @@ function fromRow(row, items = [], accounts = []) {
     updatedAt: row.updated_at,
     deliveredAccounts: accounts,
   };
-  if (row.online_provider) {
+  if (row.online_provider === 'usdt_trc20') {
+    order.cryptoPayment = {
+      network: 'TRC20',
+      token: 'USDT',
+      address: row.crypto_address || '',
+      amount: Number(row.total),
+      status: row.online_status || 'awaiting',
+      txHash: row.online_reference || undefined,
+      paidAt: row.online_paid_at || undefined,
+    };
+  } else if (row.online_provider) {
     order.onlinePayment = {
       provider: row.online_provider,
       reference: row.online_reference || undefined,
@@ -119,6 +129,7 @@ const FIELDS = {
   onlineAmountMillimes: 'online_amount_millimes',
   onlineStartedAt: 'online_started_at',
   onlinePaidAt: 'online_paid_at',
+  cryptoAddress: 'crypto_address',
 };
 async function updateWhere(where, whereParams, updates) {
   const keys = Object.keys(updates).filter(k => FIELDS[k]);

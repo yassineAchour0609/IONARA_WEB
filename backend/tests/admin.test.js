@@ -127,6 +127,25 @@ test('the Google client ID can be set from the admin panel', async () => {
   assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, '');
 });
 
+test('TRC20 wallet and Konnect card keys can be set from the admin panel; keys are never sent back', async () => {
+  await admin.put('/api/admin/settings').send({ trc20Address: '0x1234' }).expect(400);
+  await customer.put('/api/admin/settings').send({ trc20Address: 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf' }).expect(403);
+  await admin.put('/api/admin/settings').send({ trc20Address: 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf' }).expect(200);
+  let config = (await request(app).get('/api/payments/config').expect(200)).body;
+  assert.equal(config.trc20.address, 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf');
+  const saved = (await admin.put('/api/admin/settings').send({ konnectApiKey: 'secret-api-key-123', konnectWalletId: '5f7a209aeb3f76490ac4a3d1', konnectEnv: 'sandbox' }).expect(200)).body.settings;
+  assert.equal(saved.konnectApiKeySet, true);
+  assert.equal(JSON.stringify(saved).includes('secret-api-key-123'), false);
+  assert.equal(saved.trc20Address, 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf'); // untouched by a partial update
+  config = (await request(app).get('/api/payments/config').expect(200)).body;
+  assert.equal(config.enabled, true);
+  assert.equal(config.provider, 'konnect');
+  await admin.put('/api/admin/settings').send({ konnectApiKey: '', konnectWalletId: '', trc20Address: '' }).expect(200);
+  config = (await request(app).get('/api/payments/config').expect(200)).body;
+  assert.equal(config.enabled, false);
+  assert.equal(config.trc20.enabled, false);
+});
+
 test('uploaded product images are stored and served', async () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await admin.post('/api/admin/images').send({ dataUrl: 'data:text/html;base64,PGgxPg==' }).expect(400);

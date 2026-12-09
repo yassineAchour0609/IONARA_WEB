@@ -122,3 +122,7 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- USDT (TRC20) payments: receiving wallet at order time; one blockchain transaction can pay one order only.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS crypto_address VARCHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_trc20_tx ON orders (online_reference) WHERE online_provider = 'usdt_trc20';

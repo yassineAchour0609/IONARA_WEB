@@ -21,7 +21,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [promoCode, setPromoCode] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [config, setConfig] = useState({ googleClientId: '', contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
-  const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null }>({ enabled: false, provider: null });
+  const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null; trc20: { enabled: boolean; address: string | null } }>({ enabled: false, provider: null, trc20: { enabled: false, address: null } });
   const t = (key: MessageKey): string => dictionaries[locale][key];
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
@@ -65,7 +65,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     refreshUser();
     refreshCatalog();
     api<typeof config>('/config').then(c => setConfig(old => ({ ...old, ...c }))).catch(() => {});
-    api<{ enabled: boolean; provider: string | null }>('/payments/config').then(setOnlinePayment).catch(() => {});
+    api<typeof onlinePayment>('/payments/config').then(c => setOnlinePayment({ ...c, trc20: c.trc20 || { enabled: false, address: null } })).catch(() => {});
   }, [refreshCatalog, refreshUser]);
   useEffect(() => {
     // Return from the payment gateway: ?payment=success|failed&order=ION-...

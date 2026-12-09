@@ -116,6 +116,7 @@ export interface Order {
   giftMessage?: string;
   pointsAwarded?: number;
   onlinePayment?: { provider?: string; status?: string };
+  cryptoPayment?: { network: 'TRC20'; token: 'USDT'; address: string; amount: number; status: string; txHash?: string; paidAt?: string };
   customer?: { name: string; email: string; phone: string };
   createdAt?: string;
   items: { productId: string; title: string; quantity: number; price: number }[];

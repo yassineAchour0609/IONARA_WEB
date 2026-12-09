@@ -5,15 +5,15 @@ const { getProvider, publicUrl } = require('./index');
 
 const LIFESPAN_MINUTES = 20;
 
-function requireProvider() {
-  const provider = getProvider();
+async function requireProvider() {
+  const provider = await getProvider();
   if (!provider) throw new ApiError(503, 'PAYMENT_UNAVAILABLE');
   return provider;
 }
 
 // Starts (or reuses) a hosted payment session for an unpaid TND order and returns the gateway link.
 async function startPayment(order) {
-  const provider = requireProvider();
+  const provider = await requireProvider();
   if (order.paymentStatus === 'paid') throw new ApiError(409, 'ALREADY_PAID');
   if (order.status === 'cancelled' || order.currency !== 'TND') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const amountMillimes = Math.round(order.total * 1000);

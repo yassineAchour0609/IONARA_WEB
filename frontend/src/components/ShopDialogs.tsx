@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound } from 'lucide-react';
+import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, ShieldAlert, CreditCard } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -22,7 +22,8 @@ const PAY_LABEL_KEYS: Record<string, MessageKey> = {
   crypto: 'payCrypto',
   redotpay: 'payRedotpay',
   manual: 'payManual',
-  online: 'payOnline',
+  online: 'payCard',
+  usdt_trc20: 'payTrc20',
 };
 
 // Starts a hosted payment session for the order and sends the browser to the gateway page.
@@ -159,6 +160,46 @@ function DeliveryTrackerSteps({ order }: { order: Order }) {
   </div>;
 }
 
+// USDT on TRON: shows where and how much to send, then checks the transaction hash on the blockchain.
+function CryptoPayment({ order, onUpdate }: { order: Order; onUpdate: (order: Order) => void }) {
+  const s = useShop();
+  const [txHash, setTxHash] = useState(order.cryptoPayment?.txHash || '');
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<MessageKey | null>(order.cryptoPayment?.status === 'amount_mismatch' ? 'trc20AmountLow' : null);
+  const crypto = order.cryptoPayment;
+  if (!crypto) return null;
+  const amount = crypto.amount.toFixed(2);
+  function copy(value: string) {
+    try { navigator.clipboard?.writeText(value); } catch {}
+    s.setToast(s.t('copied'));
+  }
+  async function verify(e: FormEvent) {
+    e.preventDefault();
+    if (!txHash.trim()) return;
+    setChecking(true); setResult(null);
+    try {
+      const res = await api<{ order: Order; verified: boolean }>('/orders/' + encodeURIComponent(order.orderNumber) + '/crypto', { txHash: txHash.trim() });
+      onUpdate(res.order);
+      setResult(res.verified ? 'trc20Paid' : res.order.cryptoPayment?.status === 'amount_mismatch' ? 'trc20AmountLow' : 'trc20NotFound');
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setChecking(false); }
+  }
+  if (order.paymentStatus === 'paid') return <p className="notice crypto-paid"><CheckCircle2 size={16} className="accent" /> {s.t('trc20Paid')}</p>;
+  return <div className="crypto-pay">
+    <strong><Coins size={16} className="accent" /> {s.t('trc20Title')}</strong>
+    <div className="crypto-row"><small>{s.t('trc20Network')}</small><span className="crypto-network">TRON · TRC20 · USDT</span></div>
+    <div className="crypto-row"><small>{s.t('trc20Amount')}</small><button type="button" className="crypto-copy" onClick={() => copy(amount)} dir="ltr"><code>{amount} USDT</code><Copy size={14} /></button></div>
+    <div className="crypto-row"><small>{s.t('trc20Address')}</small><button type="button" className="crypto-copy" onClick={() => copy(crypto.address)} dir="ltr"><code>{crypto.address}</code><Copy size={14} /></button></div>
+    <p className="crypto-warning"><ShieldAlert size={15} />{s.t('trc20Warning')}</p>
+    <form className="form-stack" onSubmit={verify}>
+      <label>{s.t('trc20TxLabel')}<input dir="ltr" value={txHash} maxLength={70} placeholder="e.g. 4f1c…a9" onChange={e => setTxHash(e.target.value)} /></label>
+      <small>{s.t('trc20TxHint')}</small>
+      <button className="button primary" disabled={checking || !txHash.trim()}>{s.t(checking ? 'trc20Checking' : 'trc20Verify')}</button>
+    </form>
+    {result && <p role="status" className={result === 'trc20Paid' ? 'notice' : 'error'}>{s.t(result)}</p>}
+  </div>;
+}
+
 function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPhone?: string }) {
   const s = useShop();
   const [order, setOrder] = useState(initialOrder);
@@ -227,8 +268,9 @@ function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPh
       </div>)}
       <p className="muted">{s.t('deliveredAccountsHint')}</p>
     </div>}
-    {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}>{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
-    {order.paymentMethod !== 'online' && <form className="promo-form" onSubmit={savePaymentProof}>
+    {order.cryptoPayment && !guestPhone && <CryptoPayment order={order} onUpdate={setOrder} />}
+    {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}><CreditCard size={17} />{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
+    {order.paymentMethod !== 'online' && !(order.cryptoPayment && !guestPhone) && <form className="promo-form" onSubmit={savePaymentProof}>
       <input aria-label={s.t('paymentProofLabel')} placeholder={s.t('paymentProofHint')} value={proof} maxLength={200} onChange={e => setProof(e.target.value)} />
       <button className="button secondary" disabled={savingProof}>{s.t('saveProof')}</button>
     </form>}
@@ -246,9 +288,19 @@ function Checkout() {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [isGift, setIsGift] = useState(false);
-  const onlineAvailable = s.onlinePayment.enabled && s.currency === 'TND';
-  const [payMethod, setPayMethod] = useState(onlineAvailable ? 'online' : 'd17');
-  const payingOnline = payMethod === 'online' && onlineAvailable;
+  const cardAvailable = s.onlinePayment.enabled;
+  const trc20Available = s.onlinePayment.trc20.enabled;
+  const [chosenMethod, setPayMethod] = useState(cardAvailable && s.currency === 'TND' ? 'online' : 'd17');
+  // If the customer changes the currency in the header afterwards, fall back to a manual method.
+  const payMethod = (chosenMethod === 'online' && (!cardAvailable || s.currency !== 'TND')) || (chosenMethod === 'usdt_trc20' && (!trc20Available || s.currency !== 'USD')) ? 'd17' : chosenMethod;
+  const payingOnline = payMethod === 'online' && cardAvailable && s.currency === 'TND';
+  const payingTrc20 = payMethod === 'usdt_trc20' && trc20Available && s.currency === 'USD';
+  // Card payments are charged in TND and USDT is pegged to the dollar, so picking one switches the currency.
+  function choosePayment(method: string) {
+    setPayMethod(method);
+    if (method === 'online' && s.currency !== 'TND') s.setCurrency('TND');
+    if (method === 'usdt_trc20' && s.currency !== 'USD') s.setCurrency('USD');
+  }
   const defaultPlayerAccount = s.lines.map(l => l.playerAccount).filter(Boolean).join(' | ');
   const primaryAccountField = s.lines[0]?.product?.accountField;
   const playerFieldLabel = s.t(playerFieldKeyFor(primaryAccountField));
@@ -283,7 +335,7 @@ function Checkout() {
       const result = await api<{ order: Order }>('/orders', { ...body, requestId });
       s.clearCart();
       try { sessionStorage.removeItem('ionara_order_attempt'); } catch {}
-      if (result.order.paymentMethod === 'online') {
+      if (result.order.paymentMethod === 'online' && result.order.paymentStatus !== 'paid') {
         try { await redirectToPayment(result.order.orderNumber); return; }
         catch (err) { s.setToast(s.errorText(err)); }
       }
@@ -295,8 +347,17 @@ function Checkout() {
     <label>{s.t('email')}<input type="email" value={s.user?.email || ''} readOnly dir="ltr" /></label>
     <div><label>{s.t('phone')}<input name="phone" type="tel" autoComplete="tel" placeholder="+216 XX XXX XXX" required maxLength={24} aria-describedby="phone-hint" dir="ltr" /></label><small id="phone-hint">{s.t('phoneHint')}</small></div>
     <label>{playerFieldLabel}<input name="playerAccount" maxLength={160} defaultValue={defaultPlayerAccount} placeholder={playerFieldLabel} /></label>
-    <label>{s.t('paymentMethod')}<select name="paymentMethod" value={payMethod === 'online' && !onlineAvailable ? 'd17' : payMethod} onChange={e => setPayMethod(e.target.value)}>
-      {onlineAvailable && <option value="online">{s.t('payOnline')}</option>}
+    {(cardAvailable || trc20Available) && <div className="pay-quick" role="group" aria-label={s.t('paymentMethod')}>
+      {cardAvailable && <button type="button" className={payMethod === 'online' ? 'pay-quick-option active' : 'pay-quick-option'} aria-pressed={payMethod === 'online'} onClick={() => choosePayment('online')}>
+        <img src="/assets/payments/visa.svg" alt="" width="34" height="22" /><span>{s.t('payCard')}</span>
+      </button>}
+      {trc20Available && <button type="button" className={payMethod === 'usdt_trc20' ? 'pay-quick-option active' : 'pay-quick-option'} aria-pressed={payMethod === 'usdt_trc20'} onClick={() => choosePayment('usdt_trc20')}>
+        <img src="/assets/payments/crypto.svg" alt="" width="22" height="22" /><span>{s.t('payTrc20')}</span>
+      </button>}
+    </div>}
+    <label>{s.t('paymentMethod')}<select name="paymentMethod" value={payMethod} onChange={e => choosePayment(e.target.value)}>
+      {cardAvailable && <option value="online">{s.t('payCard')}</option>}
+      {trc20Available && <option value="usdt_trc20">{s.t('payTrc20')}</option>}
       <option value="d17">{s.t('payD17')}</option>
       <option value="flouci">{s.t('payFlouci')}</option>
       <option value="wafacash">{s.t('payWafacash')}</option>
@@ -306,7 +367,7 @@ function Checkout() {
       <option value="crypto">{s.t('payCrypto')}</option>
       <option value="redotpay">{s.t('payRedotpay')}</option>
     </select></label>
-    {!payingOnline && <div><label>{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label><small>{s.t('paymentProofHint')}</small></div>}
+    {!payingOnline && !payingTrc20 && <div><label>{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label><small>{s.t('paymentProofHint')}</small></div>}
     <label>{s.t('confirmationChannel')}<select name="confirmationChannel" defaultValue="whatsapp">
       <option value="whatsapp">{s.t('channelWhatsapp')}</option>
       <option value="instagram">{s.t('channelInstagram')}</option>
@@ -320,8 +381,10 @@ function Checkout() {
     </div>}
     <div><label>{s.t('orderNotes')}<input name="notes" maxLength={300} placeholder={s.t('orderNotesHint')} aria-describedby="notes-hint" /></label><small id="notes-hint">{s.t('orderNotesHint')}</small></div>
     {payingOnline
-      ? <div className="notice"><strong>{s.t('payOnline')}</strong><p>{s.t('payOnlineInfo')}</p></div>
-      : <div className="notice"><strong>{s.t('manual')}</strong><p>{s.t('manualInfo')}</p></div>}<Totals />
+      ? <div className="notice"><strong>{s.t('payCard')}</strong><p>{s.t('payCardInfo')}</p><small>{s.t('payInTnd')}</small></div>
+      : payingTrc20
+        ? <div className="notice"><strong>{s.t('payTrc20')}</strong><p>{s.t('payTrc20Info')}</p><small>{s.t('payInUsd')}</small></div>
+        : <div className="notice"><strong>{s.t('manual')}</strong><p>{s.t('manualInfo')}</p></div>}<Totals />
     <label className="terms-check"><input type="checkbox" name="acceptTerms" required /><span>{s.t('acceptTerms')}</span></label>
     <details className="checkout-legal">
       <summary className="text-link">{s.t('legalLink')}</summary>
