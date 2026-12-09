@@ -147,7 +147,7 @@ export function CartPage() {
           <PromoBox />
           <Totals />
           {s.missingPrice && <p className="notice">{s.t('PRICE_UNAVAILABLE')}</p>}
-          <button type="button" className="button primary full-width co-cta" disabled={s.missingPrice} onClick={() => s.user ? router.push('/paiement') : s.setModal('auth')}>
+          <button type="button" className="button primary full-width co-cta" disabled={s.missingPrice} onClick={() => s.user ? router.push('/paiement') : s.openAuth()}>
             {s.user ? <><LockKeyhole size={17} />{s.t('goToPayment')}</> : s.t('login')}
           </button>
           {!s.user && <p className="muted co-small">{s.t('signInRequired')}</p>}
@@ -271,7 +271,7 @@ export function CheckoutPage() {
         <h1 className="sr-only">{s.t('checkoutTitle')}</h1>
         {s.user
           ? <div className="co-bar"><span className="co-bar-label"><Mail size={16} />{s.t('deliveredTo')}</span><strong dir="ltr">{s.user.email}</strong><button type="button" className="text-link" onClick={() => s.setModal('account')}>{s.t('account')}</button></div>
-          : <div className="co-bar co-bar-login"><span><LockKeyhole size={16} />{s.t('loginToPay')}</span><button type="button" className="button primary" onClick={() => s.setModal('auth')}>{s.t('login')}</button></div>}
+          : <div className="co-bar co-bar-login"><span><LockKeyhole size={16} />{s.t('loginToPay')}</span><button type="button" className="button primary" onClick={() => s.openAuth()}>{s.t('login')}</button></div>}
 
         <div className="co-block">
           <h2>{s.t('yourDetails')}</h2>

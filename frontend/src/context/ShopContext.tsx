@@ -5,6 +5,7 @@ import { dictionaries, intlLocale, type Locale, type MessageKey } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import type { CartItem, CurrencyCode, Product, User } from '@/types';
 
+export type AuthView = 'login' | 'register' | 'forgot' | 'reset';
 const itemKey = (i: { slug: string; planId?: string; region?: string }) => [i.slug, i.planId, i.region].filter(Boolean).join(':');
 
 function useStore(initialLocale: Locale, initialCatalog: Product[]) {
@@ -20,7 +21,10 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [toast, setToast] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [config, setConfig] = useState({ googleClientId: '', contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
+  const [authView, setAuthView] = useState<AuthView>('login');
+  const [resetToken, setResetToken] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [config, setConfig] = useState({ googleClientId: '', discordEnabled: false, turnstileSiteKey: '', passwordReset: false, contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
   const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null; trc20: { enabled: boolean; address: string | null } }>({ enabled: false, provider: null, trc20: { enabled: false, address: null } });
   const t = (key: MessageKey): string => dictionaries[locale][key];
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
@@ -68,6 +72,21 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     api<typeof onlinePayment>('/payments/config').then(c => setOnlinePayment({ ...c, trc20: c.trc20 || { enabled: false, address: null } })).catch(() => {});
   }, [refreshCatalog, refreshUser]);
   useEffect(() => {
+    // Links that land on the shop: password reset e-mail (?reset=…) and the Discord sign-in return (?auth=… / ?auth_error=…).
+    const params = new URLSearchParams(window.location.search);
+    const reset = params.get('reset'), auth = params.get('auth'), authFailure = params.get('auth_error');
+    if (!reset && !auth && !authFailure) return;
+    for (const key of ['reset', 'auth', 'auth_error']) params.delete(key);
+    window.history.replaceState(null, '', window.location.pathname + (params.size ? '?' + params : '') + window.location.hash);
+    // Applied after the first render so the dialog opens over the hydrated page.
+    queueMicrotask(() => {
+      if (reset && /^[0-9a-f]{64}$/.test(reset)) { setResetToken(reset); setAuthView('reset'); setAuthError(''); setModal('auth'); }
+      else if (auth === 'discord') { refreshUser(); setToast(t('discordWelcome')); }
+      else if (authFailure) { setAuthView('login'); setAuthError(authFailure in dictionaries.fr ? authFailure : 'DISCORD_AUTH_FAILED'); setModal('auth'); }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
     // Return from the payment gateway: ?payment=success|failed&order=ION-...
     const params = new URLSearchParams(window.location.search);
     const result = params.get('payment'), orderNumber = params.get('order');
@@ -99,7 +118,8 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     document.documentElement.dir = value === 'ar' ? 'rtl' : 'ltr';
     router.refresh();
   }
-  const close = useCallback(() => { setModal(null); setProduct(null); }, []);
+  const close = useCallback(() => { setModal(null); setProduct(null); setAuthError(''); }, []);
+  const openAuth = useCallback((view: AuthView = 'login') => { setAuthView(view); setAuthError(''); setModal('auth'); }, []);
   const openCart = useCallback(() => { setModal(null); setProduct(null); router.push('/panier'); }, [router]);
   const add = (p: Product, planId?: string, playerAccount?: string, region?: string) => {
     const regionId = p.regions?.length ? (p.regions.some(r => r.id === region) ? region : p.defaultRegion || p.regions[0].id) : undefined;
@@ -159,7 +179,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   async function logout() {
     try { await api('/auth/logout', {}); setUser(null); close(); } catch (error) { setToast(errorText(error)); }
   }
-  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, openCart, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
+  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, openAuth, authView, setAuthView, resetToken, authError, setAuthError, openCart, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
 }
 type Shop = ReturnType<typeof useStore>;
 const Context = createContext<Shop | null>(null);

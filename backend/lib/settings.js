@@ -10,6 +10,18 @@ const KEYS = {
   konnectApiKey: { key: 'konnect_api_key', env: 'KONNECT_API_KEY', secret: true },
   konnectWalletId: { key: 'konnect_wallet_id', env: 'KONNECT_WALLET_ID' },
   konnectEnv: { key: 'konnect_env', env: 'KONNECT_ENV' },
+  // Discord sign-in (OAuth2 application from discord.com/developers).
+  discordClientId: { key: 'discord_client_id', env: 'DISCORD_CLIENT_ID' },
+  discordClientSecret: { key: 'discord_client_secret', env: 'DISCORD_CLIENT_SECRET', secret: true },
+  // Cloudflare Turnstile bot protection on the login, registration and forgotten password forms.
+  turnstileSiteKey: { key: 'turnstile_site_key', env: 'TURNSTILE_SITE_KEY' },
+  turnstileSecretKey: { key: 'turnstile_secret_key', env: 'TURNSTILE_SECRET_KEY', secret: true },
+  // Outgoing e-mail (SMTP) for password reset links.
+  smtpHost: { key: 'smtp_host', env: 'SMTP_HOST' },
+  smtpPort: { key: 'smtp_port', env: 'SMTP_PORT' },
+  smtpUser: { key: 'smtp_user', env: 'SMTP_USER' },
+  smtpPass: { key: 'smtp_pass', env: 'SMTP_PASS', secret: true },
+  smtpFrom: { key: 'smtp_from', env: 'SMTP_FROM' },
 };
 let cache = null;
 let cacheGeneration = -1;
@@ -53,6 +65,9 @@ async function describe() {
   }
   result.effectiveGoogleClientId = await get('googleClientId');
   result.effectiveTrc20Address = await get('trc20Address');
+  result.discordEnabled = Boolean(await get('discordClientId') && await get('discordClientSecret'));
+  result.turnstileEnabled = Boolean(await get('turnstileSiteKey') && await get('turnstileSecretKey'));
+  result.emailEnabled = Boolean(await get('smtpHost') && await get('smtpFrom'));
   return result;
 }
 

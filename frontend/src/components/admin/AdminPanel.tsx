@@ -26,7 +26,7 @@ export function AdminPage() {
     </div>
     {!s.user ? <div className="empty-state">
       <p>{s.t('admSignIn')}</p>
-      <button className="button primary" onClick={() => s.setModal('auth')}>{s.t('login')}</button>
+      <button className="button primary" onClick={() => s.openAuth()}>{s.t('login')}</button>
     </div> : s.user.role !== 'admin' ? <div className="empty-state">
       <ShieldCheck size={40} className="accent" />
       <h2>{s.t('admForbiddenTitle')}</h2>
@@ -433,7 +433,7 @@ function UsersTab() {
       <tbody>{users.map(u => <tr key={u.id}>
         <td><strong>{u.username}</strong>{u.phone && <small dir="ltr">{u.phone}</small>}</td>
         <td dir="ltr">{u.email}</td>
-        <td>{u.provider === 'local' ? <span className="sold-pill">{s.t('email')}</span> : <span className="stock-pill">Google</span>}</td>
+        <td>{u.provider === 'local' ? <span className="sold-pill">{s.t('email')}</span> : <span className="stock-pill">{u.provider.split('+').filter(p => p !== 'local').map(p => p === 'google' ? 'Google' : 'Discord').join(' + ')}</span>}</td>
         <td>{u.orderCount}</td>
         <td><select aria-label={s.t('admRole')} value={u.role} disabled={u.id === s.user?.id} onChange={e => setRole(u, e.target.value as AdminUser['role'])}>
           <option value="customer">{s.t('admRoleCustomer')}</option>
@@ -449,6 +449,9 @@ type ShopSettings = {
   googleClientId: string; googleClientIdFromEnv: boolean; effectiveGoogleClientId: string;
   trc20Address: string; trc20AddressFromEnv: boolean; effectiveTrc20Address: string; trongridApiKeySet: boolean;
   konnectApiKeySet: boolean; konnectApiKeyFromEnv: boolean; konnectWalletId: string; konnectEnv: string;
+  discordClientId: string; discordClientIdFromEnv: boolean; discordClientSecretSet: boolean; discordClientSecretFromEnv: boolean; discordEnabled: boolean;
+  turnstileSiteKey: string; turnstileSiteKeyFromEnv: boolean; turnstileSecretKeySet: boolean; turnstileSecretKeyFromEnv: boolean; turnstileEnabled: boolean;
+  smtpHost: string; smtpPort: string; smtpUser: string; smtpFrom: string; smtpPassSet: boolean; smtpHostFromEnv: boolean; emailEnabled: boolean;
 };
 
 function SettingsTab() {
@@ -469,6 +472,9 @@ function SettingsTab() {
   if (!info) return <p className="muted">{s.t('working')}</p>;
   return <div className="admin-settings">
     <GoogleSettings info={info} save={save} />
+    <DiscordSettings info={info} save={save} />
+    <TurnstileSettings info={info} save={save} />
+    <EmailSettings info={info} save={save} />
     <CardSettings info={info} save={save} />
     <Trc20Settings info={info} save={save} />
   </div>;
@@ -554,5 +560,110 @@ function Trc20Settings({ info, save }: SettingsCardProps) {
     <label><span>{s.t('admTrongridKey')}</span><input dir="ltr" type="password" autoComplete="off" value={apiKey} placeholder={info.trongridApiKeySet ? '••••••••' : ''} onChange={e => setApiKey(e.target.value)} /></label>
     {info.trongridApiKeySet && <p className="muted">{s.t('admSecretSet')}</p>}
     <div className="button-row"><button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button></div>
+  </form>;
+}
+
+function DiscordSettings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [clientId, setClientId] = useState(info.discordClientId);
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [origin] = useState(() => (typeof window === 'undefined' ? '' : window.location.origin));
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    await save({ discordClientId: clientId.trim(), ...(secret.trim() ? { discordClientSecret: secret.trim() } : {}) });
+    setBusy(false);
+  }
+  async function clear() { setBusy(true); await save({ discordClientId: '', discordClientSecret: '' }); setBusy(false); }
+  return <form className="service-card admin-form" onSubmit={submit}>
+    <h2>{s.t('admDiscordTitle')}</h2>
+    <p className={info.discordEnabled ? 'stock-pill' : 'sold-pill'}>{info.discordEnabled ? s.t('admDiscordOn') : s.t('admDiscordOff')}</p>
+    <ol className="admin-steps">
+      <li>{s.t('admDiscordStep1')} <a className="text-link" href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">discord.com/developers</a></li>
+      <li>{s.t('admDiscordStep2')} <code dir="ltr">{origin}/api/auth/discord/callback</code></li>
+      <li>{s.t('admDiscordStep3')}</li>
+      <li>{s.t('admDiscordStep4')}</li>
+    </ol>
+    <label><span>{s.t('admDiscordClientId')}</span><input dir="ltr" value={clientId} inputMode="numeric" placeholder="123456789012345678" onChange={e => setClientId(e.target.value)} /></label>
+    {info.discordClientIdFromEnv && !clientId && <p className="muted">{s.t('admFromEnv')}</p>}
+    <label><span>{s.t('admDiscordSecret')}</span><input dir="ltr" type="password" autoComplete="off" value={secret} placeholder={info.discordClientSecretSet ? '••••••••' : ''} onChange={e => setSecret(e.target.value)} /></label>
+    {info.discordClientSecretSet && <p className="muted">{s.t('admSecretSet')}</p>}
+    <div className="button-row">
+      <button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button>
+      {(info.discordClientId || info.discordClientSecretSet) && <button type="button" className="button secondary" disabled={busy} onClick={clear}>{s.t('admDisable')}</button>}
+    </div>
+  </form>;
+}
+
+function TurnstileSettings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [siteKey, setSiteKey] = useState(info.turnstileSiteKey);
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    await save({ turnstileSiteKey: siteKey.trim(), ...(secret.trim() ? { turnstileSecretKey: secret.trim() } : {}) });
+    setBusy(false);
+  }
+  async function clear() { setBusy(true); await save({ turnstileSiteKey: '', turnstileSecretKey: '' }); setBusy(false); }
+  return <form className="service-card admin-form" onSubmit={submit}>
+    <h2>{s.t('admTurnstileTitle')}</h2>
+    <p className={info.turnstileEnabled ? 'stock-pill' : 'sold-pill'}>{info.turnstileEnabled ? s.t('admTurnstileOn') : s.t('admTurnstileOff')}</p>
+    <ol className="admin-steps">
+      <li>{s.t('admTurnstileStep1')} <a className="text-link" href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener noreferrer">dash.cloudflare.com</a></li>
+      <li>{s.t('admTurnstileStep2')}</li>
+      <li>{s.t('admTurnstileStep3')}</li>
+    </ol>
+    <label><span>{s.t('admTurnstileSiteKey')}</span><input dir="ltr" value={siteKey} placeholder="0x4AAAAAAA…" onChange={e => setSiteKey(e.target.value)} /></label>
+    {info.turnstileSiteKeyFromEnv && !siteKey && <p className="muted">{s.t('admFromEnv')}</p>}
+    <label><span>{s.t('admTurnstileSecret')}</span><input dir="ltr" type="password" autoComplete="off" value={secret} placeholder={info.turnstileSecretKeySet ? '••••••••' : ''} onChange={e => setSecret(e.target.value)} /></label>
+    {info.turnstileSecretKeySet && <p className="muted">{s.t('admSecretSet')}</p>}
+    <div className="button-row">
+      <button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button>
+      {(info.turnstileSiteKey || info.turnstileSecretKeySet) && <button type="button" className="button secondary" disabled={busy} onClick={clear}>{s.t('admDisable')}</button>}
+    </div>
+  </form>;
+}
+
+function EmailSettings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [host, setHost] = useState(info.smtpHost);
+  const [port, setPort] = useState(info.smtpPort || '587');
+  const [user, setUser] = useState(info.smtpUser);
+  const [pass, setPass] = useState('');
+  const [from, setFrom] = useState(info.smtpFrom);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    await save({ smtpHost: host.trim(), smtpPort: port.trim(), smtpUser: user.trim(), smtpFrom: from.trim(), ...(pass ? { smtpPass: pass } : {}) });
+    setBusy(false);
+  }
+  async function test() {
+    setBusy(true);
+    try { await api('/admin/settings/test-email', {}); s.setToast(s.t('admEmailTestSent')); }
+    catch (err) { s.setToast(s.errorText(err)); }
+    finally { setBusy(false); }
+  }
+  async function clear() { setBusy(true); await save({ smtpHost: '', smtpUser: '', smtpPass: '', smtpFrom: '' }); setBusy(false); }
+  return <form className="service-card admin-form" onSubmit={submit}>
+    <h2>{s.t('admEmailTitle')}</h2>
+    <p className={info.emailEnabled ? 'stock-pill' : 'sold-pill'}>{info.emailEnabled ? s.t('admEmailOn') : s.t('admEmailOff')}</p>
+    <ol className="admin-steps">
+      <li>{s.t('admEmailStep1')}</li>
+      <li>{s.t('admEmailStep2')}</li>
+      <li>{s.t('admEmailStep3')}</li>
+    </ol>
+    <label><span>{s.t('admSmtpHost')}</span><input dir="ltr" value={host} placeholder="smtp.gmail.com" onChange={e => setHost(e.target.value)} /></label>
+    {info.smtpHostFromEnv && !host && <p className="muted">{s.t('admFromEnv')}</p>}
+    <label><span>{s.t('admSmtpPort')}</span><input dir="ltr" inputMode="numeric" value={port} placeholder="587" onChange={e => setPort(e.target.value)} /></label>
+    <label><span>{s.t('admSmtpUser')}</span><input dir="ltr" autoComplete="off" value={user} placeholder="ionarashop@gmail.com" onChange={e => setUser(e.target.value)} /></label>
+    <label><span>{s.t('admSmtpPass')}</span><input dir="ltr" type="password" autoComplete="off" value={pass} placeholder={info.smtpPassSet ? '••••••••' : ''} onChange={e => setPass(e.target.value)} /></label>
+    {info.smtpPassSet && <p className="muted">{s.t('admSecretSet')}</p>}
+    <label><span>{s.t('admSmtpFrom')}</span><input dir="ltr" value={from} placeholder="IONARA <ionarashop@gmail.com>" onChange={e => setFrom(e.target.value)} /></label>
+    <div className="button-row">
+      <button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button>
+      {info.emailEnabled && <button type="button" className="button secondary" disabled={busy} onClick={test}>{s.t('admEmailTest')}</button>}
+      {(info.smtpHost || info.smtpPassSet) && <button type="button" className="button secondary" disabled={busy} onClick={clear}>{s.t('admDisable')}</button>}
+    </div>
   </form>;
 }

@@ -4,6 +4,9 @@ const db = require('./config/db');
 const { rateLimit } = require('express-rate-limit');
 const payments = require('./routes/payments');
 const settings = require('./lib/settings');
+const turnstile = require('./lib/turnstile');
+const mailer = require('./lib/mailer');
+const discord = require('./lib/discord');
 const { asyncRoute } = require('./lib/errors');
 const app = express();
 const origin = process.env.CLIENT_URL || 'http://localhost:3000';
@@ -20,7 +23,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.get('/api/health', (req, res) => res.status(db.isConnected() ? 200 : 503).json({ status: db.isConnected() ? 'online' : 'unavailable', database: db.isConnected() ? 'connected' : 'disconnected', engine: db.getEngineName() }));
-app.get('/api/config', asyncRoute(async (req, res) => res.json({ googleClientId: await settings.get('googleClientId'), contactEmail: process.env.CONTACT_EMAIL || 'IonaraShop@outlook.fr', whatsapp: /^216[2459]\d{7}$/.test(process.env.WHATSAPP_NUMBER || '') ? process.env.WHATSAPP_NUMBER : '21627031500', instagram: /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._-]+\/?$/.test(process.env.INSTAGRAM_URL || '') ? process.env.INSTAGRAM_URL : 'https://www.instagram.com/ionara_shop/' })));
+app.get('/api/config', asyncRoute(async (req, res) => res.json({ googleClientId: await settings.get('googleClientId'), discordEnabled: Boolean(await discord.credentials()), turnstileSiteKey: await turnstile.siteKey(), passwordReset: await mailer.enabled(), contactEmail: process.env.CONTACT_EMAIL || 'IonaraShop@outlook.fr', whatsapp: /^216[2459]\d{7}$/.test(process.env.WHATSAPP_NUMBER || '') ? process.env.WHATSAPP_NUMBER : '21627031500', instagram: /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._-]+\/?$/.test(process.env.INSTAGRAM_URL || '') ? process.env.INSTAGRAM_URL : 'https://www.instagram.com/ionara_shop/' })));
 app.get('/api/payments/config', payments.paymentConfig);
 app.use('/api/products', require('./routes/products'));
 app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } }));

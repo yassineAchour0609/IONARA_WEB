@@ -6,6 +6,7 @@ const Account = require('../models/Account');
 const User = require('../models/User');
 const catalog = require('../lib/catalog');
 const settings = require('../lib/settings');
+const mailer = require('../lib/mailer');
 const { isTronAddress } = require('../lib/payments/trc20');
 const { parseProduct } = require('../lib/productInput');
 const { requireAdmin } = require('../middleware/auth');
@@ -122,6 +123,15 @@ const SETTING_RULES = {
   konnectApiKey: [v => /^[A-Za-z0-9:_-]{10,200}$/.test(v), 'INVALID_SETTING'],
   konnectWalletId: [v => /^[A-Za-z0-9]{10,64}$/.test(v), 'INVALID_SETTING'],
   konnectEnv: [v => ['sandbox', 'production'].includes(v), 'INVALID_SETTING'],
+  discordClientId: [v => /^\d{15,25}$/.test(v), 'INVALID_SETTING'],
+  discordClientSecret: [v => /^[A-Za-z0-9_-]{20,100}$/.test(v), 'INVALID_SETTING'],
+  turnstileSiteKey: [v => /^[0-9a-zA-Z_-]{10,100}$/.test(v), 'INVALID_SETTING'],
+  turnstileSecretKey: [v => /^[0-9a-zA-Z_-]{10,100}$/.test(v), 'INVALID_SETTING'],
+  smtpHost: [v => /^[a-z0-9.-]{3,253}$/i.test(v), 'INVALID_SETTING'],
+  smtpPort: [v => /^\d{2,5}$/.test(v) && Number(v) <= 65535, 'INVALID_SETTING'],
+  smtpUser: [v => v.length <= 254 && !/[\r\n]/.test(v), 'INVALID_SETTING'],
+  smtpPass: [v => v.length <= 254 && !/[\r\n]/.test(v), 'INVALID_SETTING'],
+  smtpFrom: [v => v.length <= 254 && !/[\r\n]/.test(v) && /[^\s@<]+@[^\s@>]+\.[^\s@>]+/.test(v), 'INVALID_SETTING'],
 };
 router.put('/settings', asyncRoute(async (req, res) => {
   const updates = [];
@@ -133,6 +143,18 @@ router.put('/settings', asyncRoute(async (req, res) => {
   }
   for (const [name, value] of updates) await settings.set(name, value);
   res.json({ settings: await settings.describe() });
+}));
+
+// Sends a test e-mail to the signed-in admin so the SMTP settings can be checked.
+router.post('/settings/test-email', asyncRoute(async (req, res) => {
+  if (!await mailer.enabled()) throw new ApiError(400, 'RESET_UNAVAILABLE');
+  try {
+    await mailer.send({ to: req.user.email, subject: 'IONARA — e-mail test', text: 'SMTP OK. Password reset e-mails can be sent.', html: '<p>SMTP OK. Password reset e-mails can be sent.</p>' });
+  } catch (err) {
+    console.error('Test e-mail failed:', err.message);
+    throw new ApiError(502, 'EMAIL_FAILED');
+  }
+  res.json({ success: true, to: req.user.email });
 }));
 
 module.exports = router;
