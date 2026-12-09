@@ -10,6 +10,7 @@ const app = require('../app');
 const User = require('../models/User');
 const Order = require('../models/Order');
 const { quote, products } = require('../lib/catalog');
+const google = require('../lib/google');
 let mongo, alice, bob, saved;
 before(async () => {
   mongo = await MongoMemoryServer.create();
@@ -134,6 +135,40 @@ test('cross-origin writes are rejected and logout clears the session', async () 
   await alice.post('/api/orders').set('Origin', 'https://untrusted.example').send(payload()).expect(403);
   await alice.post('/api/auth/logout').send({}).expect(200);
   await alice.get('/api/auth/me').expect(401);
+});
+test('Google sign-in requires configuration and a verified Google token', async () => {
+  delete process.env.GOOGLE_CLIENT_ID;
+  assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, '');
+  await request(app).post('/api/auth/google').send({ credential: 'x'.repeat(40) }).expect(503);
+  process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
+  assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, 'test-client.apps.googleusercontent.com');
+  await request(app).post('/api/auth/google').send({}).expect(400);
+  // A forged, unsigned token is rejected by the real verifier.
+  await request(app).post('/api/auth/google').send({ credential: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.' + 'x'.repeat(20) }).expect(401);
+  await request(app).post('/api/auth/login').send({ email: 'gina@example.com', password: 'password123' }).expect(401);
+});
+test('Google sign-in creates, reuses and links accounts with a session cookie', async () => {
+  const original = google.verifyGoogleCredential;
+  const tokens = { gina: { googleId: 'g-100', email: 'gina@example.com', name: 'Gina Gamer' }, bob: { googleId: 'g-200', email: 'bob@example.com', name: 'Bob' } };
+  google.verifyGoogleCredential = async credential => tokens[credential];
+  try {
+    const gina = request.agent(app);
+    const created = await gina.post('/api/auth/google').send({ credential: 'gina' }).expect(201);
+    assert.ok(created.headers['set-cookie'][0].includes('HttpOnly'));
+    assert.equal(created.body.user.username, 'Gina Gamer');
+    assert.equal(created.body.user.provider, 'google');
+    assert.equal(created.body.user.password, undefined);
+    assert.equal((await gina.get('/api/auth/me').expect(200)).body.user.email, 'gina@example.com');
+    const again = await request(app).post('/api/auth/google').send({ credential: 'gina' }).expect(200);
+    assert.equal(again.body.user.id, created.body.user.id);
+    // Google-only accounts cannot be entered with a guessed password.
+    await request(app).post('/api/auth/login').send({ email: 'gina@example.com', password: 'password123' }).expect(401);
+    const bobUser = await User.findOne({ email: 'bob@example.com' });
+    const linked = await request(app).post('/api/auth/google').send({ credential: 'bob' }).expect(200);
+    assert.equal(linked.body.user.id, bobUser._id.toString());
+    await request(app).post('/api/auth/login').send({ email: 'bob@example.com', password: 'password123' }).expect(200);
+    assert.equal(await User.countDocuments({ email: 'gina@example.com' }), 1);
+  } finally { google.verifyGoogleCredential = original; }
 });
 test('database failure returns 503 with no fake authentication or order success', async () => {
   await mongoose.disconnect();

@@ -93,6 +93,7 @@ export interface User {
   referralCode?: string; 
   referredBy?: string;
   phone?: string;
+  provider?: 'local' | 'google';
 }
 
 export interface Order {

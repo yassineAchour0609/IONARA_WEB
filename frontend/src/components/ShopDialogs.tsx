@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Star, Gift, Cpu, PlayCircle, Coins, Receipt } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { Order, Product, ProductReview, User } from '@/types';
 import Dialog from './Dialog';
@@ -30,6 +30,47 @@ function playerFieldKeyFor(accountField?: string): MessageKey {
   return 'playerFieldLabel';
 }
 
+type GoogleId = { accounts: { id: { initialize(options: { client_id: string; callback: (response: { credential?: string }) => void; ux_mode?: string }): void; renderButton(element: HTMLElement, options: Record<string, unknown>): void } } };
+let googleScript: Promise<void> | null = null;
+function loadGoogleScript() {
+  googleScript ||= new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => { googleScript = null; reject(new Error('GOOGLE_SCRIPT')); };
+    document.head.appendChild(script);
+  });
+  return googleScript;
+}
+
+// Real Google Sign-In: Google returns a signed ID token that the API verifies before opening a session.
+function GoogleSignIn({ disabled, onCredential }: { disabled: boolean; onCredential: (credential: string) => void }) {
+  const s = useShop();
+  const holder = useRef<HTMLDivElement>(null);
+  const callback = useRef(onCredential);
+  useEffect(() => { callback.current = onCredential; }, [onCredential]);
+  const [failed, setFailed] = useState(false);
+  const clientId = s.config.googleClientId;
+  useEffect(() => {
+    if (!clientId) return;
+    let cancelled = false;
+    loadGoogleScript().then(() => {
+      const google = (window as unknown as { google?: GoogleId }).google;
+      if (cancelled || !google || !holder.current) return;
+      google.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', callback: response => { if (response.credential) callback.current(response.credential); } });
+      holder.current.replaceChildren();
+      google.accounts.id.renderButton(holder.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: s.locale, width: Math.min(holder.current.clientWidth || 320, 400) });
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [clientId, s.locale]);
+  if (!clientId) return null;
+  return <div className="google-signin" aria-busy={disabled}>
+    <div className="auth-divider"><span>{s.t('orContinueWith')}</span></div>
+    {failed ? <p role="alert" className="error">{s.t('GOOGLE_AUTH_FAILED')}</p> : <div ref={holder} className="google-button" style={disabled ? { pointerEvents: 'none', opacity: .5 } : undefined} />}
+  </div>;
+}
+
 function Auth() {
   const s = useShop();
   const [register, setRegister] = useState(false);
@@ -43,6 +84,13 @@ function Auth() {
       s.setUser(result.user); s.close();
     } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
   }
+  async function google(credential: string) {
+    setError(''); setBusy(true);
+    try {
+      const result = await api<{ user: User }>('/auth/google', { credential });
+      s.setUser(result.user); s.close();
+    } catch (err) { setError(s.errorText(err instanceof ApiError ? err : new ApiError('GOOGLE_AUTH_FAILED'))); } finally { setBusy(false); }
+  }
   return <Dialog title={s.t(register ? 'register' : 'login')} onClose={() => { if (!busy) s.close(); }}><form className="form-stack" onSubmit={submit}>
     {register && <label>{s.t('username')}<input name="username" required minLength={3} maxLength={60} autoComplete="username" /></label>}
     <label>{s.t('email')}<input name="email" type="email" required maxLength={254} autoComplete="email" dir="ltr" /></label>
@@ -51,6 +99,7 @@ function Auth() {
     {error && <p role="alert" className="error">{error}</p>}
     <button disabled={busy} className="button primary" type="submit">{s.t(busy ? 'working' : register ? 'register' : 'login')}</button>
     <button type="button" disabled={busy} className="text-link" onClick={() => { setRegister(!register); setError(''); }}>{s.t(register ? 'login' : 'register')}</button>
+    <GoogleSignIn disabled={busy} onCredential={google} />
   </form></Dialog>;
 }
 
