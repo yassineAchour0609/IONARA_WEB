@@ -5,7 +5,7 @@ const { ApiError, asyncRoute } = require('../lib/errors');
 const { protect, setSession, cookieOptions } = require('../middleware/auth');
 const google = require('../lib/google');
 const publicUser = user => ({
-  id: user._id.toString(),
+  id: String(user._id),
   username: user.username,
   email: user.email,
   phone: user.phone,
@@ -24,37 +24,36 @@ router.post('/register', limiter, asyncRoute(async (req, res) => {
   const { email, password } = credentials(req.body);
   const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   if (username.length < 3 || username.length > 60) throw new ApiError(400, 'INVALID_NAME');
-  if (await User.exists({ email })) throw new ApiError(409, 'EMAIL_EXISTS');
+  if (await User.findByEmail(email)) throw new ApiError(409, 'EMAIL_EXISTS');
   const referredBy = typeof req.body.referredBy === 'string' ? req.body.referredBy.trim().toUpperCase().slice(0, 24) : '';
   let startPoints = 25;
   if (referredBy) {
-    const referrer = await User.findOne({ referralCode: referredBy });
+    const referrer = await User.findByReferralCode(referredBy);
     if (referrer) {
       startPoints = 50;
-      await User.updateOne({ _id: referrer._id }, { $inc: { loyaltyPoints: 30 } });
+      await User.addPoints(referrer._id, 30);
     }
   }
   const user = await User.create({ username, email, password, referredBy, loyaltyPoints: startPoints });
-  setSession(res, user._id.toString());
+  setSession(res, String(user._id));
   res.status(201).json({ user: publicUser(user) });
 }));
 router.post('/login', limiter, asyncRoute(async (req, res) => {
   const { email, password } = credentials(req.body);
-  const user = await User.findOne({ email });
-  if (!user || !await user.matchPassword(password)) throw new ApiError(401, 'INVALID_CREDENTIALS');
-  setSession(res, user._id.toString());
+  const user = await User.findByEmail(email);
+  if (!user || !await User.matchPassword(user, password)) throw new ApiError(401, 'INVALID_CREDENTIALS');
+  setSession(res, String(user._id));
   res.json({ user: publicUser(user) });
 }));
 router.post('/google', limiter, asyncRoute(async (req, res) => {
   const { googleId, email, name } = await google.verifyGoogleCredential(req.body.credential);
-  let user = await User.findOne({ googleId });
+  let user = await User.findByGoogleId(googleId);
   let status = 200;
   if (!user) {
     // Google has verified this address, so an existing account with the same email is linked.
-    user = await User.findOne({ email });
+    user = await User.findByEmail(email);
     if (user) {
-      user.googleId = googleId;
-      await user.save();
+      user = await User.setGoogleId(user._id, googleId);
     } else {
       let username = name.trim().slice(0, 60) || email.split('@')[0].slice(0, 60);
       if (username.length < 3) username = (username + 'gamer').slice(0, 8);
@@ -62,7 +61,7 @@ router.post('/google', limiter, asyncRoute(async (req, res) => {
       status = 201;
     }
   }
-  setSession(res, user._id.toString());
+  setSession(res, String(user._id));
   res.status(status).json({ user: publicUser(user) });
 }));
 router.post('/logout', (req, res) => { res.clearCookie('ionara_session', { ...cookieOptions, maxAge: undefined }); res.json({ success: true }); });

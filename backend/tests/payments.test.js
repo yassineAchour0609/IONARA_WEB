@@ -1,8 +1,7 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-const mongoose = require('mongoose');
+const db = require('../config/db');
 const request = require('supertest');
 process.env.JWT_SECRET = 'test-only-secret-with-more-than-32-characters';
 process.env.CLIENT_URL = 'http://localhost:3000';
@@ -43,16 +42,14 @@ const orderBody = (extra = {}) => ({
   items: [{ slug: 'valorant-points', planId: 'vp-1000', quantity: 1 }], currency: 'TND', paymentMethod: 'online', ...extra,
 });
 
-let mongo, sami, other;
+let sami, other;
 before(async () => {
-  mongo = await MongoMemoryServer.create();
-  await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), Order.init()]);
+  await db.connectDB('pglite://memory');
   sami = request.agent(app); other = request.agent(app);
   await sami.post('/api/auth/register').send({ username: 'Sami', email: 'sami@example.com', password: 'password123' }).expect(201);
   await other.post('/api/auth/register').send({ username: 'Other', email: 'other@example.com', password: 'password123' }).expect(201);
 });
-after(async () => { await mongoose.disconnect(); await mongo?.stop(); });
+after(async () => { await db.closeDB(); });
 beforeEach(() => { gateway.calls = []; });
 
 test('online payment is off and refused until a provider is configured', async () => {
@@ -88,23 +85,23 @@ test('Konnect: pay link, owner-only, webhook re-verifies with the gateway before
   const again = await sami.post(`/api/orders/${order.orderNumber}/pay`).send({}).expect(200);
   assert.equal(again.body.payUrl, pay.body.payUrl);
   assert.equal(gateway.calls.length, 1);
-  const ref = (await Order.findOne({ orderNumber: order.orderNumber })).onlinePayment.reference;
+  const ref = (await Order.findByNumber(order.orderNumber)).onlinePayment.reference;
   // A webhook for a payment that is still pending changes nothing.
   await request(app).get('/api/payments/webhook/konnect').query({ payment_ref: ref }).expect(200);
-  assert.equal((await Order.findOne({ orderNumber: order.orderNumber })).paymentStatus, 'unpaid');
+  assert.equal((await Order.findByNumber(order.orderNumber)).paymentStatus, 'unpaid');
   await request(app).get('/api/payments/webhook/konnect').query({ payment_ref: 'forged' }).expect(404);
   await request(app).get('/api/payments/webhook/flouci').query({ payment_id: ref }).expect(404);
   gateway.statuses[ref] = 'completed';
   await request(app).get('/api/payments/webhook/konnect').query({ payment_ref: ref }).expect(200);
-  const paid = await Order.findOne({ orderNumber: order.orderNumber });
+  const paid = await Order.findByNumber(order.orderNumber);
   assert.equal(paid.paymentStatus, 'paid');
   assert.equal(paid.status, 'processing');
   assert.equal(paid.onlinePayment.status, 'paid');
   assert.ok(paid.pointsAwarded > 0);
-  const points = (await User.findOne({ email: 'sami@example.com' })).loyaltyPoints;
+  const points = (await User.findByEmail('sami@example.com')).loyaltyPoints;
   // Duplicate webhook and the paid order cannot be charged again or rewarded twice.
   await request(app).get('/api/payments/webhook/konnect').query({ payment_ref: ref }).expect(200);
-  assert.equal((await User.findOne({ email: 'sami@example.com' })).loyaltyPoints, points);
+  assert.equal((await User.findByEmail('sami@example.com')).loyaltyPoints, points);
   await sami.post(`/api/orders/${order.orderNumber}/pay`).send({}).expect(409);
 });
 
@@ -115,7 +112,7 @@ test('Flouci: verify after redirect marks paid; amount mismatch and failure do n
   assert.match(pay.body.payUrl, /^https:\/\/flouci\.com\/pay\//);
   assert.equal(gateway.calls[0].headers.Authorization, 'Bearer pub:priv');
   assert.equal(gateway.calls[0].body.amount, String(Math.round(order.total * 1000)));
-  const id = (await Order.findOne({ orderNumber: order.orderNumber })).onlinePayment.reference;
+  const id = (await Order.findByNumber(order.orderNumber)).onlinePayment.reference;
   gateway.statuses[id] = 'FAILURE';
   let res = await sami.post(`/api/orders/${order.orderNumber}/pay/verify`).send({}).expect(200);
   assert.equal(res.body.order.paymentStatus, 'unpaid');
@@ -123,7 +120,7 @@ test('Flouci: verify after redirect marks paid; amount mismatch and failure do n
   // A failed session is replaced by a new one on retry.
   const retry = await sami.post(`/api/orders/${order.orderNumber}/pay`).send({}).expect(200);
   assert.notEqual(retry.body.payUrl, pay.body.payUrl);
-  const newId = (await Order.findOne({ orderNumber: order.orderNumber })).onlinePayment.reference;
+  const newId = (await Order.findByNumber(order.orderNumber)).onlinePayment.reference;
   gateway.statuses[newId] = 'SUCCESS';
   gateway.amounts[newId] = 1000; // gateway reports less than the order total
   res = await sami.post(`/api/orders/${order.orderNumber}/pay/verify`).send({}).expect(200);
@@ -131,7 +128,7 @@ test('Flouci: verify after redirect marks paid; amount mismatch and failure do n
   assert.equal(res.body.order.onlinePayment.status, 'amount_mismatch');
   const second = (await sami.post('/api/orders').send(orderBody()).expect(201)).body.order;
   await sami.post(`/api/orders/${second.orderNumber}/pay`).send({}).expect(200);
-  const secondId = (await Order.findOne({ orderNumber: second.orderNumber })).onlinePayment.reference;
+  const secondId = (await Order.findByNumber(second.orderNumber)).onlinePayment.reference;
   gateway.statuses[secondId] = 'SUCCESS';
   await other.post(`/api/orders/${second.orderNumber}/pay/verify`).send({}).expect(404);
   res = await sami.post(`/api/orders/${second.orderNumber}/pay/verify`).send({}).expect(200);
@@ -145,6 +142,6 @@ test('gateway errors return 502 without changing the order', async () => {
     const { order } = (await sami.post('/api/orders').send(orderBody()).expect(201)).body;
     const res = await sami.post(`/api/orders/${order.orderNumber}/pay`).send({}).expect(502);
     assert.equal(res.body.code, 'PAYMENT_GATEWAY_ERROR');
-    assert.equal((await Order.findOne({ orderNumber: order.orderNumber })).onlinePayment?.reference, undefined);
+    assert.equal((await Order.findByNumber(order.orderNumber)).onlinePayment?.reference, undefined);
   } finally { setHttpClient(null); }
 });

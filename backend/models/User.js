@@ -1,73 +1,68 @@
-const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const { randomBytes } = require('crypto');
+const { randomBytes, randomUUID } = require('crypto');
+const db = require('../config/db');
 
-const userSchema = new mongoose.Schema({
-  username: {
-    type: String,
-    required: [true, "Nom d'utilisateur requis"],
-    trim: true,
-    minlength: 3,
-  },
-  email: {
-    type: String,
-    required: [true, 'Adresse email requise'],
-    unique: true,
-    lowercase: true,
-    trim: true,
-  },
-  password: {
-    type: String,
-    // Accounts created with Google have no local password.
-    required: [function () { return !this.googleId; }, 'Mot de passe requis'],
-    minlength: 6,
-  },
-  googleId: {
-    type: String,
-    unique: true,
-    sparse: true,
-  },
-  phone: {
-    type: String,
-    default: '',
-  },
-  role: {
-    type: String,
-    enum: ['customer', 'admin'],
-    default: 'customer',
-  },
-  loyaltyPoints: {
-    type: Number,
-    default: 25,
-  },
-  referralCode: {
-    type: String,
-    default: '',
-  },
-  referredBy: {
-    type: String,
-    default: '',
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
-});
+const COLUMNS = 'id, username, email, password_hash, google_id, phone, role, loyalty_points, referral_code, referred_by, created_at';
 
-userSchema.pre('save', async function (next) {
-  if (!this.referralCode) {
-    const prefix = (this.username || 'GAMER').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'GAMER';
-    this.referralCode = `ION-${prefix}-${randomBytes(2).toString('hex').toUpperCase()}`;
-  }
-  if (!this.password || !this.isModified('password')) return next();
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
-});
+function fromRow(row) {
+  if (!row) return null;
+  return {
+    _id: row.id,
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    password: row.password_hash || null,
+    googleId: row.google_id || null,
+    phone: row.phone || '',
+    role: row.role,
+    loyaltyPoints: Number(row.loyalty_points),
+    referralCode: row.referral_code || '',
+    referredBy: row.referred_by || '',
+    createdAt: row.created_at,
+  };
+}
 
-userSchema.methods.matchPassword = async function (enteredPassword) {
-  if (!this.password) return false;
-  return await bcrypt.compare(enteredPassword, this.password);
-};
+async function one(sql, params) {
+  const { rows } = await db.query(sql, params);
+  return fromRow(rows[0]);
+}
 
-module.exports = mongoose.model('User', userSchema);
+function makeReferralCode(username) {
+  const prefix = (username || 'GAMER').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'GAMER';
+  return `ION-${prefix}-${randomBytes(2).toString('hex').toUpperCase()}`;
+}
+
+const findById = id => one(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [id]);
+const findByEmail = email => one(`SELECT ${COLUMNS} FROM users WHERE email = $1`, [String(email).toLowerCase()]);
+const findByGoogleId = googleId => one(`SELECT ${COLUMNS} FROM users WHERE google_id = $1`, [googleId]);
+const findByReferralCode = code => one(`SELECT ${COLUMNS} FROM users WHERE referral_code = $1`, [code]);
+
+async function create({ username, email, password, googleId = null, referredBy = '', loyaltyPoints = 25, phone = '' }) {
+  const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+  return one(
+    `INSERT INTO users (id, username, email, password_hash, google_id, phone, loyalty_points, referral_code, referred_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
+    [randomUUID(), username.trim(), email.trim().toLowerCase(), passwordHash, googleId, phone, loyaltyPoints, makeReferralCode(username), referredBy],
+  );
+}
+
+async function addPoints(id, points) {
+  await db.query('UPDATE users SET loyalty_points = loyalty_points + $2, updated_at = NOW() WHERE id = $1', [id, points]);
+}
+
+const setGoogleId = (id, googleId) => one(`UPDATE users SET google_id = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, googleId]);
+const setRole = (email, role) => one(`UPDATE users SET role = $2, updated_at = NOW() WHERE email = $1 RETURNING ${COLUMNS}`, [String(email).toLowerCase(), role]);
+
+async function count(email) {
+  const { rows } = email
+    ? await db.query('SELECT COUNT(*)::int AS n FROM users WHERE email = $1', [String(email).toLowerCase()])
+    : await db.query('SELECT COUNT(*)::int AS n FROM users');
+  return Number(rows[0].n);
+}
+
+async function matchPassword(user, enteredPassword) {
+  if (!user?.password) return false;
+  return bcrypt.compare(enteredPassword, user.password);
+}
+
+module.exports = { findById, findByEmail, findByGoogleId, findByReferralCode, create, addPoints, setGoogleId, setRole, count, matchPassword };

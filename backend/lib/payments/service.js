@@ -40,10 +40,16 @@ async function startPayment(order) {
     console.error(`[payments] ${provider.name} init failed for ${order.orderNumber}: ${error.message}`);
     throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
   }
-  await Order.updateOne({ _id: order._id, paymentStatus: 'unpaid' }, { $set: {
+  await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], {
     paymentMethod: 'online',
-    onlinePayment: { provider: provider.name, reference: session.reference, payUrl: session.payUrl, status: 'pending', amountMillimes, startedAt: new Date() },
-  } });
+    onlineProvider: provider.name,
+    onlineReference: session.reference,
+    onlinePayUrl: session.payUrl,
+    onlineStatus: 'pending',
+    onlineAmountMillimes: amountMillimes,
+    onlineStartedAt: new Date(),
+    onlinePaidAt: null,
+  });
   return { payUrl: session.payUrl, provider: provider.name };
 }
 
@@ -51,28 +57,28 @@ async function startPayment(order) {
 // and records it on the matching order. Returns the updated order, or null if no order matches.
 async function syncPayment(provider, reference) {
   if (!reference || typeof reference !== 'string' || reference.length > 100) return null;
-  const order = await Order.findOne({ 'onlinePayment.provider': provider.name, 'onlinePayment.reference': reference });
+  const order = await Order.findByOnlineReference(provider.name, reference);
   if (!order) return null;
   if (order.paymentStatus === 'paid') return order;
   const result = await provider.getPayment(reference);
   if (result.status === 'paid') {
     if (result.amountMillimes !== order.onlinePayment.amountMillimes) {
       console.error(`[payments] amount mismatch on ${order.orderNumber}: paid ${result.amountMillimes}, expected ${order.onlinePayment.amountMillimes}`);
-      await Order.updateOne({ _id: order._id }, { $set: { 'onlinePayment.status': 'amount_mismatch' } });
+      await Order.updateById(order._id, { onlineStatus: 'amount_mismatch' });
       return Order.findById(order._id);
     }
-    const updated = await Order.findOneAndUpdate(
-      { _id: order._id, paymentStatus: 'unpaid', 'onlinePayment.reference': reference },
-      { $set: { paymentStatus: 'paid', status: order.status === 'pending_confirmation' ? 'processing' : order.status, 'onlinePayment.status': 'paid', 'onlinePayment.paidAt': new Date() } },
-      { new: true },
+    const updated = await Order.updateWhere(
+      'id = $1 AND payment_status = \'unpaid\' AND online_reference = $2',
+      [order._id, reference],
+      { paymentStatus: 'paid', status: order.status === 'pending_confirmation' ? 'processing' : order.status, onlineStatus: 'paid', onlinePaidAt: new Date() },
     );
     if (!updated) return Order.findById(order._id);
     const points = await awardOrderPoints(updated);
-    if (points) await Order.updateOne({ _id: updated._id }, { $set: { pointsAwarded: points } });
+    if (points) await Order.updateById(updated._id, { pointsAwarded: points });
     return Order.findById(order._id);
   }
   if (result.status === 'failed' && order.onlinePayment.status === 'pending') {
-    await Order.updateOne({ _id: order._id, 'onlinePayment.reference': reference }, { $set: { 'onlinePayment.status': 'failed' } });
+    await Order.updateWhere('id = $1 AND online_reference = $2', [order._id, reference], { onlineStatus: 'failed' });
   }
   return Order.findById(order._id);
 }
