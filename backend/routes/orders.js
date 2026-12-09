@@ -50,7 +50,7 @@ router.post('/', asyncRoute(async (req, res) => {
   const phone = normalizeTunisiaPhone(customer.phone);
   if (!phone) throw new ApiError(400, 'INVALID_PHONE');
   const paymentMethod = typeof req.body.paymentMethod === 'string' ? req.body.paymentMethod.trim().toLowerCase() : 'd17';
-  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'online'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   if (paymentMethod === 'online' && (currency !== 'TND' || !getProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const confirmationChannel = ['whatsapp', 'instagram'].includes(req.body.confirmationChannel) ? req.body.confirmationChannel : 'whatsapp';
   const notes = typeof req.body.notes === 'string' ? req.body.notes.trim().slice(0, 300) : '';

@@ -7,7 +7,7 @@ const schema = new mongoose.Schema({
   items: [{ productId: String, title: String, platform: String, price: Number, quantity: Number }],
   currency: { type: String, enum: ['TND', 'EUR', 'USD'], required: true },
   subtotal: Number, discount: Number, total: Number, promoCode: String,
-  paymentMethod: { type: String, enum: ['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'online'], default: 'd17' },
+  paymentMethod: { type: String, enum: ['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online'], default: 'd17' },
   confirmationChannel: { type: String, enum: ['whatsapp', 'instagram'], default: 'whatsapp' },
   notes: { type: String, maxlength: 300, default: '' },
   playerAccount: { type: String, maxlength: 160, default: '' },

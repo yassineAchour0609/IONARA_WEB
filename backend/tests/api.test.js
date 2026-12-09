@@ -104,7 +104,7 @@ test('rejects invalid quantities, missing currency prices, fake providers and in
   await alice.post('/api/orders').send({ ...payload(), items: [{ slug: 'valorant-points', planId: 'non-existent-plan', quantity: 1 }] }).expect(400);
   await alice.post('/api/orders').send({ ...payload(), customer: { name: 'Alice', phone: '+213555000000' } }).expect(400);
   assert.equal(await Order.countDocuments(), 1);
-  for (const method of ['d17', 'flouci', 'wafacash', 'isizitounapayment', 'virmentbancaire', 'solde ooredoo']) {
+  for (const method of ['d17', 'flouci', 'wafacash', 'isizitounapayment', 'virmentbancaire', 'solde ooredoo', 'crypto', 'redotpay']) {
     const res = await alice.post('/api/orders').send({
       ...payload(),
       currency: 'TND',
