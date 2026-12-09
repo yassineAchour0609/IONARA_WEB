@@ -54,7 +54,7 @@ export function ProductPage({ slug }: { slug: string }) {
   function addToCart(openCart: boolean) {
     s.add(product, activePlan?.id, playerAccount, region);
     setJustAdded(true);
-    if (openCart) s.setModal('cart');
+    if (openCart) s.openCart();
   }
 
   async function submitReview(e: FormEvent) {

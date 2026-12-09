@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, ShieldAlert, CreditCard } from 'lucide-react';
+import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, ShieldAlert, CreditCard } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -27,12 +27,12 @@ const PAY_LABEL_KEYS: Record<string, MessageKey> = {
 };
 
 // Starts a hosted payment session for the order and sends the browser to the gateway page.
-async function redirectToPayment(orderNumber: string) {
+export async function redirectToPayment(orderNumber: string) {
   const { payUrl } = await api<{ payUrl: string }>('/orders/' + encodeURIComponent(orderNumber) + '/pay', {});
   window.location.assign(payUrl);
 }
 
-function playerFieldKeyFor(accountField?: string): MessageKey {
+export function playerFieldKeyFor(accountField?: string): MessageKey {
   const key = 'playerField_' + (accountField || 'steamOffline');
   if (['playerField_riotId', 'playerField_microsoftEmail', 'playerField_consoleId', 'playerField_eaId', 'playerField_steamOffline', 'playerField_giftRecipient'].includes(key)) {
     return key as MessageKey;
@@ -113,32 +113,6 @@ function Auth() {
   </form></Dialog>;
 }
 
-function Totals() {
-  const s = useShop();
-  return <div className="totals"><div><span>{s.t('subtotal')}</span><span>{s.formatPrice(s.missingPrice ? null : s.subtotal)}</span></div>{s.discount > 0 && <div><span>{s.t('discount')}</span><span>−{s.formatPrice(s.missingPrice ? null : s.discount)}</span></div>}<div className="total"><strong>{s.t('total')}</strong><strong>{s.formatPrice(s.missingPrice ? null : s.total)}</strong></div></div>;
-}
-
-function Cart() {
-  const s = useShop();
-  const [promo, setPromo] = useState(s.promoCode);
-  function apply(event: FormEvent) {
-    event.preventDefault();
-    const code = promo.trim().toUpperCase();
-    const isRef = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/.test(code);
-    if (!code || ['IONARA10', 'GAMER10', 'VIP20', 'PARRAIN5', 'COINS10', 'BUNDLE3', 'BUNDLE5'].includes(code) || isRef) {
-      s.setPromoCode(code);
-      if (code) s.setToast(s.t('promoApplied'));
-    } else s.setToast(s.t('INVALID_PROMO'));
-  }
-  return <Dialog title={s.t('cart')} onClose={s.close}>{!s.lines.length ? <div className="empty-state"><p>{s.t('emptyCart')}</p><button className="button primary" onClick={s.close}>{s.t('continue')}</button></div> : <>
-    <div className="cart-lines">{s.lines.map(line => <div className="cart-line" key={line.key}><img src={line.product.image} alt="" width="72" height="72" /><div className="cart-line-info"><h3>{line.displayTitle}</h3><p>{s.formatPrice(line.unitPrice)}{line.playerAccount ? ` · ${line.playerAccount}` : ''}</p><div className="quantity-control"><button className="icon-button" aria-label={s.t('quantity') + ' −: ' + line.displayTitle} onClick={() => s.updateQuantity(line.key, line.quantity - 1)}><Minus size={14} /></button><span>{line.quantity}</span><button className="icon-button" disabled={line.quantity >= 10} aria-label={s.t('quantity') + ' +: ' + line.displayTitle} onClick={() => s.updateQuantity(line.key, line.quantity + 1)}><Plus size={14} /></button></div></div><button className="icon-button" aria-label={s.t('remove') + ': ' + line.displayTitle} onClick={() => s.updateQuantity(line.key, 0)}><Trash2 size={17} /></button></div>)}</div>
-    <form className="promo-form" onSubmit={apply}><input aria-label={s.t('promo')} placeholder={s.t('promo')} value={promo} onChange={e => setPromo(e.target.value)} /><button className="button secondary">{s.t('apply')}</button></form><Totals />
-    {s.missingPrice && <p className="notice">{s.t('PRICE_UNAVAILABLE')}</p>}
-    <button className="button primary full-width" disabled={s.missingPrice} onClick={() => s.setModal(s.user ? 'checkout' : 'auth')}>{s.t(s.user ? 'checkout' : 'login')}</button>
-    {!s.user && <p className="muted">{s.t('signInRequired')}</p>}
-  </>}</Dialog>;
-}
-
 function DeliveryTrackerSteps({ order }: { order: Order }) {
   const s = useShop();
   const isPaid = order.paymentStatus === 'paid' || order.status === 'processing' || order.status === 'delivered';
@@ -200,7 +174,7 @@ function CryptoPayment({ order, onUpdate }: { order: Order; onUpdate: (order: Or
   </div>;
 }
 
-function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPhone?: string }) {
+export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order: Order; guestPhone?: string; onDone?: () => void }) {
   const s = useShop();
   const [order, setOrder] = useState(initialOrder);
   const [proof, setProof] = useState(initialOrder.paymentProof || '');
@@ -279,122 +253,8 @@ function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPh
       <a className="button secondary" href={s.config.instagram || 'https://www.instagram.com/ionara_shop/'} target="_blank" rel="noopener noreferrer" onClick={copySummary}><Instagram size={18} />{s.t('instagram')}</a>
       <button type="button" className="button secondary" onClick={copySummary}><Copy size={17} />{s.t('copyOrder')}</button>
     </div>
-    <button className="button secondary" onClick={s.close}>{s.t('continue')}</button>
+    <button className="button secondary" onClick={onDone || s.close}>{s.t('continue')}</button>
   </div>;
-}
-
-function Checkout() {
-  const s = useShop();
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [order, setOrder] = useState<Order | null>(null);
-  const [isGift, setIsGift] = useState(false);
-  const cardAvailable = s.onlinePayment.enabled;
-  const trc20Available = s.onlinePayment.trc20.enabled;
-  const [chosenMethod, setPayMethod] = useState(cardAvailable && s.currency === 'TND' ? 'online' : 'd17');
-  // If the customer changes the currency in the header afterwards, fall back to a manual method.
-  const payMethod = (chosenMethod === 'online' && (!cardAvailable || s.currency !== 'TND')) || (chosenMethod === 'usdt_trc20' && (!trc20Available || s.currency !== 'USD')) ? 'd17' : chosenMethod;
-  const payingOnline = payMethod === 'online' && cardAvailable && s.currency === 'TND';
-  const payingTrc20 = payMethod === 'usdt_trc20' && trc20Available && s.currency === 'USD';
-  // Card payments are charged in TND and USDT is pegged to the dollar, so picking one switches the currency.
-  function choosePayment(method: string) {
-    setPayMethod(method);
-    if (method === 'online' && s.currency !== 'TND') s.setCurrency('TND');
-    if (method === 'usdt_trc20' && s.currency !== 'USD') s.setCurrency('USD');
-  }
-  const defaultPlayerAccount = s.lines.map(l => l.playerAccount).filter(Boolean).join(' | ');
-  const primaryAccountField = s.lines[0]?.product?.accountField;
-  const playerFieldLabel = s.t(playerFieldKeyFor(primaryAccountField));
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!s.user || s.missingPrice || !s.cart.length) return;
-    setBusy(true); setError('');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    const body = {
-      customer: { name: data.name, phone: data.phone },
-      items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), ...(i.region ? { region: i.region } : {}), quantity: i.quantity })),
-      currency: s.currency,
-      promoCode: s.promoCode,
-      paymentMethod: String(data.paymentMethod || 'd17'),
-      confirmationChannel: data.confirmationChannel === 'instagram' ? 'instagram' : 'whatsapp',
-      playerAccount: String(data.playerAccount || '').trim(),
-      paymentProof: String(data.paymentProof || '').trim(),
-      isGift,
-      giftRecipientName: isGift ? String(data.giftRecipientName || '').trim() : '',
-      giftMessage: isGift ? String(data.giftMessage || '').trim() : '',
-      notes: String(data.notes || '').trim(),
-      locale: s.locale,
-    };
-    const fingerprint = JSON.stringify({ user: s.user.id, ...body });
-    let requestId = crypto.randomUUID();
-    try {
-      const previous = JSON.parse(sessionStorage.getItem('ionara_order_attempt') || 'null');
-      if (previous?.fingerprint === fingerprint && typeof previous.requestId === 'string') requestId = previous.requestId;
-      sessionStorage.setItem('ionara_order_attempt', JSON.stringify({ fingerprint, requestId }));
-    } catch { /* Requests still have an id when storage is unavailable. */ }
-    try {
-      const result = await api<{ order: Order }>('/orders', { ...body, requestId });
-      s.clearCart();
-      try { sessionStorage.removeItem('ionara_order_attempt'); } catch {}
-      if (result.order.paymentMethod === 'online' && result.order.paymentStatus !== 'paid') {
-        try { await redirectToPayment(result.order.orderNumber); return; }
-        catch (err) { s.setToast(s.errorText(err)); }
-      }
-      setOrder(result.order);
-    } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
-  }
-  return <Dialog title={s.t(order ? 'orderSuccess' : 'checkoutTitle')} onClose={() => { if (!busy) s.close(); }}>{order ? <SavedOrder order={order} /> : <form className="form-stack" onSubmit={submit}>
-    <label>{s.t('name')}<input name="name" required minLength={2} maxLength={100} autoComplete="name" defaultValue={s.user?.username} /></label>
-    <label>{s.t('email')}<input type="email" value={s.user?.email || ''} readOnly dir="ltr" /></label>
-    <div><label>{s.t('phone')}<input name="phone" type="tel" autoComplete="tel" placeholder="+216 XX XXX XXX" required maxLength={24} aria-describedby="phone-hint" dir="ltr" /></label><small id="phone-hint">{s.t('phoneHint')}</small></div>
-    <label>{playerFieldLabel}<input name="playerAccount" maxLength={160} defaultValue={defaultPlayerAccount} placeholder={playerFieldLabel} /></label>
-    {(cardAvailable || trc20Available) && <div className="pay-quick" role="group" aria-label={s.t('paymentMethod')}>
-      {cardAvailable && <button type="button" className={payMethod === 'online' ? 'pay-quick-option active' : 'pay-quick-option'} aria-pressed={payMethod === 'online'} onClick={() => choosePayment('online')}>
-        <img src="/assets/payments/visa.svg" alt="" width="34" height="22" /><span>{s.t('payCard')}</span>
-      </button>}
-      {trc20Available && <button type="button" className={payMethod === 'usdt_trc20' ? 'pay-quick-option active' : 'pay-quick-option'} aria-pressed={payMethod === 'usdt_trc20'} onClick={() => choosePayment('usdt_trc20')}>
-        <img src="/assets/payments/crypto.svg" alt="" width="22" height="22" /><span>{s.t('payTrc20')}</span>
-      </button>}
-    </div>}
-    <label>{s.t('paymentMethod')}<select name="paymentMethod" value={payMethod} onChange={e => choosePayment(e.target.value)}>
-      {cardAvailable && <option value="online">{s.t('payCard')}</option>}
-      {trc20Available && <option value="usdt_trc20">{s.t('payTrc20')}</option>}
-      <option value="d17">{s.t('payD17')}</option>
-      <option value="flouci">{s.t('payFlouci')}</option>
-      <option value="wafacash">{s.t('payWafacash')}</option>
-      <option value="isizitounapayment">{s.t('payIzi')}</option>
-      <option value="virmentbancaire">{s.t('payVirement')}</option>
-      <option value="solde ooredoo">{s.t('payOoredoo')}</option>
-      <option value="crypto">{s.t('payCrypto')}</option>
-      <option value="redotpay">{s.t('payRedotpay')}</option>
-    </select></label>
-    {!payingOnline && !payingTrc20 && <div><label>{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label><small>{s.t('paymentProofHint')}</small></div>}
-    <label>{s.t('confirmationChannel')}<select name="confirmationChannel" defaultValue="whatsapp">
-      <option value="whatsapp">{s.t('channelWhatsapp')}</option>
-      <option value="instagram">{s.t('channelInstagram')}</option>
-    </select></label>
-    <button type="button" className={isGift ? 'plan-chip active' : 'plan-chip'} aria-pressed={isGift} onClick={() => setIsGift(!isGift)}>
-      <span className="gift-toggle-row"><Gift size={16} />{s.t('buyAsGift')}</span>
-    </button>
-    {isGift && <div className="form-stack notice">
-      <label>{s.t('giftRecipientLabel')}<input name="giftRecipientName" maxLength={100} placeholder="Ex: Yassine" /></label>
-      <label>{s.t('giftMessageLabel')}<input name="giftMessage" maxLength={240} placeholder="Bon jeu ! Joyeux anniversaire 🎮" /></label>
-    </div>}
-    <div><label>{s.t('orderNotes')}<input name="notes" maxLength={300} placeholder={s.t('orderNotesHint')} aria-describedby="notes-hint" /></label><small id="notes-hint">{s.t('orderNotesHint')}</small></div>
-    {payingOnline
-      ? <div className="notice"><strong>{s.t('payCard')}</strong><p>{s.t('payCardInfo')}</p><small>{s.t('payInTnd')}</small></div>
-      : payingTrc20
-        ? <div className="notice"><strong>{s.t('payTrc20')}</strong><p>{s.t('payTrc20Info')}</p><small>{s.t('payInUsd')}</small></div>
-        : <div className="notice"><strong>{s.t('manual')}</strong><p>{s.t('manualInfo')}</p></div>}<Totals />
-    <label className="terms-check"><input type="checkbox" name="acceptTerms" required /><span>{s.t('acceptTerms')}</span></label>
-    <details className="checkout-legal">
-      <summary className="text-link">{s.t('legalLink')}</summary>
-      <div className="form-stack">
-        {(['Cgv', 'Pay', 'Delivery', 'Warranty', 'Privacy', 'Rights', 'Sourcing'] as const).map(k => <div className="notice" key={k}><strong>{s.t(('legal' + k + 'Title') as MessageKey)}</strong><p>{s.t(('legal' + k + 'Text') as MessageKey)}</p></div>)}
-      </div>
-    </details>
-    {error && <p role="alert" className="error">{error}</p>}
-    <button className="button primary" disabled={busy || s.missingPrice || !s.cart.length}>{s.t(busy ? (payingOnline ? 'redirectingToPayment' : 'working') : (payingOnline ? 'payNow' : 'submitOrder'))}</button>
-  </form>}</Dialog>;
 }
 
 function Library() {
@@ -494,8 +354,6 @@ function Legal() {
 export default function ShopDialogs() {
   const s = useShop();
   if (s.modal === 'auth') return <Auth />;
-  if (s.modal === 'cart') return <Cart />;
-  if (s.modal === 'checkout') return <Checkout />;
   if (s.modal === 'library') return <Library />;
   if (s.modal === 'account') return <Account />;
   if (s.modal === 'track') return <TrackOrder />;
