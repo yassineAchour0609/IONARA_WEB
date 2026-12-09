@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { Plus, ArrowUpRight, Heart, Star, Flame } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { Product } from '@/types';
@@ -13,13 +14,13 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
   const rating = live.rating ?? 4.9;
   return <article className="product-card" data-reveal style={{ "--i": index } as CSSProperties} onPointerMove={trackPointer}>
     <div className="product-media">
-      <button className="product-image" onClick={() => s.setProduct(live)} aria-label={s.t('details') + ': ' + s.title(live)}>
+      <Link href={'/produit/' + live.slug} className="product-image" aria-label={s.t('details') + ': ' + s.title(live)}>
         <img src={live.image} alt={s.title(live)} width="600" height="600" loading="lazy" />
         <span className="product-category">{s.t(live.category as MessageKey)}</span>
         {live.featured && <span className="popular-badge"><Flame size={12} />{s.t("popularBadge")}</span>}
         <span className="card-shine" aria-hidden="true" />
         <span className="image-arrow"><ArrowUpRight size={20} /></span>
-      </button>
+      </Link>
       <button type="button" className={fav ? 'fav-button active' : 'fav-button'} aria-label={s.t('favorites') + ': ' + s.title(live)} aria-pressed={fav} onClick={() => s.toggleFavorite(live.slug)}>
         <Heart size={16} fill={fav ? 'currentColor' : 'none'} />
       </button>
@@ -33,7 +34,7 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
         <span className="rating-pill"><Star size={12} fill="currentColor" />{rating.toFixed(1)}</span>
         <span className="sold-pill">{soldCount} {s.t('soldBadge')}</span>
       </div>
-      <h3><button onClick={() => s.setProduct(live)}>{s.title(live)}</button></h3>
+      <h3><Link href={'/produit/' + live.slug}>{s.title(live)}</Link></h3>
       <div className="product-bottom"><strong className="price">{s.formatPrice(live.prices[s.currency])}</strong><button className="icon-button add-button" aria-label={s.t('add') + ': ' + s.title(live)} disabled={!live.inStock} onClick={() => s.add(live)}><Plus size={20} /></button></div>
     </div>
   </article>;
