@@ -1,0 +1,80 @@
+const Order = require('../../models/Order');
+const { ApiError } = require('../errors');
+const { awardOrderPoints } = require('../loyalty');
+const { getProvider, publicUrl } = require('./index');
+
+const LIFESPAN_MINUTES = 20;
+
+function requireProvider() {
+  const provider = getProvider();
+  if (!provider) throw new ApiError(503, 'PAYMENT_UNAVAILABLE');
+  return provider;
+}
+
+// Starts (or reuses) a hosted payment session for an unpaid TND order and returns the gateway link.
+async function startPayment(order) {
+  const provider = requireProvider();
+  if (order.paymentStatus === 'paid') throw new ApiError(409, 'ALREADY_PAID');
+  if (order.status === 'cancelled' || order.currency !== 'TND') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  const amountMillimes = Math.round(order.total * 1000);
+  if (!Number.isInteger(amountMillimes) || amountMillimes <= 0) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  const current = order.onlinePayment;
+  const stillValid = current?.reference && current.status === 'pending' && current.provider === provider.name
+    && current.amountMillimes === amountMillimes && Date.now() - new Date(current.startedAt).getTime() < (LIFESPAN_MINUTES - 2) * 60 * 1000;
+  if (stillValid) return { payUrl: current.payUrl, provider: provider.name };
+  const base = publicUrl();
+  const back = status => `${base}/?payment=${status}&order=${encodeURIComponent(order.orderNumber)}`;
+  let session;
+  try {
+    session = await provider.createPayment({
+      amountMillimes,
+      orderNumber: order.orderNumber,
+      description: `IONARA ${order.orderNumber}`,
+      customer: order.customer || {},
+      successUrl: back('success'),
+      failUrl: back('failed'),
+      webhookUrl: `${base}/api/payments/webhook/${provider.name}`,
+      lifespanMinutes: LIFESPAN_MINUTES,
+    });
+  } catch (error) {
+    console.error(`[payments] ${provider.name} init failed for ${order.orderNumber}: ${error.message}`);
+    throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
+  }
+  await Order.updateOne({ _id: order._id, paymentStatus: 'unpaid' }, { $set: {
+    paymentMethod: 'online',
+    onlinePayment: { provider: provider.name, reference: session.reference, payUrl: session.payUrl, status: 'pending', amountMillimes, startedAt: new Date() },
+  } });
+  return { payUrl: session.payUrl, provider: provider.name };
+}
+
+// Asks the gateway for the real status of a payment reference (never trusts redirect or webhook params)
+// and records it on the matching order. Returns the updated order, or null if no order matches.
+async function syncPayment(provider, reference) {
+  if (!reference || typeof reference !== 'string' || reference.length > 100) return null;
+  const order = await Order.findOne({ 'onlinePayment.provider': provider.name, 'onlinePayment.reference': reference });
+  if (!order) return null;
+  if (order.paymentStatus === 'paid') return order;
+  const result = await provider.getPayment(reference);
+  if (result.status === 'paid') {
+    if (result.amountMillimes !== order.onlinePayment.amountMillimes) {
+      console.error(`[payments] amount mismatch on ${order.orderNumber}: paid ${result.amountMillimes}, expected ${order.onlinePayment.amountMillimes}`);
+      await Order.updateOne({ _id: order._id }, { $set: { 'onlinePayment.status': 'amount_mismatch' } });
+      return Order.findById(order._id);
+    }
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: 'unpaid', 'onlinePayment.reference': reference },
+      { $set: { paymentStatus: 'paid', status: order.status === 'pending_confirmation' ? 'processing' : order.status, 'onlinePayment.status': 'paid', 'onlinePayment.paidAt': new Date() } },
+      { new: true },
+    );
+    if (!updated) return Order.findById(order._id);
+    const points = await awardOrderPoints(updated);
+    if (points) await Order.updateOne({ _id: updated._id }, { $set: { pointsAwarded: points } });
+    return Order.findById(order._id);
+  }
+  if (result.status === 'failed' && order.onlinePayment.status === 'pending') {
+    await Order.updateOne({ _id: order._id, 'onlinePayment.reference': reference }, { $set: { 'onlinePayment.status': 'failed' } });
+  }
+  return Order.findById(order._id);
+}
+
+module.exports = { startPayment, syncPayment, requireProvider };

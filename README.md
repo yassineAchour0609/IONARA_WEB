@@ -23,6 +23,7 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 - Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving it blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
 - Set `WHATSAPP_NUMBER` (216 plus the 8-digit mobile number) and `CONTACT_EMAIL` in `backend/.env`. Blank values hide contact links.
 - Checkout saves an **unpaid order request** awaiting manual confirmation with the customer's preferred Tunisian payment method (`d17`, `edinar`, `sobflous`, `izi`, or `manual`). It does not charge automatically online.
+- **Online payment (optional):** set `PAYMENT_PROVIDER=konnect` (bank cards, e-DINAR, Konnect wallet) or `PAYMENT_PROVIDER=flouci` (bank cards, Flouci wallet) plus that provider's keys in `backend/.env` (see `backend/.env.example`). Checkout then offers "Pay online" for TND orders and redirects to the gateway's hosted page. The order is marked paid only after the API re-checks the payment with the gateway (webhook `GET /api/payments/webhook/<provider>` or the return page), and only if the amount matches. Without a provider, nothing changes and all orders stay manual. The webhook URL is built from `PAYMENT_PUBLIC_URL` (or `CLIENT_URL`), so it must be a public HTTPS origin in production.
 - Review prices, stock, product editions and fulfillment terms before publishing. Unsupported guarantees, reviews and delivery promises from the original demo are not used in the active shop.
 
 ## Features and structure
@@ -47,6 +48,10 @@ The destructive public product-seed endpoint has been removed.
 - POST /api/auth/google — verifies a Google ID token and opens the same HttpOnly session
 - POST /api/orders — authenticated order request
 - GET /api/orders/:orderNumber — authenticated owner only
+- GET /api/payments/config — whether online payment is enabled and which provider
+- POST /api/orders/:orderNumber/pay — owner starts an online payment, returns `payUrl`
+- POST /api/orders/:orderNumber/pay/verify — owner re-checks payment status after returning from the gateway
+- GET /api/payments/webhook/:provider — gateway notification; status is always re-verified with the gateway API
 
 Frontend calls use /api with a server-side proxy. Set API_URL in frontend/.env.local if the API runs elsewhere.
 Promo codes: IONARA10 and GAMER10 (10%), VIP20 (20%), validated again by the API.

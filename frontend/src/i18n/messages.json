@@ -250,7 +250,15 @@
     "giftcards": "Cartes cadeaux",
     "giftcardsDesc": "Cartes Steam, PlayStation, Xbox, Roblox et Google Play : montant et région au choix.",
     "selectRegion": "Choisissez la région",
-    "platformsTitle": "Plateformes partenaires"
+    "platformsTitle": "Plateformes partenaires",
+    "payOnline": "Paiement en ligne (carte bancaire, e-DINAR, wallet)",
+    "payOnlineInfo": "Vous serez redirigé vers la page de paiement sécurisée de notre partenaire tunisien. La commande est marquée payée dès la confirmation du paiement.",
+    "payNow": "Payer en ligne",
+    "redirectingToPayment": "Redirection vers le paiement sécurisé…",
+    "paymentConfirmed": "Paiement confirmé. Merci ! Votre commande est en cours de traitement.",
+    "paymentNotCompleted": "Le paiement n'a pas abouti. Vous pouvez réessayer depuis votre commande.",
+    "PAYMENT_GATEWAY_ERROR": "Le service de paiement est momentanément indisponible. Réessayez dans un instant.",
+    "ALREADY_PAID": "Cette commande est déjà payée."
   },
   "en": {
     "home": "Home",
@@ -503,7 +511,15 @@
     "giftcards": "Gift cards",
     "giftcardsDesc": "Steam, PlayStation, Xbox, Roblox and Google Play cards: choose the amount and region.",
     "selectRegion": "Choose the region",
-    "platformsTitle": "Partner platforms"
+    "platformsTitle": "Partner platforms",
+    "payOnline": "Pay online (bank card, e-DINAR, wallet)",
+    "payOnlineInfo": "You will be redirected to our Tunisian partner's secure payment page. The order is marked paid as soon as the payment is confirmed.",
+    "payNow": "Pay online",
+    "redirectingToPayment": "Redirecting to secure payment…",
+    "paymentConfirmed": "Payment confirmed. Thank you! Your order is being processed.",
+    "paymentNotCompleted": "The payment was not completed. You can try again from your order.",
+    "PAYMENT_GATEWAY_ERROR": "The payment service is temporarily unavailable. Please try again shortly.",
+    "ALREADY_PAID": "This order is already paid."
   },
   "ar": {
     "home": "الرئيسية",
@@ -756,6 +772,14 @@
     "giftcards": "بطاقات الهدايا",
     "giftcardsDesc": "بطاقات Steam وPlayStation وXbox وRoblox وGoogle Play: اختر المبلغ والمنطقة.",
     "selectRegion": "اختر المنطقة",
-    "platformsTitle": "المنصات الشريكة"
+    "platformsTitle": "المنصات الشريكة",
+    "payOnline": "الدفع عبر الإنترنت (بطاقة بنكية، e-DINAR، محفظة)",
+    "payOnlineInfo": "سيتم توجيهك إلى صفحة الدفع الآمنة لشريكنا التونسي. يتم اعتبار الطلب مدفوعاً فور تأكيد الدفع.",
+    "payNow": "ادفع عبر الإنترنت",
+    "redirectingToPayment": "جارٍ التوجيه إلى الدفع الآمن…",
+    "paymentConfirmed": "تم تأكيد الدفع. شكراً! طلبك قيد المعالجة.",
+    "paymentNotCompleted": "لم يكتمل الدفع. يمكنك إعادة المحاولة من طلبك.",
+    "PAYMENT_GATEWAY_ERROR": "خدمة الدفع غير متاحة مؤقتاً. حاول مرة أخرى بعد قليل.",
+    "ALREADY_PAID": "هذا الطلب مدفوع بالفعل."
   }
 }

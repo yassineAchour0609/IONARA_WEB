@@ -22,6 +22,7 @@ function useStore(initialLocale: Locale) {
   const [promoCode, setPromoCode] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
   const [config, setConfig] = useState({ googleClientId: '', contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
+  const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null }>({ enabled: false, provider: null });
   const t = (key: MessageKey): string => dictionaries[locale][key];
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
@@ -61,7 +62,20 @@ function useStore(initialLocale: Locale) {
     refreshUser();
     refreshCatalog();
     api<typeof config>('/config').then(c => setConfig(old => ({ ...old, ...c }))).catch(() => {});
+    api<{ enabled: boolean; provider: string | null }>('/payments/config').then(setOnlinePayment).catch(() => {});
   }, [refreshCatalog, refreshUser]);
+  useEffect(() => {
+    // Return from the payment gateway: ?payment=success|failed&order=ION-...
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('payment'), orderNumber = params.get('order');
+    if (!result || !orderNumber) return;
+    params.delete('payment'); params.delete('order');
+    window.history.replaceState(null, '', window.location.pathname + (params.size ? '?' + params : '') + window.location.hash);
+    api<{ order: { paymentStatus: string } }>('/orders/' + encodeURIComponent(orderNumber) + '/pay/verify', {})
+      .then(data => setToast(t(data.order.paymentStatus === 'paid' ? 'paymentConfirmed' : 'paymentNotCompleted')))
+      .catch(error => setToast(errorText(error)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!ready) return;
     try {
@@ -140,7 +154,7 @@ function useStore(initialLocale: Locale) {
   async function logout() {
     try { await api('/auth/logout', {}); setUser(null); close(); } catch (error) { setToast(errorText(error)); }
   }
-  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, ready };
+  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
 }
 type Shop = ReturnType<typeof useStore>;
 const Context = createContext<Shop | null>(null);

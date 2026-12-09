@@ -111,6 +111,7 @@ export interface Order {
   giftRecipientName?: string; 
   giftMessage?: string;
   pointsAwarded?: number;
+  onlinePayment?: { provider?: string; status?: string };
   customer?: { name: string; email: string; phone: string };
   createdAt?: string;
   items: { productId: string; title: string; quantity: number; price: number }[];
