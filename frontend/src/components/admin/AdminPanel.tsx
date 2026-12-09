@@ -15,6 +15,9 @@ const CURRENCIES: CurrencyCode[] = ['TND', 'EUR', 'USD'];
 export function AdminPage() {
   const s = useShop();
   const [tab, setTab] = useState<Tab>('orders');
+  // Re-reads the session on arrival, so a role granted since sign-in (ADMIN_EMAILS, Clients tab) applies at once.
+  const { refreshUser } = s;
+  useEffect(() => { refreshUser(); }, [refreshUser]);
   return <section className="container section info-page admin-page">
     <div className="page-heading">
       <p className="eyebrow accent">IONARA BACKOFFICE / {s.t('tunisia')}</p>
