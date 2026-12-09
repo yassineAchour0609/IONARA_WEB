@@ -24,7 +24,8 @@ if (production && !fs.existsSync(path.join(root, 'frontend/.next/BUILD_ID'))) {
 // Spawn Backend API (Port 5000)
 const backend = spawn(process.execPath, ['server.js'], {
   cwd: path.join(root, 'backend'),
-  stdio: 'inherit',
+  // IPC lets the launcher ask the API to stop gracefully (closing the embedded database) on every platform.
+  stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
   windowsHide: true
 });
 
@@ -34,13 +35,18 @@ const storefront = spawn(process.execPath, [next, production ? 'start' : 'dev', 
 const children = [backend, storefront];
 
 let stopping = false;
+// Stops everything without cutting the database: the API is asked to shut down and given time to close
+// its database; a child is only force-killed if it has not exited after 10 seconds.
 function stop(code) {
   if (stopping) return;
   stopping = true;
-  for (const child of children) {
-    if (!child.killed) child.kill();
-  }
   process.exitCode = code;
+  if (backend.exitCode === null && backend.connected) backend.send('shutdown');
+  if (storefront.exitCode === null) storefront.kill();
+  const force = setTimeout(() => {
+    for (const child of children) if (child.exitCode === null) child.kill('SIGKILL');
+  }, 10000);
+  force.unref();
 }
 
 for (const child of children) {
@@ -51,5 +57,4 @@ for (const child of children) {
   child.on('exit', code => stop(code || 0));
 }
 
-process.on('SIGINT', () => stop(0));
-process.on('SIGTERM', () => stop(0));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(signal, () => stop(0));
