@@ -184,3 +184,12 @@ test('database failure returns 503 with no fake authentication or order success'
   await request(app).post('/api/auth/register').send({ username: 'New', email: 'new@example.com', password: 'password123' }).expect(503);
   await request(app).post('/api/orders').send(payload()).expect(503);
 });
+
+test('writes are accepted from localhost and 127.0.0.1 on the site port, refused from other origins', async () => {
+  for (const o of ['http://localhost:3000', 'http://127.0.0.1:3000']) {
+    const res = await request(app).post('/api/auth/login').set('Origin', o).send({ email: 'nobody@example.com', password: 'wrong-password' });
+    assert.notEqual(res.status, 403, o);
+  }
+  await request(app).post('/api/auth/login').set('Origin', 'http://127.0.0.1:4000').send({ email: 'nobody@example.com', password: 'x' }).expect(403);
+  await request(app).post('/api/auth/login').set('Origin', 'https://evil.example').send({ email: 'nobody@example.com', password: 'x' }).expect(403);
+});
