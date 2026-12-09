@@ -15,7 +15,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [modal, setModal] = useState<'cart' | 'auth' | 'checkout' | 'library' | 'account' | 'legal' | 'track' | null>(null);
+  const [modal, setModal] = useState<'auth' | 'library' | 'account' | 'legal' | 'track' | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [toast, setToast] = useState('');
   const [promoCode, setPromoCode] = useState('');
@@ -100,6 +100,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     router.refresh();
   }
   const close = useCallback(() => { setModal(null); setProduct(null); }, []);
+  const openCart = useCallback(() => { setModal(null); setProduct(null); router.push('/panier'); }, [router]);
   const add = (p: Product, planId?: string, playerAccount?: string, region?: string) => {
     const regionId = p.regions?.length ? (p.regions.some(r => r.id === region) ? region : p.defaultRegion || p.regions[0].id) : undefined;
     const targetKey = itemKey({ slug: p.slug, planId, region: regionId });
@@ -124,7 +125,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     });
     setPromoCode(tier === 5 ? 'BUNDLE5' : 'BUNDLE3');
     setToast(t('promoApplied'));
-    setModal('cart');
+    openCart();
   };
   const toggleFavorite = (slug: string) => {
     setFavorites(old => {
@@ -158,7 +159,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   async function logout() {
     try { await api('/auth/logout', {}); setUser(null); close(); } catch (error) { setToast(errorText(error)); }
   }
-  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
+  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, openCart, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
 }
 type Shop = ReturnType<typeof useStore>;
 const Context = createContext<Shop | null>(null);

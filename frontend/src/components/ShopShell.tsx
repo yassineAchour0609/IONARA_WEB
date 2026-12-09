@@ -34,7 +34,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
           <label className="select-label"><Globe2 size={16} /><span className="sr-only">{s.t('language')}</span><select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">العربية</option></select></label>
           <label><span className="sr-only">{s.t('currency')}</span><select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}><option>TND</option><option>EUR</option><option>USD</option></select></label>
           <button className="account-button" onClick={() => s.setModal(s.user ? 'account' : 'auth')}>{s.user ? s.t('account') : s.t('login')}</button>
-          <button className="cart-button icon-button" aria-label={s.t('cart')} onClick={() => s.setModal('cart')}><ShoppingBag size={20} /><span key={cartCount} className="cart-count" aria-live="polite">{cartCount}</span></button>
+          <Link href="/panier" className="cart-button icon-button" aria-label={s.t('cart')} aria-current={path === '/panier' ? 'page' : undefined}><ShoppingBag size={20} /><span key={cartCount} className="cart-count" aria-live="polite">{cartCount}</span></Link>
           <button className="mobile-menu icon-button" aria-label={s.t('menu')} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </div>
