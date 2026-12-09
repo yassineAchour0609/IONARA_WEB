@@ -329,7 +329,7 @@ input:focus,select:focus{border-color:#d8a4f580}
 .pdp-price-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:18px;border-top:1px solid var(--line)}
 .pdp-price-row .muted{display:block;font-size:.78rem;margin-bottom:2px}
 .pdp-price{display:block;font-family:var(--font-head);font-size:2.3rem;line-height:1.1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .5s var(--ease-out)}
-.pdp-pay-logos{display:flex;gap:6px}
+.pdp-pay-logos{display:flex;flex-wrap:wrap;gap:6px}
 .pdp-pay-logos img{width:30px;height:30px;border-radius:8px;background:#fff;padding:3px;box-shadow:0 4px 12px #0006}
 .pdp-actions{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
 .pdp-actions .button{width:100%}
