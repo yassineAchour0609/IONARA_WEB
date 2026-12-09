@@ -1,5 +1,6 @@
 import { CatalogPage } from '@/components/ShopPages';
-export default async function Page({ searchParams }: { searchParams: Promise<{category?:string}> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{category?:string;platform?:string}> }) {
   const params=await searchParams;
-  return <CatalogPage key={params.category||'all'} initialCategory={params.category}/>;
+  const platform=typeof params.platform==='string'&&params.platform.length<=80?params.platform:undefined;
+  return <CatalogPage key={(params.category||'all')+'|'+(platform||'all')} initialCategory={params.category} initialPlatform={platform}/>;
 }

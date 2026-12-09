@@ -529,7 +529,15 @@
     "admSmtpFrom": "Expéditeur",
     "admEmailTest": "Envoyer un e-mail de test",
     "admEmailTestSent": "E-mail de test envoyé à votre adresse.",
-    "admDisable": "Désactiver"
+    "admDisable": "Désactiver",
+    "megaToggle": "Afficher les catégories du catalogue",
+    "megaDealsTitle": "Offres & packs",
+    "megaDealsText": "Composez votre pack de jeux et économisez jusqu’à 25 %",
+    "megaDealsBadge": "PROMO",
+    "megaAllCatalogue": "Tout le catalogue",
+    "megaPopularTopups": "Recharges populaires",
+    "megaPopularNow": "Populaire en ce moment",
+    "megaFrom": "Dès"
   },
   "en": {
     "home": "Home",
@@ -1061,7 +1069,15 @@
     "admSmtpFrom": "Sender",
     "admEmailTest": "Send a test email",
     "admEmailTestSent": "Test email sent to your address.",
-    "admDisable": "Turn off"
+    "admDisable": "Turn off",
+    "megaToggle": "Show catalog categories",
+    "megaDealsTitle": "Deals & bundles",
+    "megaDealsText": "Build your own game bundle and save up to 25%",
+    "megaDealsBadge": "SALE",
+    "megaAllCatalogue": "Full catalog",
+    "megaPopularTopups": "Popular top-ups",
+    "megaPopularNow": "Popular right now",
+    "megaFrom": "From"
   },
   "ar": {
     "home": "الرئيسية",
@@ -1593,6 +1609,14 @@
     "admSmtpFrom": "المرسِل",
     "admEmailTest": "إرسال بريد تجريبي",
     "admEmailTestSent": "تم إرسال البريد التجريبي إلى عنوانك.",
-    "admDisable": "إيقاف"
+    "admDisable": "إيقاف",
+    "megaToggle": "عرض فئات الكتالوج",
+    "megaDealsTitle": "عروض وحزم",
+    "megaDealsText": "كوّن حزمة ألعابك ووفّر حتى 25%",
+    "megaDealsBadge": "تخفيض",
+    "megaAllCatalogue": "الكتالوج كاملاً",
+    "megaPopularTopups": "الشحن الأكثر طلباً",
+    "megaPopularNow": "الأكثر رواجاً الآن",
+    "megaFrom": "ابتداءً من"
   }
 }
