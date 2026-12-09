@@ -19,6 +19,7 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 - TND is the default currency, formatted to three decimal places (`fr-TN`, `en-GB`, `ar-TN`).
 - Official IONARA Tunisia `prices.TND` (in DT) are configured in `shared/catalog.json` matching the product posters, alongside fixed `EUR` and `USD` prices.
 - Rebuild/restart both services after catalog changes. The frontend and API consume the same file.
+- Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving it blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
 - Set `WHATSAPP_NUMBER` (216 plus the 8-digit mobile number) and `CONTACT_EMAIL` in `backend/.env`. Blank values hide contact links.
 - Checkout saves an **unpaid order request** awaiting manual confirmation with the customer's preferred Tunisian payment method (`d17`, `edinar`, `sobflous`, `izi`, or `manual`). It does not charge automatically online.
 - Review prices, stock, product editions and fulfillment terms before publishing. Unsupported guarantees, reviews and delivery promises from the original demo are not used in the active shop.
@@ -41,6 +42,7 @@ The destructive public product-seed endpoint has been removed.
 - GET /api/config — public shop contact details only
 - GET /api/products and /api/products/:slug
 - POST /api/auth/register, /login, /logout; GET /api/auth/me
+- POST /api/auth/google — verifies a Google ID token and opens the same HttpOnly session
 - POST /api/orders — authenticated order request
 - GET /api/orders/:orderNumber — authenticated owner only
 

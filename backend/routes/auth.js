@@ -3,6 +3,7 @@ const { rateLimit } = require('express-rate-limit');
 const User = require('../models/User');
 const { ApiError, asyncRoute } = require('../lib/errors');
 const { protect, setSession, cookieOptions } = require('../middleware/auth');
+const google = require('../lib/google');
 const publicUser = user => ({
   id: user._id.toString(),
   username: user.username,
@@ -12,6 +13,7 @@ const publicUser = user => ({
   loyaltyPoints: user.loyaltyPoints ?? 25,
   referralCode: user.referralCode || '',
   referredBy: user.referredBy || '',
+  provider: user.googleId ? 'google' : 'local',
 });
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } });
 function credentials(body) {
@@ -42,6 +44,26 @@ router.post('/login', limiter, asyncRoute(async (req, res) => {
   if (!user || !await user.matchPassword(password)) throw new ApiError(401, 'INVALID_CREDENTIALS');
   setSession(res, user._id.toString());
   res.json({ user: publicUser(user) });
+}));
+router.post('/google', limiter, asyncRoute(async (req, res) => {
+  const { googleId, email, name } = await google.verifyGoogleCredential(req.body.credential);
+  let user = await User.findOne({ googleId });
+  let status = 200;
+  if (!user) {
+    // Google has verified this address, so an existing account with the same email is linked.
+    user = await User.findOne({ email });
+    if (user) {
+      user.googleId = googleId;
+      await user.save();
+    } else {
+      let username = name.trim().slice(0, 60) || email.split('@')[0].slice(0, 60);
+      if (username.length < 3) username = (username + 'gamer').slice(0, 8);
+      user = await User.create({ username, email, googleId });
+      status = 201;
+    }
+  }
+  setSession(res, user._id.toString());
+  res.status(status).json({ user: publicUser(user) });
 }));
 router.post('/logout', (req, res) => { res.clearCookie('ionara_session', { ...cookieOptions, maxAge: undefined }); res.json({ success: true }); });
 router.get('/me', protect, (req, res) => res.json({ user: publicUser(req.user) }));

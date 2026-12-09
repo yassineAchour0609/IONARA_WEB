@@ -19,7 +19,7 @@ function useStore(initialLocale: Locale) {
   const [toast, setToast] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [config, setConfig] = useState({ contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
+  const [config, setConfig] = useState({ googleClientId: '', contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
   const t = (key: MessageKey): string => dictionaries[locale][key];
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);

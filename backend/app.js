@@ -14,7 +14,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.get('/api/health', (req, res) => res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({ status: mongoose.connection.readyState === 1 ? 'online' : 'unavailable', database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' }));
-app.get('/api/config', (req, res) => res.json({ contactEmail: process.env.CONTACT_EMAIL || 'IonaraShop@outlook.fr', whatsapp: /^216[2459]\d{7}$/.test(process.env.WHATSAPP_NUMBER || '') ? process.env.WHATSAPP_NUMBER : '21627031500', instagram: /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._-]+\/?$/.test(process.env.INSTAGRAM_URL || '') ? process.env.INSTAGRAM_URL : 'https://www.instagram.com/ionara_shop/' }));
+app.get('/api/config', (req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '', contactEmail: process.env.CONTACT_EMAIL || 'IonaraShop@outlook.fr', whatsapp: /^216[2459]\d{7}$/.test(process.env.WHATSAPP_NUMBER || '') ? process.env.WHATSAPP_NUMBER : '21627031500', instagram: /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._-]+\/?$/.test(process.env.INSTAGRAM_URL || '') ? process.env.INSTAGRAM_URL : 'https://www.instagram.com/ionara_shop/' }));
 app.use('/api/products', require('./routes/products'));
 app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } }));
 app.use('/api', (req, res, next) => mongoose.connection.readyState === 1 ? next() : res.status(503).json({ code: 'SERVICE_UNAVAILABLE' }));
