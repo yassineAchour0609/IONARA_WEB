@@ -740,3 +740,49 @@ input:focus,select:focus{border-color:#d8a4f580}
 .mega-mobile .mega-cards{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:128px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
 .mega-mobile .mega-cards li{scroll-snap-align:start}
 @media(max-width:1100px){.mobile-nav{max-height:calc(100dvh - 110px);overflow-y:auto;align-items:center}}
+
+/* Header search ------------------------------------------------------------
+   ≥1380px: inline field in the header controls. Narrower: a search button that
+   opens the field over the header row. Results drop down under the field. */
+.header-row{position:relative}
+.header-search-wrap{display:flex;align-items:center}
+.search-trigger{display:none}
+.header-search{position:relative;display:flex;align-items:center;gap:8px;width:clamp(180px,calc(100vw - 1200px),300px);height:42px;padding-inline:12px 6px;border:1px solid #ffffff1c;border-radius:99px;background:#ffffff08;transition:border-color .25s,background .25s,box-shadow .3s,width .35s var(--ease-out)}
+.header-search:focus-within{border-color:#dca2f2aa;background:#12101ef2;box-shadow:0 0 0 4px #dca2f21a}
+.header-search-icon{color:var(--muted);flex-shrink:0}
+.header-search:focus-within .header-search-icon{color:var(--accent)}
+.header-search input{flex:1;min-width:0;min-height:0;height:100%;padding:0;border:0;background:none;font-size:.82rem;outline:none}
+.header-search input:focus-visible{outline:none}
+.header-search input::-webkit-search-cancel-button{display:none}
+.header-search-clear{display:grid;place-items:center;width:28px;height:28px;flex-shrink:0;border:0;border-radius:50%;background:none;color:var(--muted)}
+.header-search-clear:hover{background:#ffffff12;color:var(--fg)}
+.header-search-spin{color:var(--accent);flex-shrink:0;animation:search-spin .8s linear infinite}
+@keyframes search-spin{to{transform:rotate(360deg)}}
+.search-results{position:absolute;top:calc(100% + 10px);inset-inline-end:0;z-index:40;width:max(100%,460px);max-width:calc(100vw - 24px);padding:12px 8px 8px;border:1px solid #ffffff1f;border-radius:16px;background:linear-gradient(180deg,#121423,#0b0d17);box-shadow:0 30px 80px #000b;animation:search-in .28s var(--ease-out)}
+.search-results[hidden]{display:none}
+@keyframes search-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.search-results .mega-label{padding-inline:10px;margin-bottom:6px}
+.search-results ul{list-style:none;margin:0;padding:0;transition:opacity .2s}
+.search-results ul.is-stale{opacity:.55}
+.search-results li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:11px;cursor:pointer;transition:background .15s}
+.search-results li.active{background:#dca2f214}
+.search-results li img{width:44px;height:44px;border-radius:9px;flex-shrink:0;background:#191b28;border:1px solid var(--line)}
+.search-result-text{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35}
+.search-result-text strong{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-result-text mark{background:none;color:var(--accent)}
+.search-result-text small{font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search-result-price{font-size:.82rem;font-weight:700;white-space:nowrap}
+.search-results li.search-view-all{justify-content:space-between;margin-top:6px;padding-block:11px;border-top:1px solid var(--line);border-radius:0 0 11px 11px;font-size:.8rem;font-weight:600;color:var(--accent)}
+.search-empty{margin:0;padding:10px;font-size:.84rem;color:var(--muted)}
+@media(max-width:1379px){
+  .search-trigger{display:inline-flex}
+  .header-search{display:none}
+  .header-search.is-expanded{display:flex;position:absolute;z-index:45;top:50%;inset-inline:0;margin-inline:auto;width:min(640px,100%);height:48px;transform:translateY(-50%);background:#12101e;border-color:#dca2f2aa;box-shadow:0 0 0 4px #dca2f21a,0 20px 60px #000a;animation:search-open .3s var(--ease-out)}
+  .header-search.is-expanded .search-results{inset-inline:0;width:auto}
+}
+@keyframes search-open{from{opacity:0;transform:translateY(-50%) scale(.97)}to{opacity:1;transform:translateY(-50%)}}
+@media(max-width:760px){
+  .header-search.is-expanded{top:8px;transform:none;animation-name:search-open-m}
+  .search-results li img{width:40px;height:40px}
+}
+@keyframes search-open-m{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}

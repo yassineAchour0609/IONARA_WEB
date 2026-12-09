@@ -32,6 +32,14 @@ export function platformIcon(platform: string) {
 
 const sold = (p: Product) => p.soldCount ?? 0;
 
+// Price in the selected currency, or "From <lowest amount>" for products sold by amount (gift cards).
+export function priceLabel(s: ReturnType<typeof useShop>, p: Product) {
+  const direct = p.prices[s.currency];
+  if (direct !== null && direct !== undefined) return s.formatPrice(direct);
+  const plans = (p.plans || []).map(pl => pl.prices[s.currency]).filter((v): v is number => typeof v === 'number');
+  return plans.length ? s.t('megaFrom') + ' ' + s.formatPrice(Math.min(...plans)) : s.formatPrice(null);
+}
+
 export function useMegaMenuData() {
   const s = useShop();
   const visible = s.catalog.filter(p => p.active !== false);
@@ -48,12 +56,7 @@ export function useMegaMenuData() {
 export default function CatalogMegaMenu({ id, onNavigate, variant = 'panel', onPointerEnter, onPointerLeave }: { id?: string; onNavigate: () => void; variant?: 'panel' | 'mobile'; onPointerEnter?: PointerEventHandler; onPointerLeave?: PointerEventHandler }) {
   const s = useShop();
   const { categories, topUps, popular } = useMegaMenuData();
-  const price = (p: Product) => {
-    const direct = p.prices[s.currency];
-    if (direct !== null && direct !== undefined) return s.formatPrice(direct);
-    const plans = (p.plans || []).map(pl => pl.prices[s.currency]).filter((v): v is number => typeof v === 'number');
-    return plans.length ? s.t('megaFrom') + ' ' + s.formatPrice(Math.min(...plans)) : s.formatPrice(null);
-  };
+  const price = (p: Product) => priceLabel(s, p);
   const half = Math.ceil(categories.length / 2);
   const columns = variant === 'mobile' ? [categories] : [categories.slice(0, half), categories.slice(half)];
 

@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../config/db');
 const { getProducts, getProduct } = require('../lib/catalog');
+const { searchProducts } = require('../lib/search');
 const Order = require('../models/Order');
 const Review = require('../models/Review');
 const { protect } = require('../middleware/auth');
@@ -53,6 +54,16 @@ router.get('/', asyncRoute(async (req, res) => {
   const filtered = products.filter(p => (!req.query.category || req.query.category === 'all' || p.category === req.query.category) && (p.title + ' ' + p.platform).toLowerCase().includes(search));
   const data = await enrichProducts(filtered);
   res.json({ data });
+}));
+
+// Live search for the header: a few best matches plus the total number of matches.
+router.get('/search', asyncRoute(async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 5, 1), 10);
+  const { data, total } = searchProducts(await getProducts(), q, limit);
+  // Only what the results list shows, to keep the response small while typing.
+  const slim = data.map(p => ({ slug: p.slug, title: p.title, image: p.image, platform: p.platform, category: p.category, inStock: p.inStock, featured: p.featured, prices: p.prices, plans: (p.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: pl.prices })) }));
+  res.json({ data: slim, total });
 }));
 
 router.get('/:slug/reviews', asyncRoute(async (req, res) => {
