@@ -49,8 +49,6 @@ export interface Product {
   tag?: string;
   priceTND?: number;
   oldPriceTND?: number;
-  priceDZD?: number;
-  oldPriceDZD?: number;
   priceEUR?: number;
   oldPriceEUR?: number;
   priceUSD?: number;
@@ -80,7 +78,6 @@ export interface CartItem {
   playerAccount?: string; 
   title?: string; 
   priceTND?: number; 
-  priceDZD?: number; 
   priceEUR?: number; 
   priceUSD?: number; 
   image?: string; 
