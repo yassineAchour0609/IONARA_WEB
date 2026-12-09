@@ -1,0 +1,479 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { CheckCircle2, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
+import { useShop } from '@/context/ShopContext';
+import { api } from '@/lib/api';
+import type { MessageKey } from '@/i18n';
+import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
+
+type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings';
+const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings]];
+const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'] as const;
+const ACCOUNT_FIELDS: [string, MessageKey][] = [['', 'admFieldNone'], ['steamOffline', 'playerField_steamOffline'], ['consoleId', 'playerField_consoleId'], ['eaId', 'playerField_eaId'], ['microsoftEmail', 'playerField_microsoftEmail'], ['riotId', 'playerField_riotId'], ['giftRecipient', 'playerField_giftRecipient']];
+const CURRENCIES: CurrencyCode[] = ['TND', 'EUR', 'USD'];
+
+export function AdminPage() {
+  const s = useShop();
+  const [tab, setTab] = useState<Tab>('orders');
+  return <section className="container section info-page admin-page">
+    <div className="page-heading">
+      <p className="eyebrow accent">IONARA BACKOFFICE / {s.t('tunisia')}</p>
+      <h1>{s.t('adminTitle')}</h1>
+      <p>{s.t('adminDesc')}</p>
+    </div>
+    {!s.user ? <div className="empty-state">
+      <p>{s.t('admSignIn')}</p>
+      <button className="button primary" onClick={() => s.setModal('auth')}>{s.t('login')}</button>
+    </div> : s.user.role !== 'admin' ? <div className="empty-state">
+      <ShieldCheck size={40} className="accent" />
+      <h2>{s.t('admForbiddenTitle')}</h2>
+      <p className="muted">{s.t('admForbiddenText')}</p>
+    </div> : <>
+      <div className="category-tabs admin-tabs" role="tablist">
+        {TABS.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={15} />{s.t(label)}</button>)}
+      </div>
+      {tab === 'orders' && <OrdersTab />}
+      {tab === 'products' && <ProductsTab />}
+      {tab === 'accounts' && <AccountsTab />}
+      {tab === 'users' && <UsersTab />}
+      {tab === 'settings' && <SettingsTab />}
+    </>}
+  </section>;
+}
+
+/* ---------------- Orders ---------------- */
+function OrdersTab() {
+  const s = useShop();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [busyId, setBusyId] = useState('');
+  useEffect(() => { api<{ orders: Order[] }>('/orders?scope=all').then(d => setOrders(d.orders || [])).catch(err => s.setToast(s.errorText(err))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function updateOrder(orderNumber: string, patch: { status?: string; paymentStatus?: string }) {
+    setBusyId(orderNumber);
+    try {
+      const res = await api<{ order: Order; missingAccounts?: number }>('/orders/' + encodeURIComponent(orderNumber), patch, 'PATCH');
+      setOrders(old => old.map(o => o.orderNumber === orderNumber ? res.order : o));
+      s.refreshCatalog();
+      s.setToast(res.missingAccounts ? s.t('admMissingAccounts').replace('{n}', String(res.missingAccounts)) : s.t('admSaved'));
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setBusyId(''); }
+  }
+
+  const visible = orders.filter(o => statusFilter === 'all' || o.status === statusFilter);
+  const pending = orders.filter(o => o.status === 'pending_confirmation').length;
+  const confirmed = orders.filter(o => o.paymentStatus === 'paid' || o.status === 'delivered').length;
+  const revenue = orders.filter(o => (o.paymentStatus === 'paid' || o.status === 'delivered') && o.currency === 'TND').reduce((sum, o) => sum + (o.total || 0), 0);
+  return <>
+    <div className="admin-kpis">
+      <div className="service-card"><span>{s.t('adminTotalOrders')}</span><h2>{orders.length}</h2></div>
+      <div className="service-card"><span>{s.t('adminPending')}</span><h2>{pending}</h2></div>
+      <div className="service-card"><span>{s.t('adminDelivered')}</span><h2>{confirmed}</h2></div>
+      <div className="service-card"><span>{s.t('adminRevenue')}</span><h2>{s.formatPrice(revenue, 'TND')}</h2></div>
+    </div>
+    <div className="category-tabs">
+      {(['all', 'pending_confirmation', 'processing', 'delivered', 'cancelled'] as const).map(st => <button key={st} className={statusFilter === st ? 'active' : ''} onClick={() => setStatusFilter(st)}>{st === 'all' ? s.t('all') : s.t(('status_' + st) as MessageKey)}</button>)}
+    </div>
+    <div className="form-stack">
+      {visible.map(ord => {
+        const clientWa = ord.customer?.phone ? 'https://wa.me/' + ord.customer.phone.replace(/^\+/, '') + '?text=' + encodeURIComponent(`Bonjour ${ord.customer.name}, concernant votre commande IONARA ${ord.orderNumber} :`) : '';
+        const busy = busyId === ord.orderNumber;
+        return <article key={ord.orderNumber} className="service-card admin-order-card">
+          <div className="section-heading">
+            <div>
+              <strong className="order-reference" dir="ltr">{ord.orderNumber}</strong>
+              <p className="muted">{ord.customer?.name} · <span dir="ltr">{ord.customer?.phone}</span> · {ord.customer?.email}</p>
+            </div>
+            <div className="product-social-row">
+              <span className={ord.paymentStatus === 'paid' ? 'stock-pill' : 'sold-pill'}>{ord.paymentStatus === 'paid' ? s.t('admPaid') : s.t('admUnpaid')}</span>
+              <span className="payment-badge">{s.t(('status_' + ord.status) as MessageKey)}</span>
+            </div>
+          </div>
+          <ul>{ord.items.map(i => <li key={i.productId}>{i.title} × {i.quantity} ({s.formatPrice(i.price, ord.currency)})</li>)}</ul>
+          <div className="admin-meta-grid">
+            <span><strong>{s.t('paymentMethod')}:</strong> {ord.paymentMethod}</span>
+            <span><strong>{s.t('total')}:</strong> {s.formatPrice(ord.total, ord.currency)}</span>
+            {ord.playerAccount && <span><strong>{s.t('playerFieldLabel')}:</strong> {ord.playerAccount}</span>}
+            {ord.paymentProof && <span><strong>{s.t('paymentProofLabel')}:</strong> {ord.paymentProof}</span>}
+            {ord.isGift && <span><Gift size={14} /> <strong>{s.t('giftRecipientLabel')}:</strong> {ord.giftRecipientName} {ord.giftMessage ? `("${ord.giftMessage}")` : ''}</span>}
+            {ord.notes && <span><strong>{s.t('orderNotes')}:</strong> {ord.notes}</span>}
+          </div>
+          {!!ord.deliveredAccounts?.length && <div className="admin-delivered"><KeyRound size={14} /> <strong>{s.t('deliveredAccountsTitle')}:</strong> {ord.deliveredAccounts.map(a => a.login).join(', ')}</div>}
+          <div className="button-row">
+            <button type="button" className="button primary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'processing' })}><CheckCircle2 size={16} />{s.t('adminMarkPaid')}</button>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'delivered' })}>{s.t('adminMarkDelivered')}</button>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { status: 'processing' })}>{s.t('adminMarkProcessing')}</button>
+            <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { status: 'cancelled' })}>{s.t('adminMarkCancelled')}</button>
+            {clientWa && <a className="button secondary" href={clientWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} />WhatsApp</a>}
+          </div>
+        </article>;
+      })}
+      {!visible.length && <div className="empty-state"><p>{s.t('noResults')}</p></div>}
+    </div>
+  </>;
+}
+
+/* ---------------- Products ---------------- */
+type PriceInput = Record<CurrencyCode, string>;
+type PlanInput = { id: string; label: string; prices: PriceInput };
+type RegionInput = { id: string; label: string; flag: string };
+type ProductInput = {
+  slug: string; title: string; image: string; platform: string; category: string; description: string;
+  featured: boolean; inStock: boolean; active: boolean; accountField: string; trailerUrl: string;
+  prices: PriceInput; keyGames: string; plans: PlanInput[]; regions: RegionInput[]; defaultPlan: string; defaultRegion: string;
+  soldCount: string; rating: string; reviewCount: string; position: string; specs?: Product['specs'];
+};
+const priceText = (p?: Record<CurrencyCode, number | null>): PriceInput => ({ TND: p?.TND == null ? '' : String(p.TND), EUR: p?.EUR == null ? '' : String(p.EUR), USD: p?.USD == null ? '' : String(p.USD) });
+const priceValue = (p: PriceInput) => ({ TND: p.TND === '' ? null : Number(p.TND), EUR: p.EUR === '' ? null : Number(p.EUR), USD: p.USD === '' ? null : Number(p.USD) });
+const slugify = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+const optionalNumber = (v: string) => v.trim() === '' ? undefined : Number(v);
+
+function toInput(p?: Product): ProductInput {
+  return {
+    slug: p?.slug || '', title: p?.title || '', image: p?.image || '', platform: p?.platform || '', category: p?.category || 'steam',
+    description: p?.description || '', featured: Boolean(p?.featured), inStock: p ? p.inStock : true, active: p ? p.active !== false : true,
+    accountField: p?.accountField || '', trailerUrl: p?.trailerUrl || '', prices: priceText(p?.prices), keyGames: (p?.keyGames || []).join('\n'),
+    plans: (p?.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: priceText(pl.prices) })),
+    regions: (p?.regions || []).map(r => ({ id: r.id, label: r.label, flag: r.flag || '' })),
+    defaultPlan: p?.defaultPlan || '', defaultRegion: p?.defaultRegion || '',
+    soldCount: p?.soldCount == null ? '' : String(p.soldCount), rating: p?.rating == null ? '' : String(p.rating), reviewCount: p?.reviewCount == null ? '' : String(p.reviewCount),
+    position: p?.position == null ? '' : String(p.position), specs: p?.specs,
+  };
+}
+function toPayload(f: ProductInput) {
+  return {
+    slug: f.slug, title: f.title, image: f.image, platform: f.platform, category: f.category, description: f.description,
+    featured: f.featured, inStock: f.inStock, active: f.active, accountField: f.accountField, trailerUrl: f.trailerUrl,
+    prices: priceValue(f.prices), keyGames: f.keyGames.split('\n').map(v => v.trim()).filter(Boolean),
+    plans: f.plans.map(pl => ({ id: pl.id.trim(), label: pl.label.trim(), prices: priceValue(pl.prices) })),
+    regions: f.regions.map(r => ({ id: r.id.trim(), label: r.label.trim(), flag: r.flag.trim() })),
+    defaultPlan: f.defaultPlan, defaultRegion: f.defaultRegion,
+    soldCount: optionalNumber(f.soldCount), rating: optionalNumber(f.rating), reviewCount: optionalNumber(f.reviewCount), position: optionalNumber(f.position),
+    specs: f.specs,
+  };
+}
+
+function ProductsTab() {
+  const s = useShop();
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [confirmDelete, setConfirmDelete] = useState('');
+  const load = useCallback(() => api<{ products: Product[] }>('/admin/products').then(d => setProducts(d.products)).catch(err => s.setToast(s.errorText(err))), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
+
+  async function quickUpdate(p: Product, patch: Partial<Product>) {
+    try {
+      await api('/admin/products/' + encodeURIComponent(p.slug), toPayload(toInput({ ...p, ...patch })), 'PUT');
+      await load(); s.refreshCatalog(); s.setToast(s.t('admSaved'));
+    } catch (err) { s.setToast(s.errorText(err)); }
+  }
+  async function remove(p: Product) {
+    if (confirmDelete !== p.slug) { setConfirmDelete(p.slug); return; }
+    try {
+      await api('/admin/products/' + encodeURIComponent(p.slug), undefined, 'DELETE');
+      setConfirmDelete(''); await load(); s.refreshCatalog(); s.setToast(s.t('admDeleted'));
+    } catch (err) { s.setToast(s.errorText(err)); }
+  }
+
+  if (editing) return <ProductForm product={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); s.refreshCatalog(); }} />;
+  const q = search.trim().toLowerCase();
+  const visible = (products || []).filter(p => (category === 'all' || p.category === category) && (p.title + ' ' + p.slug + ' ' + p.platform).toLowerCase().includes(q));
+  return <>
+    <div className="admin-toolbar">
+      <label className="search-field"><Search size={18} /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <select aria-label={s.t('categories')} value={category} onChange={e => setCategory(e.target.value)}>
+        <option value="all">{s.t('all')}</option>
+        {CATEGORIES.map(c => <option key={c} value={c}>{s.t(c)}</option>)}
+      </select>
+      <button type="button" className="button primary" onClick={() => setEditing('new')}><Plus size={17} />{s.t('admNewProduct')}</button>
+    </div>
+    {products === null ? <p className="muted">{s.t('admLoading')}</p> : <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('admCategory')}</th><th>{s.t('admPriceTnd')}</th><th>{s.t('admStock')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
+      <tbody>{visible.map(p => <tr key={p.slug} className={p.active === false ? 'is-hidden' : ''}>
+        <td><div className="admin-product-cell"><img src={p.image} alt="" width="44" height="44" /><div><strong>{p.title}</strong><small dir="ltr">{p.slug} · {p.platform}</small></div></div></td>
+        <td>{s.t(p.category as MessageKey)}</td>
+        <td>{p.plans?.length ? <small>{p.plans.length} {s.t('admPlansCount')}</small> : s.formatPrice(p.prices.TND, 'TND')}</td>
+        <td>{p.accountStock && (p.accountStock.available + p.accountStock.delivered) > 0 ? <span className={p.accountStock.available ? 'stock-pill' : 'sold-pill'}>{p.accountStock.available} {s.t('admAvailableShort')}</span> : <small className="muted">—</small>}</td>
+        <td><div className="admin-pills">
+          <button type="button" className={p.active === false ? 'sold-pill' : 'stock-pill'} onClick={() => quickUpdate(p, { active: p.active === false })}>{p.active === false ? <><EyeOff size={12} />{s.t('admHidden')}</> : <><Eye size={12} />{s.t('admVisible')}</>}</button>
+          <button type="button" className={p.inStock ? 'stock-pill' : 'sold-pill'} onClick={() => quickUpdate(p, { inStock: !p.inStock })}>{p.inStock ? s.t('admInStock') : s.t('admOutOfStock')}</button>
+          {p.featured && <span className="sold-pill">★ {s.t('admFeatured')}</span>}
+        </div></td>
+        <td><div className="admin-row-actions">
+          <button type="button" className="icon-button" aria-label={s.t('admEdit')} title={s.t('admEdit')} onClick={() => setEditing(p)}><Pencil size={16} /></button>
+          <button type="button" className={confirmDelete === p.slug ? 'button danger small' : 'icon-button'} aria-label={s.t('admDelete')} title={s.t('admDelete')} onClick={() => remove(p)}>{confirmDelete === p.slug ? s.t('admConfirmDelete') : <Trash2 size={16} />}</button>
+        </div></td>
+      </tr>)}</tbody>
+    </table>{!visible.length && <div className="empty-state"><p>{s.t('noResults')}</p></div>}</div>}
+  </>;
+}
+
+async function compressImage(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+    const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const webp = canvas.toDataURL('image/webp', 0.86);
+    return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function PriceFields({ value, onChange, prefix }: { value: PriceInput; onChange: (v: PriceInput) => void; prefix: string }) {
+  return <>{CURRENCIES.map(c => <label key={c}><span>{prefix} {c}</span><input type="number" min="0" step="0.001" inputMode="decimal" value={value[c]} onChange={e => onChange({ ...value, [c]: e.target.value })} /></label>)}</>;
+}
+
+function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose: () => void; onSaved: () => void }) {
+  const s = useShop();
+  const [f, setF] = useState<ProductInput>(() => toInput(product));
+  const [slugTouched, setSlugTouched] = useState(Boolean(product));
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const set = <K extends keyof ProductInput>(key: K, value: ProductInput[K]) => setF(old => ({ ...old, [key]: value }));
+  const platforms = useMemo(() => [...new Set(s.catalog.map(p => p.platform))], [s.catalog]);
+
+  async function upload(file?: File) {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const dataUrl = await compressImage(file);
+      const { url } = await api<{ url: string }>('/admin/images', { dataUrl });
+      set('image', url);
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setUploading(false); }
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      if (product) await api('/admin/products/' + encodeURIComponent(product.slug), toPayload(f), 'PUT');
+      else await api('/admin/products', toPayload(f));
+      s.setToast(s.t('admSaved'));
+      onSaved();
+    } catch (err) { setError(s.errorText(err)); }
+    finally { setBusy(false); }
+  }
+
+  return <form className="admin-form service-card" onSubmit={submit}>
+    <div className="section-heading"><h2>{product ? s.t('admEditProduct') : s.t('admNewProduct')}</h2><button type="button" className="icon-button" aria-label={s.t('close')} onClick={onClose}><X size={20} /></button></div>
+    <div className="admin-form-grid">
+      <label className="span-2"><span>{s.t('admTitle')}</span><input required minLength={2} maxLength={160} value={f.title} onChange={e => { set('title', e.target.value); if (!slugTouched) set('slug', slugify(e.target.value)); }} /></label>
+      <label><span>{s.t('admSlug')}</span><input required dir="ltr" pattern="[a-z0-9]+(-[a-z0-9]+)*" disabled={Boolean(product)} value={f.slug} onChange={e => { setSlugTouched(true); set('slug', slugify(e.target.value)); }} /><small>{s.t('admSlugHint')}</small></label>
+      <label><span>{s.t('admCategory')}</span><select value={f.category} onChange={e => set('category', e.target.value)}>{CATEGORIES.map(c => <option key={c} value={c}>{s.t(c)}</option>)}</select></label>
+      <label><span>{s.t('platform')}</span><input required list="admin-platforms" maxLength={60} value={f.platform} onChange={e => set('platform', e.target.value)} /><datalist id="admin-platforms">{platforms.map(p => <option key={p} value={p} />)}</datalist></label>
+      <label><span>{s.t('admAccountField')}</span><select value={f.accountField} onChange={e => set('accountField', e.target.value)}>{ACCOUNT_FIELDS.map(([v, k]) => <option key={v} value={v}>{s.t(k)}</option>)}</select></label>
+
+      <div className="span-3 admin-image-field">
+        {f.image && <img src={f.image} alt="" width="96" height="96" />}
+        <label className="grow"><span>{s.t('admImage')}</span><input required dir="ltr" value={f.image} placeholder="/assets/games/… ou https://…" onChange={e => set('image', e.target.value)} /></label>
+        <label className="button secondary admin-upload"><Upload size={16} />{uploading ? s.t('admUploading') : s.t('admUpload')}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></label>
+      </div>
+
+      <label className="span-3"><span>{s.t('admDescription')}</span><textarea rows={3} maxLength={2000} value={f.description} placeholder={s.t('admDescriptionHint')} onChange={e => set('description', e.target.value)} /></label>
+
+      {!f.plans.length && <PriceFields prefix={s.t('admPrice')} value={f.prices} onChange={v => set('prices', v)} />}
+      <div className="span-3 admin-checks">
+        <label className="terms-check"><input type="checkbox" checked={f.active} onChange={e => set('active', e.target.checked)} />{s.t('admVisibleLong')}</label>
+        <label className="terms-check"><input type="checkbox" checked={f.inStock} onChange={e => set('inStock', e.target.checked)} />{s.t('admInStock')}</label>
+        <label className="terms-check"><input type="checkbox" checked={f.featured} onChange={e => set('featured', e.target.checked)} />{s.t('admFeaturedLong')}</label>
+      </div>
+
+      <fieldset className="span-3 admin-fieldset">
+        <legend>{s.t('admPlans')}</legend>
+        <p className="muted small">{s.t('admPlansHint')}</p>
+        {f.plans.map((pl, i) => <div className="admin-subrow" key={i}>
+          <input aria-label={s.t('admPlanId')} placeholder={s.t('admPlanId')} dir="ltr" value={pl.id} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} />
+          <input aria-label={s.t('admPlanLabel')} placeholder={s.t('admPlanLabel')} value={pl.label} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+          {CURRENCIES.map(c => <input key={c} type="number" min="0" step="0.001" aria-label={c} placeholder={c} value={pl.prices[c]} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, prices: { ...x.prices, [c]: e.target.value } } : x))} />)}
+          <button type="button" className="icon-button" aria-label={s.t('admDelete')} onClick={() => set('plans', f.plans.filter((_, j) => j !== i))}><Trash2 size={15} /></button>
+        </div>)}
+        <button type="button" className="button secondary small" onClick={() => set('plans', [...f.plans, { id: '', label: '', prices: { TND: '', EUR: '', USD: '' } }])}><Plus size={15} />{s.t('admAddPlan')}</button>
+      </fieldset>
+
+      <fieldset className="span-3 admin-fieldset">
+        <legend>{s.t('admRegions')}</legend>
+        {f.regions.map((r, i) => <div className="admin-subrow regions" key={i}>
+          <input aria-label={s.t('admPlanId')} placeholder={s.t('admPlanId')} dir="ltr" value={r.id} onChange={e => set('regions', f.regions.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} />
+          <input aria-label={s.t('admPlanLabel')} placeholder={s.t('admPlanLabel')} value={r.label} onChange={e => set('regions', f.regions.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+          <input aria-label={s.t('admFlag')} placeholder="🇺🇸" value={r.flag} onChange={e => set('regions', f.regions.map((x, j) => j === i ? { ...x, flag: e.target.value } : x))} />
+          <button type="button" className="icon-button" aria-label={s.t('admDelete')} onClick={() => set('regions', f.regions.filter((_, j) => j !== i))}><Trash2 size={15} /></button>
+        </div>)}
+        <button type="button" className="button secondary small" onClick={() => set('regions', [...f.regions, { id: '', label: '', flag: '' }])}><Plus size={15} />{s.t('admAddRegion')}</button>
+      </fieldset>
+
+      <details className="span-3 admin-more">
+        <summary>{s.t('admMoreOptions')}</summary>
+        <div className="admin-form-grid">
+          <label className="span-3"><span>{s.t('admKeyGames')}</span><textarea rows={4} value={f.keyGames} onChange={e => set('keyGames', e.target.value)} /></label>
+          <label className="span-2"><span>{s.t('admTrailer')}</span><input type="url" dir="ltr" value={f.trailerUrl} placeholder="https://…" onChange={e => set('trailerUrl', e.target.value)} /></label>
+          <label><span>{s.t('admPosition')}</span><input type="number" min="0" value={f.position} onChange={e => set('position', e.target.value)} /></label>
+          <label><span>{s.t('admSoldCount')}</span><input type="number" min="0" value={f.soldCount} onChange={e => set('soldCount', e.target.value)} /></label>
+          <label><span>{s.t('admRating')}</span><input type="number" min="0" max="5" step="0.1" value={f.rating} onChange={e => set('rating', e.target.value)} /></label>
+          <label><span>{s.t('admReviewCount')}</span><input type="number" min="0" value={f.reviewCount} onChange={e => set('reviewCount', e.target.value)} /></label>
+        </div>
+      </details>
+    </div>
+    {error && <p role="alert" className="error">{error}</p>}
+    <div className="button-row">
+      <button className="button primary" disabled={busy || uploading}><CheckCircle2 size={17} />{s.t('admSave')}</button>
+      <button type="button" className="button secondary" onClick={onClose}>{s.t('admCancel')}</button>
+    </div>
+  </form>;
+}
+
+/* ---------------- Game accounts in stock ---------------- */
+function parseAccounts(text: string) {
+  return text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const parts = line.includes('|') ? line.split('|').map(p => p.trim()) : [line.slice(0, line.indexOf(':') < 0 ? line.length : line.indexOf(':')).trim(), line.indexOf(':') < 0 ? '' : line.slice(line.indexOf(':') + 1).trim()];
+    return { login: parts[0] || '', secret: parts[1] || '', notes: parts.slice(2).join(' | ') };
+  });
+}
+
+function AccountsTab() {
+  const s = useShop();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [product, setProduct] = useState('');
+  const [status, setStatus] = useState<'available' | 'delivered' | ''>('available');
+  const [accounts, setAccounts] = useState<StockAccount[]>([]);
+  const [stock, setStock] = useState<Record<string, { available: number; delivered: number }>>({});
+  const [bulk, setBulk] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<string[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState('');
+  useEffect(() => { api<{ products: Product[] }>('/admin/products').then(d => setProducts(d.products)).catch(err => s.setToast(s.errorText(err))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => {
+    const q = new URLSearchParams();
+    if (product) q.set('product', product);
+    if (status) q.set('status', status);
+    api<{ accounts: StockAccount[]; stock: typeof stock }>('/admin/accounts?' + q).then(d => { setAccounts(d.accounts); setStock(d.stock); }).catch(err => s.setToast(s.errorText(err)));
+  }, [product, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
+
+  const parsed = parseAccounts(bulk);
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (!product || !parsed.length) return;
+    setBusy(true);
+    try {
+      const res = await api<{ added: number }>('/admin/accounts', { productSlug: product, accounts: parsed });
+      setBulk(''); load(); s.setToast(s.t('admAccountsAdded').replace('{n}', String(res.added)));
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setBusy(false); }
+  }
+  async function remove(id: string) {
+    if (confirmDelete !== id) { setConfirmDelete(id); return; }
+    try { await api('/admin/accounts/' + id, undefined, 'DELETE'); setConfirmDelete(''); load(); s.setToast(s.t('admDeleted')); }
+    catch (err) { s.setToast(s.errorText(err)); }
+  }
+  const titleOf = (slug: string) => products.find(p => p.slug === slug)?.title || slug;
+  const current = product ? stock[product] || { available: 0, delivered: 0 } : null;
+
+  return <>
+    <p className="notice">{s.t('admAccountsIntro')}</p>
+    <div className="admin-toolbar">
+      <select aria-label={s.t('admProduct')} value={product} onChange={e => setProduct(e.target.value)}>
+        <option value="">{s.t('admAllProducts')}</option>
+        {products.map(p => <option key={p.slug} value={p.slug}>{p.title} ({stock[p.slug]?.available || 0})</option>)}
+      </select>
+      <select aria-label={s.t('admStatus')} value={status} onChange={e => setStatus(e.target.value as typeof status)}>
+        <option value="available">{s.t('admAvailable')}</option>
+        <option value="delivered">{s.t('admDeliveredStatus')}</option>
+        <option value="">{s.t('all')}</option>
+      </select>
+      {current && <span className="admin-stock-summary"><span className="stock-pill">{current.available} {s.t('admAvailableShort')}</span><span className="sold-pill">{current.delivered} {s.t('admDeliveredShort')}</span></span>}
+    </div>
+    {product ? <form className="service-card admin-form" onSubmit={add}>
+      <h3>{s.t('admAddAccounts')} — {titleOf(product)}</h3>
+      <label><span>{s.t('admAccountsFormat')}</span><textarea rows={5} dir="ltr" value={bulk} placeholder={'login1 | motdepasse1 | note\nlogin2:motdepasse2\nCODE-XXXX-YYYY'} onChange={e => setBulk(e.target.value)} /></label>
+      <div className="button-row"><button className="button primary" disabled={busy || !parsed.length}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button></div>
+    </form> : <p className="muted">{s.t('admPickProduct')}</p>}
+    <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('accountLogin')}</th><th>{s.t('accountSecret')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
+      <tbody>{accounts.map(a => <tr key={a.id}>
+        <td>{titleOf(a.productSlug)}{a.notes && <small className="muted">{a.notes}</small>}</td>
+        <td dir="ltr"><code>{a.login}</code></td>
+        <td dir="ltr">{a.secret ? <button type="button" className="link-button" onClick={() => setShown(old => old.includes(a.id) ? old.filter(x => x !== a.id) : [...old, a.id])}>{shown.includes(a.id) ? <code>{a.secret}</code> : '••••••'}</button> : '—'}</td>
+        <td>{a.status === 'available' ? <span className="stock-pill">{s.t('admAvailable')}</span> : <span className="sold-pill" dir="ltr">{a.orderNumber || s.t('admDeliveredStatus')}</span>}</td>
+        <td>{a.status === 'available' && <button type="button" className={confirmDelete === a.id ? 'button danger small' : 'icon-button'} aria-label={s.t('admDelete')} onClick={() => remove(a.id)}>{confirmDelete === a.id ? s.t('admConfirmDelete') : <Trash2 size={15} />}</button>}</td>
+      </tr>)}</tbody>
+    </table>{!accounts.length && <div className="empty-state"><p>{s.t('admNoAccounts')}</p></div>}</div>
+  </>;
+}
+
+/* ---------------- Customers ---------------- */
+function UsersTab() {
+  const s = useShop();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [search, setSearch] = useState('');
+  const load = useCallback((q = '') => api<{ users: AdminUser[] }>('/admin/users?search=' + encodeURIComponent(q)).then(d => setUsers(d.users)).catch(err => s.setToast(s.errorText(err))), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const timer = setTimeout(() => load(search.trim()), 250); return () => clearTimeout(timer); }, [search, load]);
+  async function setRole(u: AdminUser, role: AdminUser['role']) {
+    try { await api('/admin/users/' + u.id, { role }, 'PATCH'); load(search.trim()); s.setToast(s.t('admSaved')); }
+    catch (err) { s.setToast(s.errorText(err)); }
+  }
+  const googleCount = users.filter(u => u.provider !== 'local').length;
+  return <>
+    <div className="admin-kpis">
+      <div className="service-card"><span>{s.t('admCustomers')}</span><h2>{users.length}</h2></div>
+      <div className="service-card"><span>{s.t('admGoogleAccounts')}</span><h2>{googleCount}</h2></div>
+      <div className="service-card"><span>{s.t('admAdmins')}</span><h2>{users.filter(u => u.role === 'admin').length}</h2></div>
+      <div className="service-card"><span>{s.t('adminTotalOrders')}</span><h2>{users.reduce((n, u) => n + u.orderCount, 0)}</h2></div>
+    </div>
+    <div className="admin-toolbar"><label className="search-field"><Search size={18} /><input aria-label={s.t('search')} placeholder={s.t('admSearchUsers')} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
+    <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>{s.t('admName')}</th><th>{s.t('email')}</th><th>{s.t('admSignInMethod')}</th><th>{s.t('admOrders')}</th><th>{s.t('admRole')}</th></tr></thead>
+      <tbody>{users.map(u => <tr key={u.id}>
+        <td><strong>{u.username}</strong>{u.phone && <small dir="ltr">{u.phone}</small>}</td>
+        <td dir="ltr">{u.email}</td>
+        <td>{u.provider === 'local' ? <span className="sold-pill">{s.t('email')}</span> : <span className="stock-pill">Google</span>}</td>
+        <td>{u.orderCount}</td>
+        <td><select aria-label={s.t('admRole')} value={u.role} disabled={u.id === s.user?.id} onChange={e => setRole(u, e.target.value as AdminUser['role'])}>
+          <option value="customer">{s.t('admRoleCustomer')}</option>
+          <option value="admin">{s.t('admRoleAdmin')}</option>
+        </select></td>
+      </tr>)}</tbody>
+    </table>{!users.length && <div className="empty-state"><p>{s.t('noResults')}</p></div>}</div>
+  </>;
+}
+
+/* ---------------- Settings ---------------- */
+function SettingsTab() {
+  const s = useShop();
+  const [clientId, setClientId] = useState('');
+  const [info, setInfo] = useState<{ googleClientIdFromEnv: boolean; effectiveGoogleClientId: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  // This tab only renders after a click in the browser, so window is available.
+  const [origin] = useState(() => (typeof window === 'undefined' ? '' : window.location.origin));
+  useEffect(() => {
+    api<{ settings: { googleClientId: string; googleClientIdFromEnv: boolean; effectiveGoogleClientId: string } }>('/admin/settings')
+      .then(d => { setClientId(d.settings.googleClientId); setInfo(d.settings); }).catch(err => s.setToast(s.errorText(err)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const d = await api<{ settings: { googleClientId: string; googleClientIdFromEnv: boolean; effectiveGoogleClientId: string } }>('/admin/settings', { googleClientId: clientId.trim() }, 'PUT');
+      setInfo(d.settings); s.setToast(s.t('admSaved'));
+      setTimeout(() => window.location.reload(), 600);
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setBusy(false); }
+  }
+  return <form className="service-card admin-form" onSubmit={save}>
+    <h2>{s.t('admGoogleTitle')}</h2>
+    <p className={info?.effectiveGoogleClientId ? 'stock-pill' : 'sold-pill'}>{info?.effectiveGoogleClientId ? s.t('admGoogleOn') : s.t('admGoogleOff')}</p>
+    <ol className="admin-steps">
+      <li>{s.t('admGoogleStep1')} <a className="text-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a></li>
+      <li>{s.t('admGoogleStep2')}</li>
+      <li>{s.t('admGoogleStep3')} <code dir="ltr">{origin}</code></li>
+      <li>{s.t('admGoogleStep4')}</li>
+    </ol>
+    <label><span>{s.t('admGoogleClientId')}</span><input dir="ltr" value={clientId} placeholder="123456789-xxxx.apps.googleusercontent.com" onChange={e => setClientId(e.target.value)} /></label>
+    {info?.googleClientIdFromEnv && !clientId && <p className="muted">{s.t('admGoogleFromEnv')}</p>}
+    <div className="button-row"><button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button></div>
+  </form>;
+}

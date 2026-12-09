@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const db = require('../config/db');
-const { products } = require('../lib/catalog');
+const { getProducts, getProduct } = require('../lib/catalog');
 const Order = require('../models/Order');
 const Review = require('../models/Review');
 const { protect } = require('../middleware/auth');
@@ -49,13 +49,14 @@ async function enrichProducts(list) {
 
 router.get('/', asyncRoute(async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.toLowerCase() : '';
+  const products = await getProducts();
   const filtered = products.filter(p => (!req.query.category || req.query.category === 'all' || p.category === req.query.category) && (p.title + ' ' + p.platform).toLowerCase().includes(search));
   const data = await enrichProducts(filtered);
   res.json({ data });
 }));
 
 router.get('/:slug/reviews', asyncRoute(async (req, res) => {
-  const product = products.find(p => p.slug === req.params.slug);
+  const product = await getProduct(req.params.slug);
   if (!product) return res.status(404).json({ code: 'NOT_FOUND' });
   const enriched = (await enrichProducts([product]))[0];
   let customReviews = [];
@@ -79,7 +80,7 @@ router.get('/:slug/reviews', asyncRoute(async (req, res) => {
 }));
 
 router.post('/:slug/reviews', protect, asyncRoute(async (req, res) => {
-  const product = products.find(p => p.slug === req.params.slug);
+  const product = await getProduct(req.params.slug);
   if (!product) throw new ApiError(404, 'NOT_FOUND');
   const rating = Number(req.body.rating);
   const comment = typeof req.body.comment === 'string' ? req.body.comment.trim() : '';
@@ -112,7 +113,7 @@ router.post('/:slug/reviews', protect, asyncRoute(async (req, res) => {
 }));
 
 router.get('/:slug', asyncRoute(async (req, res) => {
-  const product = products.find(p => p.slug === req.params.slug);
+  const product = await getProduct(req.params.slug);
   if (!product) return res.status(404).json({ code: 'NOT_FOUND' });
   const enriched = (await enrichProducts([product]))[0];
   res.json({ data: enriched });

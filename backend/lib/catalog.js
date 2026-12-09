@@ -1,7 +1,35 @@
-const products = require('../../shared/catalog.json');
+const seed = require('../../shared/catalog.json');
+const db = require('../config/db');
+const Product = require('../models/Product');
 const { ApiError } = require('./errors');
 const discounts = { IONARA10: 0.1, GAMER10: 0.1, VIP20: 0.2, PARRAIN5: 0.05, COINS10: 0.1, BUNDLE3: 0.15, BUNDLE5: 0.25 };
-function quote(items, currency, promoCode = '') {
+
+// The catalog lives in the database and is edited from the admin panel. shared/catalog.json only seeds an
+// empty database and serves as the fallback while the database is unreachable (catalog-only mode).
+let current = seed;
+let loadedGeneration = -1;
+let loading = null;
+
+async function ensureLoaded() {
+  if (!db.isConnected()) return current;
+  const generation = db.getGeneration();
+  if (loadedGeneration === generation) return current;
+  loading ||= (async () => {
+    await Product.seedIfEmpty(seed);
+    current = await Product.list();
+    loadedGeneration = generation;
+  })().finally(() => { loading = null; });
+  await loading;
+  return current;
+}
+
+// Called after every admin change so the storefront and order pricing use the new data immediately.
+function invalidate() { loadedGeneration = -1; }
+
+async function getProducts() { return ensureLoaded(); }
+async function getProduct(slug) { return (await ensureLoaded()).find(p => p.slug === slug) || null; }
+
+function quote(items, currency, promoCode = '', products = current) {
   if (!['TND', 'EUR', 'USD'].includes(currency) || !Array.isArray(items) || !items.length || items.length > 50) throw new ApiError(400, 'INVALID_ORDER');
   const seen = new Set();
   const precision = currency === 'TND' ? 1000 : 100;
@@ -28,4 +56,10 @@ function quote(items, currency, promoCode = '') {
   const discountUnits = Math.round(subtotalUnits * rate);
   return { items: lines, currency, promoCode: code, subtotal: subtotalUnits / precision, discount: discountUnits / precision, total: (subtotalUnits - discountUnits) / precision };
 }
-module.exports = { products, quote };
+
+// Prices the order against the current database catalog.
+async function quoteOrder(items, currency, promoCode = '') {
+  return quote(items, currency, promoCode, await ensureLoaded());
+}
+
+module.exports = { products: seed, seed, quote, quoteOrder, getProducts, getProduct, invalidate, ensureLoaded };

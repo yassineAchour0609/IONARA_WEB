@@ -1,18 +1,17 @@
 'use client';
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { PRODUCTS } from '@/data/products';
 import { dictionaries, intlLocale, type Locale, type MessageKey } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import type { CartItem, CurrencyCode, Product, User } from '@/types';
 
 const itemKey = (i: { slug: string; planId?: string; region?: string }) => [i.slug, i.planId, i.region].filter(Boolean).join(':');
 
-function useStore(initialLocale: Locale) {
+function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const router = useRouter();
   const [locale, setLocaleState] = useState(initialLocale);
   const [currency, setCurrencyState] = useState<CurrencyCode>('TND');
-  const [catalog, setCatalog] = useState<Product[]>(PRODUCTS);
+  const [catalog, setCatalog] = useState<Product[]>(initialCatalog);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -27,33 +26,37 @@ function useStore(initialLocale: Locale) {
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
   const title = (p: Product) => p.slug === 'pack-1000-games' ? t('packTitle') : p.slug === 'xbox-game-pass-ultimate-1year' ? t('passYear') : p.slug === 'xbox-game-pass-ultimate-6months' ? t('passHalf') : p.slug === 'ionara-gift-card' ? t('giftCardTitle') : p.title;
-  const description = (p: Product) => t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc', giftcards: 'giftcardsDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
+  const description = (p: Product) => p.description || t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc', giftcards: 'giftcardsDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
   const refreshCatalog = useCallback(() => {
     api<{ data: Product[] }>('/products').then(res => {
-      if (Array.isArray(res.data) && res.data.length) setCatalog(res.data);
+      if (Array.isArray(res.data)) setCatalog(res.data);
     }).catch(() => {});
   }, []);
   const refreshUser = useCallback(() => {
     api<{ user: User }>('/auth/me').then(data => setUser(data.user)).catch(() => setUser(null));
   }, []);
+  const firstCatalog = useRef(initialCatalog);
   useEffect(() => {
+    // When the API was unreachable during the server render the catalog is empty: keep the saved cart as is.
+    const known = firstCatalog.current;
     try {
       const saved: unknown = JSON.parse(localStorage.getItem('ionara_cart_v2') || '[]');
       if (Array.isArray(saved)) {
         const seen = new Set<string>();
         setCart(saved.filter((item): item is CartItem => {
           if (!item || typeof item !== 'object') return false;
-          const prod = PRODUCTS.find(p => p.slug === item.slug);
-          const planOk = !item.planId || Boolean(prod?.plans?.some(pl => pl.id === item.planId));
-          const regionOk = item.region === undefined ? !prod?.regions?.length : Boolean(prod?.regions?.some(r => r.id === item.region));
+          const prod = known.find(p => p.slug === item.slug);
+          const checkProduct = known.length > 0;
+          const planOk = !checkProduct || !item.planId || Boolean(prod?.plans?.some(pl => pl.id === item.planId));
+          const regionOk = !checkProduct || (item.region === undefined ? !prod?.regions?.length : Boolean(prod?.regions?.some(r => r.id === item.region)));
           const key = itemKey(item);
-          const valid = Boolean(prod) && planOk && regionOk && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 10 && !seen.has(key);
+          const valid = typeof item.slug === 'string' && (!checkProduct || Boolean(prod)) && planOk && regionOk && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 10 && !seen.has(key);
           if (valid) seen.add(key);
           return valid;
         }).slice(0, 50));
       }
       const savedFavs: unknown = JSON.parse(localStorage.getItem('ionara_favorites_v1') || '[]');
-      if (Array.isArray(savedFavs)) setFavorites(savedFavs.filter((s): s is string => typeof s === 'string' && PRODUCTS.some(p => p.slug === s)));
+      if (Array.isArray(savedFavs)) setFavorites(savedFavs.filter((s): s is string => typeof s === 'string' && (!known.length || known.some(p => p.slug === s))));
       const savedCurrency = localStorage.getItem('ionara_currency_v2');
       if (['TND','EUR','USD'].includes(savedCurrency || '')) setCurrencyState(savedCurrency as CurrencyCode);
       for (const key of ['ionara_token', 'ionara_user']) localStorage.removeItem(key);
@@ -131,8 +134,9 @@ function useStore(initialLocale: Locale) {
     });
   };
   const updateQuantity = (keyOrSlug: string, quantity: number) => setCart(old => quantity < 1 ? old.filter(i => itemKey(i) !== keyOrSlug && i.slug !== keyOrSlug) : old.map(i => (itemKey(i) === keyOrSlug || i.slug === keyOrSlug) ? { ...i, quantity: Math.min(10, quantity) } : i));
-  const lines = cart.map(item => {
-    const product = (catalog.find(p => p.slug === item.slug) || PRODUCTS.find(p => p.slug === item.slug))!;
+  // Lines whose product was removed or hidden from the admin panel are dropped from the cart.
+  const lines = cart.filter(item => catalog.some(p => p.slug === item.slug)).map(item => {
+    const product = catalog.find(p => p.slug === item.slug)!;
     const plan = item.planId ? product.plans?.find(pl => pl.id === item.planId) : undefined;
     const unitPrice = (plan ? plan.prices : product.prices)[currency];
     const region = item.region ? product.regions?.find(r => r.id === item.region) : undefined;
@@ -158,8 +162,8 @@ function useStore(initialLocale: Locale) {
 }
 type Shop = ReturnType<typeof useStore>;
 const Context = createContext<Shop | null>(null);
-export function ShopProvider({ children, locale }: { children: ReactNode; locale: Locale }) {
-  const shop = useStore(locale);
+export function ShopProvider({ children, locale, initialCatalog }: { children: ReactNode; locale: Locale; initialCatalog: Product[] }) {
+  const shop = useStore(locale, initialCatalog);
   return <Context.Provider value={shop}>{children}</Context.Provider>;
 }
 export function useShop() { const shop = useContext(Context); if (!shop) throw new Error('ShopProvider is missing'); return shop; }

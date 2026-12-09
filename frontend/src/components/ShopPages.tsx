@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { ArrowUpRight, ArrowRight, Search, Gamepad2, CreditCard, Coins, Layers3, MessageCircle, Instagram, ShieldCheck, PackagePlus, CheckCircle2, Gift, Zap, Wallet, Headset, PackageCheck, Sparkles } from 'lucide-react';
-import { PRODUCTS } from '@/data/products';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { ProductCard } from './ProductCard';
@@ -192,7 +191,7 @@ export function CatalogPage({ initialCategory = 'all' }: { initialCategory?: str
   });
   return <section className="container section">
     <div className="page-heading anim-in"><p className="eyebrow accent">IONARA COLLECTION</p><h1>{s.t('catalogue')}</h1><p>{s.t('catalogText')}</p></div>
-    {s.currency === 'TND' && PRODUCTS.some(p => p.prices.TND === null) && <p className="notice">{s.t('priceNotice')}</p>}
+    {s.currency === 'TND' && s.catalog.some(p => p.prices.TND === null) && <p className="notice">{s.t('priceNotice')}</p>}
     <div className="filters"><label className="search-field"><Search size={19} /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => setSearch(e.target.value)} /></label><label><span className="sr-only">{s.t('platform')}</span><select aria-label={s.t('platform')} value={platform} onChange={e => setPlatform(e.target.value)}><option value="all">{s.t('allPlatforms')}</option>{[...new Set(s.catalog.map(p => p.platform))].map(p => <option key={p}>{p}</option>)}</select></label><label><span className="sr-only">{s.t('sort')}</span><select aria-label={s.t('sort')} value={sort} onChange={e => setSort(e.target.value)}>{(['featured', 'priceAsc', 'priceDesc'] as const).map(k => <option key={k} value={k}>{s.t(k)}</option>)}</select></label></div>
     <div className="category-tabs" aria-label={s.t('categories')}>{categories.map(key => <button key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => setCategory(key)}>{s.t(key)}{key === 'favorites' && s.favorites.length > 0 ? ` (${s.favorites.length})` : ''}</button>)}</div>
     {products.length ? <div className="product-grid">{products.map((p, i) => <ProductCard key={p.slug} product={p} index={i % 8} />)}</div> : <div className="empty-state"><Gamepad2 size={44} /><h2>{s.t('noResults')}</h2><button className="button secondary" onClick={() => { setSearch(''); setCategory('all'); setPlatform('all'); }}>{s.t('reset')}</button></div>}
@@ -231,104 +230,4 @@ export function LegalPage() {
     </section>
     <PaymentStrip />
   </>;
-}
-
-export function AdminPage() {
-  const s = useShop();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [busyId, setBusyId] = useState('');
-
-  useEffect(() => {
-    if (!s.user) return;
-    api<{ orders: Order[] }>('/orders?scope=all').then(d => setOrders(d.orders || [])).catch(() => {});
-  }, [s.user]);
-
-  async function updateOrder(orderNumber: string, patch: { status?: string; paymentStatus?: string }) {
-    setBusyId(orderNumber);
-    try {
-      const res = await api<{ order: Order }>('/orders/' + encodeURIComponent(orderNumber), patch, 'PATCH');
-      setOrders(old => old.map(o => o.orderNumber === orderNumber ? res.order : o));
-      s.refreshCatalog();
-      s.refreshUser();
-      s.setToast(s.t('orderSuccess'));
-    } catch (err) {
-      s.setToast(s.errorText(err));
-    } finally {
-      setBusyId('');
-    }
-  }
-
-  const visibleOrders = orders.filter(o => statusFilter === 'all' || o.status === statusFilter);
-  const pendingCount = orders.filter(o => o.status === 'pending_confirmation').length;
-  const confirmedCount = orders.filter(o => o.paymentStatus === 'paid' || o.status === 'delivered').length;
-  const revenueTnd = orders
-    .filter(o => (o.paymentStatus === 'paid' || o.status === 'delivered') && o.currency === 'TND')
-    .reduce((sum, o) => sum + (o.total || 0), 0);
-
-  return <section className="container section info-page">
-    <div className="page-heading">
-      <p className="eyebrow accent">IONARA BACKOFFICE / {s.t('tunisia')}</p>
-      <h1>{s.t('adminTitle')}</h1>
-      <p>{s.t('adminDesc')}</p>
-    </div>
-    {!s.user ? (
-      <div className="empty-state">
-        <p>{s.t('signInRequired')}</p>
-        <button className="button primary" onClick={() => s.setModal('auth')}>{s.t('login')}</button>
-      </div>
-    ) : (
-      <>
-        <div className="admin-kpis">
-          <div className="service-card"><span>{s.t('adminTotalOrders')}</span><h2>{orders.length}</h2></div>
-          <div className="service-card"><span>{s.t('adminPending')}</span><h2>{pendingCount}</h2></div>
-          <div className="service-card"><span>{s.t('adminDelivered')}</span><h2>{confirmedCount}</h2></div>
-          <div className="service-card"><span>{s.t('adminRevenue')}</span><h2>{s.formatPrice(revenueTnd, 'TND')}</h2></div>
-        </div>
-        <div className="category-tabs">
-          {(['all', 'pending_confirmation', 'processing', 'delivered', 'cancelled'] as const).map(st => (
-            <button key={st} className={statusFilter === st ? 'active' : ''} onClick={() => setStatusFilter(st)}>
-              {st === 'all' ? s.t('all') : s.t(('status_' + st) as MessageKey)}
-            </button>
-          ))}
-        </div>
-        <div className="form-stack">
-          {visibleOrders.map(ord => {
-            const clientWa = ord.customer?.phone ? 'https://wa.me/' + ord.customer.phone.replace(/^\+/, '') + '?text=' + encodeURIComponent(`Bonjour ${ord.customer.name}, concernant votre commande IONARA ${ord.orderNumber} :`) : '';
-            return <article key={ord.orderNumber} className="service-card admin-order-card">
-              <div className="section-heading">
-                <div>
-                  <strong className="order-reference" dir="ltr">{ord.orderNumber}</strong>
-                  <p className="muted">{ord.customer?.name} · <span dir="ltr">{ord.customer?.phone}</span> · {ord.customer?.email}</p>
-                </div>
-                <div className="product-social-row">
-                  <span className={ord.paymentStatus === 'paid' ? 'stock-pill' : 'sold-pill'}>{ord.paymentStatus === 'paid' ? '✓ PAID' : 'UNPAID'}</span>
-                  <span className="payment-badge">{s.t(('status_' + ord.status) as MessageKey)}</span>
-                </div>
-              </div>
-              <ul>{ord.items.map(i => <li key={i.productId}>{i.title} × {i.quantity} ({s.formatPrice(i.price, ord.currency)})</li>)}</ul>
-              <div className="admin-meta-grid">
-                <span><strong>{s.t('paymentMethod')}:</strong> {ord.paymentMethod}</span>
-                <span><strong>{s.t('total')}:</strong> {s.formatPrice(ord.total, ord.currency)}</span>
-                {ord.playerAccount && <span><strong>{s.t('playerFieldLabel')}:</strong> {ord.playerAccount}</span>}
-                {ord.paymentProof && <span><strong>{s.t('paymentProofLabel')}:</strong> {ord.paymentProof}</span>}
-                {ord.isGift && <span><Gift size={14} /> <strong>Cadeau:</strong> {ord.giftRecipientName} {ord.giftMessage ? `("${ord.giftMessage}")` : ''}</span>}
-                {ord.notes && <span><strong>Note:</strong> {ord.notes}</span>}
-              </div>
-              <div className="button-row">
-                {s.user?.role === 'admin' && <>
-                  <button type="button" className="button primary" disabled={busyId === ord.orderNumber} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'processing' })}><CheckCircle2 size={16} />{s.t('adminMarkPaid')}</button>
-                  <button type="button" className="button secondary" disabled={busyId === ord.orderNumber} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'delivered' })}>{s.t('adminMarkDelivered')}</button>
-                  <button type="button" className="button secondary" disabled={busyId === ord.orderNumber} onClick={() => updateOrder(ord.orderNumber, { status: 'processing' })}>{s.t('adminMarkProcessing')}</button>
-                  <button type="button" className="button secondary" disabled={busyId === ord.orderNumber} onClick={() => updateOrder(ord.orderNumber, { status: 'cancelled' })}>{s.t('adminMarkCancelled')}</button>
-                </>}
-                {clientWa && <a className="button secondary" href={clientWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} />WhatsApp Client</a>}
-              </div>
-            </article>;
-          })}
-          {!visibleOrders.length && <div className="empty-state"><p>{s.t('noResults')}</p></div>}
-        </div>
-      </>
-    )}
-  </section>;
 }

@@ -14,7 +14,9 @@ process.env.CLIENT_URL = 'http://localhost:3000';
 const app = require('../app');
 const User = require('../models/User');
 const Order = require('../models/Order');
-const { quote, products } = require('../lib/catalog');
+const catalog = require('../lib/catalog');
+const { quote, products } = catalog;
+const Product = require('../models/Product');
 const google = require('../lib/google');
 let alice, bob, saved;
 before(async () => {
@@ -94,12 +96,14 @@ test('order ownership is enforced and records survive database reconnect', async
 });
 test('rejects invalid quantities, missing currency prices, fake providers and invalid promotions', async () => {
   for (const quantity of [-1, 0, 1.5, 11]) await alice.post('/api/orders').send({ ...payload(), items: [{ slug: products[0].slug, quantity }] }).expect(400);
-  const originalTnd = products[0].prices.TND;
+  const stored = await Product.find(products[0].slug);
   try {
-    products[0].prices.TND = null;
+    await Product.update(stored.slug, { ...stored, prices: { ...stored.prices, TND: null } });
+    catalog.invalidate();
     await alice.post('/api/orders').send({ ...payload(), currency: 'TND' }).expect(409);
   } finally {
-    products[0].prices.TND = originalTnd;
+    await Product.update(stored.slug, stored);
+    catalog.invalidate();
   }
   await alice.post('/api/orders').send({ ...payload(), paymentMethod: 'card' }).expect(400);
   await alice.post('/api/orders').send({ ...payload(), paymentMethod: 'BaridiMob' }).expect(400);
@@ -128,7 +132,7 @@ test('TND pricing uses millime precision when explicitly configured', () => {
   const original = products[0].prices.TND;
   try {
     products[0].prices.TND = 12.345;
-    const result = quote([{ slug: products[0].slug, quantity: 3 }], 'TND', 'IONARA10');
+    const result = quote([{ slug: products[0].slug, quantity: 3 }], 'TND', 'IONARA10', products);
     assert.equal(result.subtotal, 37.035);
     assert.equal(result.discount, 3.704);
     assert.equal(result.total, 33.331);

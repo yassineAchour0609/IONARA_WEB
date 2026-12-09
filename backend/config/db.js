@@ -6,6 +6,7 @@ const { PGlite } = require('@electric-sql/pglite');
 const DEFAULT_LOCAL_PG_URI = 'pglite://./data/ionara_pg';
 const SCHEMA_SQL = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
 
+let generation = 0;
 let state = {
   connected: false,
   mode: null,
@@ -59,6 +60,7 @@ async function connectDB(overrideUri) {
     await instance.waitReady;
     await instance.exec(SCHEMA_SQL);
     state = { connected: true, mode: 'pglite', pool: null, pglite: instance, uri };
+    generation += 1;
     return state;
   }
 
@@ -66,6 +68,7 @@ async function connectDB(overrideUri) {
   try {
     await pool.query(SCHEMA_SQL);
     state = { connected: true, mode: 'pg', pool, pglite: null, uri };
+    generation += 1;
     return state;
   } catch (err) {
     await pool.end().catch(() => {});
@@ -130,6 +133,7 @@ async function withTransaction(fn) {
 }
 
 module.exports = {
+  getGeneration: () => generation,
   connectDB,
   closeDB,
   isConnected,

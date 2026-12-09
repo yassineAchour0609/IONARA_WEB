@@ -3,11 +3,16 @@ const cors = require('cors');
 const db = require('./config/db');
 const { rateLimit } = require('express-rate-limit');
 const payments = require('./routes/payments');
+const settings = require('./lib/settings');
+const { asyncRoute } = require('./lib/errors');
 const app = express();
 const origin = process.env.CLIENT_URL || 'http://localhost:3000';
 app.disable('x-powered-by');
 app.use(cors({ origin, credentials: true }));
-app.use(express.json({ limit: '32kb' }));
+const smallJson = express.json({ limit: '32kb' });
+const imageJson = express.json({ limit: '6mb' });
+// Product images are uploaded as base64 from the admin panel; every other request stays small.
+app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/admin/images' ? imageJson : smallJson)(req, res, next));
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -15,7 +20,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.get('/api/health', (req, res) => res.status(db.isConnected() ? 200 : 503).json({ status: db.isConnected() ? 'online' : 'unavailable', database: db.isConnected() ? 'connected' : 'disconnected', engine: db.getEngineName() }));
-app.get('/api/config', (req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '', contactEmail: process.env.CONTACT_EMAIL || 'IonaraShop@outlook.fr', whatsapp: /^216[2459]\d{7}$/.test(process.env.WHATSAPP_NUMBER || '') ? process.env.WHATSAPP_NUMBER : '21627031500', instagram: /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._-]+\/?$/.test(process.env.INSTAGRAM_URL || '') ? process.env.INSTAGRAM_URL : 'https://www.instagram.com/ionara_shop/' }));
+app.get('/api/config', asyncRoute(async (req, res) => res.json({ googleClientId: await settings.get('googleClientId'), contactEmail: process.env.CONTACT_EMAIL || 'IonaraShop@outlook.fr', whatsapp: /^216[2459]\d{7}$/.test(process.env.WHATSAPP_NUMBER || '') ? process.env.WHATSAPP_NUMBER : '21627031500', instagram: /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._-]+\/?$/.test(process.env.INSTAGRAM_URL || '') ? process.env.INSTAGRAM_URL : 'https://www.instagram.com/ionara_shop/' })));
 app.get('/api/payments/config', payments.paymentConfig);
 app.use('/api/products', require('./routes/products'));
 app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } }));
@@ -23,11 +28,19 @@ app.use('/api', (req, res, next) => db.isConnected() ? next() : res.status(503).
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/payments', payments.router);
+app.use('/api/admin', require('./routes/admin'));
+app.get('/api/images/:id', asyncRoute(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ code: 'NOT_FOUND' });
+  const { rows } = await db.query('SELECT mime, data FROM images WHERE id = $1', [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ code: 'NOT_FOUND' });
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.type(rows[0].mime).send(Buffer.from(rows[0].data));
+}));
 app.use((req, res) => res.status(404).json({ code: 'NOT_FOUND' }));
 app.use((err, req, res, next) => {
   if (err.code === '23505') return res.status(409).json({ code: 'EMAIL_EXISTS' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ code: 'INVALID_ORDER' });
   if (err.type === 'entity.too.large') return res.status(413).json({ code: 'INVALID_ORDER' });
-  res.status(err.status || 500).json({ code: err.status ? err.code : 'SERVICE_UNAVAILABLE' });
+  res.status(err.status || 500).json({ code: err.status ? err.code : 'SERVICE_UNAVAILABLE', ...(err.status && err.field ? { field: err.field } : {}) });
 });
 module.exports = app;

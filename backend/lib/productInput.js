@@ -1,0 +1,99 @@
+const { ApiError } = require('./errors');
+
+const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'];
+const ACCOUNT_FIELDS = ['', 'steamOffline', 'consoleId', 'eaId', 'microsoftEmail', 'riotId', 'giftRecipient'];
+const bad = field => new ApiError(400, 'INVALID_PRODUCT', field);
+
+function text(value, field, { min = 0, max = 200, optional = false } = {}) {
+  if (value === undefined || value === null) { if (optional) return ''; throw bad(field); }
+  if (typeof value !== 'string') throw bad(field);
+  const v = value.trim();
+  if (v.length < min || v.length > max) throw bad(field);
+  return v;
+}
+function id(value, field) {
+  const v = text(value, field, { min: 1, max: 60 });
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(v)) throw bad(field);
+  return v;
+}
+function price(value, field) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 1e6) throw bad(field);
+  return Math.round(n * 1000) / 1000;
+}
+function prices(value, field) {
+  if (!value || typeof value !== 'object') throw bad(field);
+  return { TND: price(value.TND, field), EUR: price(value.EUR, field), USD: price(value.USD, field) };
+}
+function image(value) {
+  const v = text(value, 'image', { min: 1, max: 500 });
+  if (!/^(\/[^\s]*|https:\/\/[^\s]+)$/.test(v)) throw bad('image');
+  return v;
+}
+function count(value, field, max) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > max) throw bad(field);
+  return n;
+}
+
+// Validates and normalizes a product sent by the admin panel. Unknown fields are dropped.
+function parseProduct(body, { slug: fixedSlug } = {}) {
+  if (!body || typeof body !== 'object') throw bad('body');
+  const slug = fixedSlug || text(body.slug, 'slug', { min: 2, max: 120 }).toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw bad('slug');
+  const category = text(body.category, 'category');
+  if (!CATEGORIES.includes(category)) throw bad('category');
+  const accountField = text(body.accountField, 'accountField', { optional: true, max: 40 });
+  if (!ACCOUNT_FIELDS.includes(accountField)) throw bad('accountField');
+  const product = {
+    slug,
+    title: text(body.title, 'title', { min: 2, max: 160 }),
+    image: image(body.image),
+    platform: text(body.platform, 'platform', { min: 1, max: 60 }),
+    category,
+    featured: Boolean(body.featured),
+    inStock: body.inStock !== false,
+    active: body.active !== false,
+    prices: prices(body.prices, 'prices'),
+    keyGames: Array.isArray(body.keyGames) ? body.keyGames.map(g => text(g, 'keyGames', { min: 1, max: 120 })).slice(0, 60) : [],
+  };
+  const description = text(body.description, 'description', { optional: true, max: 2000 });
+  if (description) product.description = description;
+  if (accountField) product.accountField = accountField;
+  const trailerUrl = text(body.trailerUrl, 'trailerUrl', { optional: true, max: 500 });
+  if (trailerUrl) { if (!/^https:\/\/\S+$/.test(trailerUrl)) throw bad('trailerUrl'); product.trailerUrl = trailerUrl; }
+  for (const [key, max] of [['soldCount', 1e7], ['rating', 5], ['reviewCount', 1e6]]) {
+    const v = count(body[key], key, max);
+    if (v !== undefined) product[key] = key === 'rating' ? Math.round(v * 10) / 10 : Math.round(v);
+  }
+  if (body.position !== undefined) product.position = Math.max(0, Math.min(1e6, Math.round(Number(body.position) || 0)));
+  if (Array.isArray(body.plans) && body.plans.length) {
+    if (body.plans.length > 40) throw bad('plans');
+    product.plans = body.plans.map(pl => ({ id: id(pl?.id, 'plans'), label: text(pl?.label, 'plans', { min: 1, max: 80 }), prices: prices(pl?.prices, 'plans') }));
+    if (new Set(product.plans.map(p => p.id)).size !== product.plans.length) throw bad('plans');
+    const defaultPlan = text(body.defaultPlan, 'defaultPlan', { optional: true, max: 60 });
+    product.defaultPlan = product.plans.some(p => p.id === defaultPlan) ? defaultPlan : product.plans[0].id;
+  }
+  if (Array.isArray(body.regions) && body.regions.length) {
+    if (body.regions.length > 40) throw bad('regions');
+    product.regions = body.regions.map(r => {
+      const region = { id: id(r?.id, 'regions'), label: text(r?.label, 'regions', { min: 1, max: 80 }) };
+      const flag = text(r?.flag, 'regions', { optional: true, max: 16 });
+      if (flag) region.flag = flag;
+      return region;
+    });
+    if (new Set(product.regions.map(r => r.id)).size !== product.regions.length) throw bad('regions');
+    const defaultRegion = text(body.defaultRegion, 'defaultRegion', { optional: true, max: 60 });
+    product.defaultRegion = product.regions.some(r => r.id === defaultRegion) ? defaultRegion : product.regions[0].id;
+  }
+  if (body.specs && typeof body.specs === 'object') {
+    const spec = s => Object.fromEntries(['os', 'cpu', 'ram', 'gpu', 'storage'].map(k => [k, text(s?.[k], 'specs', { optional: true, max: 120 })]));
+    const specs = { min: spec(body.specs.min), rec: spec(body.specs.rec) };
+    if ([...Object.values(specs.min), ...Object.values(specs.rec)].some(Boolean)) product.specs = specs;
+  }
+  return product;
+}
+
+module.exports = { parseProduct, CATEGORIES, ACCOUNT_FIELDS };
