@@ -200,3 +200,41 @@ test('USDT TRC20: priced in USD, verified on-chain, one transaction pays one ord
     assert.equal(res.body.code, 'TX_ALREADY_USED');
   } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
 });
+
+test('USDT TRC20 auto-detection: unique amount per order, paid as soon as that exact amount arrives', async () => {
+  const watcher = require('../lib/payments/trc20Watcher');
+  useProvider(null);
+  setHttpClient(fakeGateway);
+  process.env.TRC20_ADDRESS = WALLET;
+  try {
+    const a = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    const b = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    for (const o of [a, b]) {
+      assert.ok(o.cryptoPayment.amount > o.total && o.cryptoPayment.amount <= o.total + 0.3, 'amount is total + a few thousandths');
+      assert.ok(new Date(o.cryptoPayment.expiresAt) > new Date());
+    }
+    assert.notEqual(a.cryptoPayment.amount, b.cryptoPayment.amount);
+    await other.get(`/api/orders/${a.orderNumber}/crypto`).expect(404);
+    const micro = amount => String(Math.round(amount * 1000) * 1000);
+    const since = new Date(a.createdAt).getTime();
+    // Nothing yet, then a transfer of the plain total (ambiguous) and one to another wallet: still unpaid.
+    gateway.transfers = [
+      { transaction_id: hash('1'), to: WALLET, value: micro(a.total), block_timestamp: since + 1000, token_info: { address: USDT } },
+      { transaction_id: hash('2'), to: 'TOtherWallet11111111111111111111111', value: micro(a.cryptoPayment.amount), block_timestamp: since + 1000, token_info: { address: USDT } },
+    ];
+    watcher._reset();
+    let res = await sami.get(`/api/orders/${a.orderNumber}/crypto`).expect(200);
+    assert.equal(res.body.order.paymentStatus, 'unpaid');
+    // The exact unique amount arrives: order A is paid automatically, B is untouched.
+    gateway.transfers.push({ transaction_id: hash('3'), to: WALLET, value: micro(a.cryptoPayment.amount), block_timestamp: since + 2000, token_info: { address: USDT } });
+    watcher._reset();
+    res = await sami.get(`/api/orders/${a.orderNumber}/crypto`).expect(200);
+    assert.equal(res.body.order.paymentStatus, 'paid');
+    assert.equal(res.body.order.cryptoPayment.txHash, hash('3'));
+    assert.equal((await Order.findByNumber(b.orderNumber)).paymentStatus, 'unpaid');
+    // The countdown can be restarted while unpaid.
+    const renewed = (await sami.post(`/api/orders/${b.orderNumber}/crypto/renew`).send({}).expect(200)).body.order;
+    assert.equal(renewed.cryptoPayment.amount, b.cryptoPayment.amount);
+    await sami.post(`/api/orders/${a.orderNumber}/crypto/renew`).send({}).expect(400);
+  } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
+});

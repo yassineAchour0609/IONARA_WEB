@@ -38,4 +38,27 @@ async function findUsdtTransfer({ address, txHash, sinceMs, apiKey }) {
   return { found: false };
 }
 
-module.exports = { USDT_CONTRACT, isTronAddress, normalizeTxHash, isTxHash, toMicroUsdt, findUsdtTransfer };
+// Confirmed USDT transfers received by `address` since `sinceMs`, oldest pages first (up to 1000).
+async function listUsdtTransfers({ address, sinceMs, apiKey }) {
+  const headers = apiKey ? { 'TRON-PRO-API-KEY': apiKey } : {};
+  const transfers = [];
+  let fingerprint = '';
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const params = new URLSearchParams({
+      only_confirmed: 'true', only_to: 'true', limit: '200', contract_address: USDT_CONTRACT, min_timestamp: String(Math.max(0, sinceMs)),
+    });
+    if (fingerprint) params.set('fingerprint', fingerprint);
+    const data = await http(`${TRONGRID_URL}/v1/accounts/${address}/transactions/trc20?${params}`, { headers });
+    if (!data || data.success === false || !Array.isArray(data.data)) throw new Error('TronGrid returned no data');
+    for (const t of data.data) {
+      const txHash = String(t.transaction_id || '').toLowerCase();
+      if (t.to !== address || t.token_info?.address !== USDT_CONTRACT || !isTxHash(txHash) || !/^\d+$/.test(String(t.value))) continue;
+      transfers.push({ txHash, value: BigInt(t.value), timestamp: Number(t.block_timestamp) });
+    }
+    fingerprint = data.meta?.fingerprint || '';
+    if (!fingerprint) break;
+  }
+  return transfers;
+}
+
+module.exports = { listUsdtTransfers, USDT_CONTRACT, isTronAddress, normalizeTxHash, isTxHash, toMicroUsdt, findUsdtTransfer };

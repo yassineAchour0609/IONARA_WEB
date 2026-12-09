@@ -43,8 +43,10 @@ function fromRow(row, items = [], accounts = []) {
       network: 'TRC20',
       token: 'USDT',
       address: row.crypto_address || '',
-      amount: Number(row.total),
+      amount: row.crypto_amount == null ? Number(row.total) : Number(row.crypto_amount),
       status: row.online_status || 'awaiting',
+      startedAt: row.online_started_at || row.created_at,
+      expiresAt: new Date(new Date(row.online_started_at || row.created_at).getTime() + 30 * 60 * 1000).toISOString(),
       txHash: row.online_reference || undefined,
       paidAt: row.online_paid_at || undefined,
     };
@@ -130,6 +132,7 @@ const FIELDS = {
   onlineStartedAt: 'online_started_at',
   onlinePaidAt: 'online_paid_at',
   cryptoAddress: 'crypto_address',
+  cryptoAmount: 'crypto_amount',
 };
 async function updateWhere(where, whereParams, updates) {
   const keys = Object.keys(updates).filter(k => FIELDS[k]);

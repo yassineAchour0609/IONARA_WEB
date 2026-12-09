@@ -9,6 +9,7 @@ const { awardOrderPoints } = require('../lib/loyalty');
 const { getProvider } = require('../lib/payments');
 const { startPayment, syncPayment, requireProvider } = require('../lib/payments/service');
 const trc20 = require('../lib/payments/trc20');
+const trc20Watcher = require('../lib/payments/trc20Watcher');
 const settings = require('../lib/settings');
 
 function normalizeTunisiaPhone(raw) {
@@ -86,7 +87,8 @@ router.post('/', asyncRoute(async (req, res) => {
     if (!order) throw error;
   }
   if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment) {
-    order = await Order.updateById(order._id, { onlineProvider: 'usdt_trc20', onlineStatus: 'awaiting', cryptoAddress: trc20Address, onlineStartedAt: new Date() });
+    const cryptoAmount = await trc20Watcher.uniqueAmount(order.total);
+    order = await Order.updateById(order._id, { onlineProvider: 'usdt_trc20', onlineStatus: 'awaiting', cryptoAddress: trc20Address, cryptoAmount, onlineStartedAt: new Date() });
   }
   res.status(201).json({ order });
 }));
@@ -129,7 +131,26 @@ router.post('/:orderNumber/pay/verify', asyncRoute(async (req, res) => {
   res.json({ order: updated || order });
 }));
 
-// USDT (TRC20): the customer submits the transaction hash and the API checks it on the TRON blockchain.
+// USDT payment page polling: checks the blockchain for the order's unique amount (throttled) and returns the order.
+router.get('/:orderNumber/crypto', asyncRoute(async (req, res) => {
+  let order = await Order.findByNumber(...ownerFilter(req));
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  if (!order.cryptoPayment) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (order.paymentStatus !== 'paid' && order.status !== 'cancelled') {
+    if (await trc20Watcher.scan()) order = await Order.findById(order._id);
+  }
+  res.json({ order });
+}));
+
+// Restarts the 30-minute countdown of an unpaid USDT order (same unique amount, still watched).
+router.post('/:orderNumber/crypto/renew', asyncRoute(async (req, res) => {
+  const order = await Order.findByNumber(...ownerFilter(req));
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  if (!order.cryptoPayment || order.paymentStatus === 'paid' || order.status === 'cancelled') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  res.json({ order: await Order.updateById(order._id, { onlineStartedAt: new Date() }) });
+}));
+
+// USDT (TRC20) fallback: the customer submits the transaction hash and the API checks it on the TRON blockchain.
 // Paid only when a confirmed USDT transfer of at least the order total reached the shop's wallet
 // after the order was created, and the hash has not already paid another order.
 router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {

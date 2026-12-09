@@ -241,6 +241,10 @@ export function CheckoutPage() {
         try { await redirectToPayment(result.order.orderNumber); return; }
         catch (err) { s.setToast(s.errorText(err)); }
       }
+      if (result.order.paymentMethod === 'usdt_trc20' && result.order.cryptoPayment && result.order.paymentStatus !== 'paid') {
+        router.push('/paiement/usdt/' + encodeURIComponent(result.order.orderNumber));
+        return;
+      }
       setOrder(result.order);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }

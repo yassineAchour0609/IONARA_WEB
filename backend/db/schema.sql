@@ -138,3 +138,6 @@ CREATE TABLE IF NOT EXISTS password_resets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets (user_id);
+-- Automatic USDT detection: each TRC20 order gets a unique amount (total + a few thousandths) to match on-chain.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS crypto_amount NUMERIC(14, 6);
+CREATE INDEX IF NOT EXISTS idx_orders_trc20_pending ON orders (online_provider, payment_status, created_at);
