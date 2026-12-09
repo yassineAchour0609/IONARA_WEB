@@ -1,14 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingBag, Menu, X, Globe2, MessageCircle, Instagram, ShieldAlert } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ShoppingBag, Menu, X, Globe2, MessageCircle, Instagram, ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useShop } from '@/context/ShopContext';
 import type { Locale, MessageKey } from '@/i18n';
 import type { CurrencyCode } from '@/types';
 import ShopDialogs from './ShopDialogs';
 import { RevealObserver, ScrollState } from './Motion';
 import NavGlass from './NavGlass';
+import CatalogMegaMenu from './CatalogMegaMenu';
 const links: [string, MessageKey][] = [['/', 'home'], ['/catalogue', 'catalogue'], ['/services', 'services'], ['/a-propos', 'about'], ['/contact', 'contact']];
 export default function ShopShell({ children }: { children: ReactNode }) {
   const s = useShop();
@@ -17,6 +18,11 @@ export default function ShopShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const waBase = s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/21627031500';
   const cartCount = s.cart.reduce((a, b) => a + b.quantity, 0);
+  const { open: megaOpen, setOpen: setMegaOpen, trigger: megaTrigger, panel: megaPanel, enter: megaEnter, leave: megaLeave, triggerKey: megaTriggerKey, panelKey: megaPanelKey } = useMegaMenu(path);
+  const [mobileCatalog, setMobileCatalog] = useState(false);
+  // Close the menus when the route changes (also covers back/forward navigation).
+  const [menuPath, setMenuPath] = useState(path);
+  if (menuPath !== path) { setMenuPath(path); setOpen(false); setMobileCatalog(false); }
   return <>
     <RevealObserver /><ScrollState />
     <div className="scroll-progress" aria-hidden="true" />
@@ -26,7 +32,12 @@ export default function ShopShell({ children }: { children: ReactNode }) {
       <div className="header-row">
         <Link href="/" className="brand brand-mark" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="121" height="50" /></Link>
         <NavGlass label={s.t('menu')} routeKey={path + '|' + s.locale + '|' + (s.user?.role || '')}>
-          {links.map(([href, key]) => <Link href={href} key={href} aria-current={path === href ? 'page' : undefined}>{s.t(key)}</Link>)}
+          {links.map(([href, key]) => href === '/catalogue'
+            ? <span key={href} className="nav-mega-item" data-nav-item="" data-open={megaOpen ? '' : undefined} ref={megaTrigger} onPointerEnter={megaEnter} onPointerLeave={megaLeave} onKeyDown={megaTriggerKey}>
+                <Link href={href} aria-current={path === href ? 'page' : undefined}>{s.t(key)}</Link>
+                <button type="button" className="nav-mega-toggle" aria-expanded={megaOpen} aria-controls="catalog-mega" aria-label={s.t('megaToggle')} onClick={() => setMegaOpen(!megaOpen)}><ChevronDown size={15} /></button>
+              </span>
+            : <Link href={href} key={href} aria-current={path === href ? 'page' : undefined}>{s.t(key)}</Link>)}
           <button type="button" className="nav-track-btn" onClick={() => s.setModal('track')}>{s.t('trackOrderNav')}</button>
           {s.user?.role === 'admin' && <Link href="/admin" aria-current={path === '/admin' ? 'page' : undefined}>{s.t('adminNav')}</Link>}
         </NavGlass>
@@ -38,8 +49,19 @@ export default function ShopShell({ children }: { children: ReactNode }) {
           <button className="mobile-menu icon-button" aria-label={s.t('menu')} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </div>
+      <div className="mega-shell" ref={megaPanel} data-open={megaOpen ? '' : undefined} inert={!megaOpen} onKeyDown={megaPanelKey}>
+        <CatalogMegaMenu id="catalog-mega" onNavigate={() => setMegaOpen(false)} onPointerEnter={megaEnter} onPointerLeave={megaLeave} />
+      </div>
       {open && <nav className="mobile-nav" aria-label={s.t('menu')}>
-        {links.map(([href, key]) => <Link href={href} key={href} onClick={() => setOpen(false)}>{s.t(key)}</Link>)}
+        {links.map(([href, key]) => href === '/catalogue'
+          ? <div key={href} className="mobile-mega">
+              <div className="mobile-mega-row">
+                <Link href={href} onClick={() => setOpen(false)}>{s.t(key)}</Link>
+                <button type="button" className="icon-button mobile-mega-toggle" aria-expanded={mobileCatalog} aria-controls="catalog-mega-mobile" aria-label={s.t('megaToggle')} onClick={() => setMobileCatalog(!mobileCatalog)}><ChevronDown size={17} /></button>
+              </div>
+              {mobileCatalog && <CatalogMegaMenu id="catalog-mega-mobile" variant="mobile" onNavigate={() => { setOpen(false); setMobileCatalog(false); }} />}
+            </div>
+          : <Link href={href} key={href} onClick={() => setOpen(false)}>{s.t(key)}</Link>)}
         <button type="button" className="text-link" onClick={() => { setOpen(false); s.setModal('track'); }}>{s.t('trackOrderNav')}</button>
       </nav>}
     </header>
@@ -84,4 +106,45 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     <ShopDialogs />
     {s.toast && <div key={s.toast} className="toast" role="status">{s.toast}</div>}
   </>;
+}
+
+// Open/close logic of the desktop Catalogue mega menu: opens on mouse hover (with a short
+// intent delay), on click of the chevron, or with ArrowDown; closes on Escape (focus returns to
+// the toggle), outside click, focus leaving, route change, or when the pointer leaves both the
+// trigger and the panel (with a grace delay so the gap between them can be crossed).
+function useMegaMenu(path: string) {
+  const [open, setOpenState] = useState(false);
+  const trigger = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const setOpen = (value: boolean) => { window.clearTimeout(timer.current); setOpenState(value); };
+  const later = (value: boolean, ms: number) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpenState(value), ms); };
+  const enter = (e: ReactPointerEvent) => { if (e.pointerType === 'mouse') later(true, open ? 0 : 110); };
+  const leave = (e: ReactPointerEvent) => { if (e.pointerType === 'mouse') later(false, 220); };
+  const links = () => Array.from(panel.current?.querySelectorAll<HTMLElement>('a[href]') || []);
+  const toggle = () => trigger.current?.querySelector<HTMLElement>('.nav-mega-toggle');
+  const focusFirst = () => requestAnimationFrame(() => links()[0]?.focus());
+  const triggerKey = (e: ReactKeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); focusFirst(); }
+    else if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false); toggle()?.focus(); }
+  };
+  const panelKey = (e: ReactKeyboardEvent) => {
+    const all = links(), i = all.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false); toggle()?.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus(); }
+    else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); all[e.key === 'Home' ? 0 : all.length - 1]?.focus(); }
+  };
+  const [openPath, setOpenPath] = useState(path);
+  if (openPath !== path) { setOpenPath(path); setOpenState(false); }
+  useEffect(() => {
+    if (!open) return;
+    const inside = (n: EventTarget | null) => n instanceof Node && (trigger.current?.contains(n) || panel.current?.contains(n));
+    const down = (e: PointerEvent) => { if (!inside(e.target)) setOpen(false); };
+    const focus = (e: FocusEvent) => { if (!inside(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('focusin', focus);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('focusin', focus); };
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return { open, setOpen, trigger, panel, enter, leave, triggerKey, panelKey };
 }

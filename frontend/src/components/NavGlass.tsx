@@ -15,7 +15,9 @@ export default function NavGlass({ label, children, routeKey }: { label: string;
   function place() {
     const host = nav.current, glass = pill.current;
     if (!host || !glass) return;
-    const current = host.querySelector<HTMLElement>('[aria-current="page"]');
+    // An item can group several controls (the Catalogue link + its menu toggle): [data-nav-item] wraps them.
+    const currentLink = host.querySelector<HTMLElement>('[aria-current="page"]');
+    const current = currentLink?.closest<HTMLElement>('[data-nav-item]') || currentLink;
     const el = hovered.current && host.contains(hovered.current) ? hovered.current : current;
     if (!el) { delete glass.dataset.visible; last.current = null; return; }
     const next = { x: el.offsetLeft, w: el.offsetWidth };
@@ -35,7 +37,7 @@ export default function NavGlass({ label, children, routeKey }: { label: string;
   }
 
   const itemFrom = (node: EventTarget | null) => {
-    const el = node instanceof Element ? node.closest('a,button') : null;
+    const el = node instanceof Element ? node.closest('[data-nav-item]') || node.closest('a,button') : null;
     return el instanceof HTMLElement && nav.current?.contains(el) ? el : null;
   };
 

@@ -43,7 +43,7 @@ function BundleBuilder() {
   }
 
   return <section className="container section">
-    <div className="bundle-builder" data-reveal>
+    <div className="bundle-builder" id="packs" data-reveal>
       <div className="section-heading">
         <div>
           <p className="eyebrow accent"><PackagePlus size={14} /> FANATICAL / HUMBLE STYLE</p>
@@ -176,11 +176,11 @@ export function HomePage() {
   </>;
 }
 
-export function CatalogPage({ initialCategory = 'all' }: { initialCategory?: string }) {
+export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all' }: { initialCategory?: string; initialPlatform?: string }) {
   const s = useShop();
   const [category, setCategory] = useState(categories.includes(initialCategory as MessageKey) ? initialCategory : 'all');
   const [search, setSearch] = useState('');
-  const [platform, setPlatform] = useState('all');
+  const [platform, setPlatform] = useState(initialPlatform);
   const [sort, setSort] = useState('featured');
   const products = s.catalog.filter(p => (category === 'all' || (category === 'favorites' ? s.favorites.includes(p.slug) : p.category === category)) && (platform === 'all' || p.platform === platform) && (s.title(p) + ' ' + p.platform + ' ' + s.description(p)).toLocaleLowerCase(s.locale).includes(search.toLocaleLowerCase(s.locale))).sort((a, b) => {
     if (sort === 'featured') return Number(b.featured) - Number(a.featured);

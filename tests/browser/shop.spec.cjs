@@ -145,3 +145,27 @@ test('admin creates a product and stocks accounts, and the shop shows it without
   await page.goto('/produit/browser-test-game');
   await expect(page.locator('h1').first()).toContainText('Browser Test Game');
 });
+test('catalogue mega menu opens on hover and keyboard, lists database categories and filters the catalog', async ({ page }) => {
+  await page.goto('/');
+  const shell = page.locator('.mega-shell');
+  const toggle = page.getByRole('button', { name: 'Afficher les catégories du catalogue' });
+  await page.locator('.nav-mega-item a').hover();
+  await expect(shell).toHaveAttribute('data-open', '');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(shell.locator('.mega-group-title').first()).toBeVisible();
+  await expect(shell.locator('.mega-cards li')).not.toHaveCount(0);
+  await page.mouse.move(20, 600, { steps: 5 });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.focus(); await page.keyboard.press('ArrowDown');
+  await expect(shell.locator('a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  const platformLink = shell.locator('.mega-group li a').first();
+  const platform = (await platformLink.innerText()).trim();
+  await platformLink.click();
+  await expect(page).toHaveURL(/\/catalogue\?category=.+&platform=/);
+  await expect(page.getByRole('combobox', { name: 'Plateforme' })).toHaveValue(platform);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
