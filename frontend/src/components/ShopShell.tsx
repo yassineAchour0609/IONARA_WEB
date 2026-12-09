@@ -10,6 +10,7 @@ import ShopDialogs from './ShopDialogs';
 import { RevealObserver, ScrollState } from './Motion';
 import NavGlass from './NavGlass';
 import CatalogMegaMenu from './CatalogMegaMenu';
+import HeaderSearch from './HeaderSearch';
 const links: [string, MessageKey][] = [['/', 'home'], ['/catalogue', 'catalogue'], ['/services', 'services'], ['/a-propos', 'about'], ['/contact', 'contact']];
 export default function ShopShell({ children }: { children: ReactNode }) {
   const s = useShop();
@@ -42,6 +43,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
           {s.user?.role === 'admin' && <Link href="/admin" aria-current={path === '/admin' ? 'page' : undefined}>{s.t('adminNav')}</Link>}
         </NavGlass>
         <div className="header-controls">
+          <HeaderSearch />
           <label className="select-label"><Globe2 size={16} /><span className="sr-only">{s.t('language')}</span><select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">العربية</option></select></label>
           <label><span className="sr-only">{s.t('currency')}</span><select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}><option>TND</option><option>EUR</option><option>USD</option></select></label>
           <button className="account-button" onClick={() => s.user ? s.setModal('account') : s.openAuth()}>{s.user ? s.t('account') : s.t('login')}</button>

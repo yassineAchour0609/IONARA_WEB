@@ -169,3 +169,26 @@ test('catalogue mega menu opens on hover and keyboard, lists database categories
   await expect(page.getByRole('combobox', { name: 'Plateforme' })).toHaveValue(platform);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
+test('header search shows live database results, supports the keyboard and opens the filtered catalog', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Rechercher' });
+  await box.fill('steam');
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options.first()).toBeVisible();
+  await expect(box).toHaveAttribute('aria-expanded', 'true');
+  const viewAll = options.last();
+  await expect(viewAll).toContainText('Voir tous les résultats pour « steam »');
+  await page.keyboard.press('ArrowDown');
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveAttribute('aria-expanded', 'false');
+  await box.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await expect(viewAll).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/catalogue\?q=steam/);
+  await expect(page.getByRole('textbox', { name: 'Rechercher un jeu ou une plateforme…' })).toHaveValue('steam');
+  await expect(page.locator('.product-card').first()).toBeVisible();
+  await box.fill('zzzqqq');
+  await expect(page.locator('.search-empty')).toContainText('Aucun résultat');
+});

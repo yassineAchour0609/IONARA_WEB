@@ -8,6 +8,7 @@ import { ProductCard } from './ProductCard';
 import { trackPointer, resetPointer } from './Motion';
 import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
+import { matchesSearch } from '@/lib/search';
 
 const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
 const paymentKeys: MessageKey[] = ['payCard', 'payTrc20', 'payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo', 'payCrypto', 'payRedotpay'];
@@ -176,13 +177,13 @@ export function HomePage() {
   </>;
 }
 
-export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all' }: { initialCategory?: string; initialPlatform?: string }) {
+export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', initialSearch = '' }: { initialCategory?: string; initialPlatform?: string; initialSearch?: string }) {
   const s = useShop();
   const [category, setCategory] = useState(categories.includes(initialCategory as MessageKey) ? initialCategory : 'all');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [platform, setPlatform] = useState(initialPlatform);
   const [sort, setSort] = useState('featured');
-  const products = s.catalog.filter(p => (category === 'all' || (category === 'favorites' ? s.favorites.includes(p.slug) : p.category === category)) && (platform === 'all' || p.platform === platform) && (s.title(p) + ' ' + p.platform + ' ' + s.description(p)).toLocaleLowerCase(s.locale).includes(search.toLocaleLowerCase(s.locale))).sort((a, b) => {
+  const products = s.catalog.filter(p => (category === 'all' || (category === 'favorites' ? s.favorites.includes(p.slug) : p.category === category)) && (platform === 'all' || p.platform === platform) && matchesSearch([s.title(p), p.title, p.platform, p.category, ...(p.keyGames || []), s.description(p)].join(' '), search)).sort((a, b) => {
     if (sort === 'featured') return Number(b.featured) - Number(a.featured);
     const left = a.prices[s.currency], right = b.prices[s.currency];
     if (left === null) return right === null ? 0 : 1;

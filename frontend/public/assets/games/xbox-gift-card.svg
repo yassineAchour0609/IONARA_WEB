@@ -85,7 +85,7 @@
 
   <!-- Bottom Details & Denominations Preview -->
   <g transform="translate(110, 610)">
-    <text x="0" y="30" font-family="system-ui, sans-serif" font-size="28" font-weight="900" fill="#ffffff">Xbox & Microsoft Card</text>
+    <text x="0" y="30" font-family="system-ui, sans-serif" font-size="28" font-weight="900" fill="#ffffff">Xbox &amp; Microsoft Card</text>
     <text x="0" y="65" font-family="system-ui, sans-serif" font-size="15" font-weight="500" fill="#a1a1aa">Montant au choix • Activation immédiate • Sans expiration</text>
 
     <!-- Preset amounts pills preview -->

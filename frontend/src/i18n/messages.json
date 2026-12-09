@@ -537,7 +537,15 @@
     "megaAllCatalogue": "Tout le catalogue",
     "megaPopularTopups": "Recharges populaires",
     "megaPopularNow": "Populaire en ce moment",
-    "megaFrom": "Dès"
+    "megaFrom": "Dès",
+    "searchOpen": "Rechercher",
+    "searchClear": "Effacer la recherche",
+    "searchHeaderPlaceholder": "Rechercher un jeu, une carte cadeau…",
+    "searchProducts": "Produits",
+    "searchViewAll": "Voir tous les résultats pour « {q} »",
+    "searchNoResults": "Aucun résultat pour « {q} »",
+    "searchLoading": "Recherche…",
+    "searchCount": "{n} résultat(s)"
   },
   "en": {
     "home": "Home",
@@ -1077,7 +1085,15 @@
     "megaAllCatalogue": "Full catalog",
     "megaPopularTopups": "Popular top-ups",
     "megaPopularNow": "Popular right now",
-    "megaFrom": "From"
+    "megaFrom": "From",
+    "searchOpen": "Search",
+    "searchClear": "Clear search",
+    "searchHeaderPlaceholder": "Search games, gift cards…",
+    "searchProducts": "Products",
+    "searchViewAll": "View all results for “{q}”",
+    "searchNoResults": "No results for “{q}”",
+    "searchLoading": "Searching…",
+    "searchCount": "{n} result(s)"
   },
   "ar": {
     "home": "الرئيسية",
@@ -1617,6 +1633,14 @@
     "megaAllCatalogue": "الكتالوج كاملاً",
     "megaPopularTopups": "الشحن الأكثر طلباً",
     "megaPopularNow": "الأكثر رواجاً الآن",
-    "megaFrom": "ابتداءً من"
+    "megaFrom": "ابتداءً من",
+    "searchOpen": "بحث",
+    "searchClear": "مسح البحث",
+    "searchHeaderPlaceholder": "ابحث عن لعبة أو بطاقة هدايا…",
+    "searchProducts": "المنتجات",
+    "searchViewAll": "عرض كل النتائج لـ «{q}»",
+    "searchNoResults": "لا توجد نتائج لـ «{q}»",
+    "searchLoading": "جارٍ البحث…",
+    "searchCount": "{n} نتيجة"
   }
 }
