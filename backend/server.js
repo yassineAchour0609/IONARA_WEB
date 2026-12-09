@@ -3,7 +3,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || process.env
   console.error('Set JWT_SECRET to a random secret of at least 32 characters in backend/.env.');
   process.exit(1);
 }
-const connectDB = require('./config/db');
+const { connectDB, getEngineName } = require('./config/db');
 const app = require('./app');
 const PORT = process.env.PORT || 5000;
 
@@ -13,16 +13,16 @@ function startServer() {
 
 connectDB()
   .then(() => {
-    console.log('MongoDB connected successfully.');
+    console.log(`PostgreSQL connected (${getEngineName()}).`);
     startServer();
   })
   .catch((err) => {
-    console.warn(`[WARN] MongoDB non disponible (${err.message}). Lancement de l'API en mode catalogue.`);
+    console.warn(`[WARN] PostgreSQL non disponible (${err.message}). Lancement de l'API en mode catalogue.`);
     startServer();
     const interval = setInterval(async () => {
       try {
         await connectDB();
-        console.log('MongoDB connecte avec succes !');
+        console.log('PostgreSQL connecte avec succes !');
         clearInterval(interval);
       } catch {}
     }, 15000);

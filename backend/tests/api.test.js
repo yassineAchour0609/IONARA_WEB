@@ -1,8 +1,13 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-const mongoose = require('mongoose');
+const db = require('../config/db');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+// Temporary on-disk PostgreSQL (PGlite) so the reconnect test reopens the same data; never the shop database.
+const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ionara-test-'));
+const dbUri = 'pglite://' + dbDir;
 const request = require('supertest');
 process.env.JWT_SECRET = 'test-only-secret-with-more-than-32-characters';
 process.env.CLIENT_URL = 'http://localhost:3000';
@@ -11,14 +16,12 @@ const User = require('../models/User');
 const Order = require('../models/Order');
 const { quote, products } = require('../lib/catalog');
 const google = require('../lib/google');
-let mongo, alice, bob, saved;
+let alice, bob, saved;
 before(async () => {
-  mongo = await MongoMemoryServer.create();
-  await mongoose.connect(mongo.getUri());
-  await Promise.all([User.init(), Order.init()]);
+  await db.connectDB(dbUri);
   alice = request.agent(app); bob = request.agent(app);
 });
-after(async () => { await mongoose.disconnect(); await mongo?.stop(); });
+after(async () => { await db.closeDB(); fs.rmSync(dbDir, { recursive: true, force: true }); });
 test('catalog is shared and uses official Tunisian TND prices instead of DZD', async () => {
   const res = await request(app).get('/api/products').expect(200);
   assert.equal(res.body.data.length, products.length);
@@ -33,7 +36,7 @@ test('unknown email and wrong passwords are rejected', async () => {
   assert.ok(res.headers['set-cookie'][0].includes('HttpOnly'));
   assert.equal(res.body.token, undefined);
   assert.equal(res.body.user.password, undefined);
-  const record = await User.findOne({ email: 'alice@example.com' });
+  const record = await User.findByEmail('alice@example.com');
   assert.notEqual(record.password, 'password123');
   await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'wrongpassword' }).expect(401);
   await request(app).post('/api/auth/register').send({ username: 'Alice', email: 'alice@example.com', password: 'password123' }).expect(409);
@@ -54,13 +57,13 @@ test('orders require login and calculate trusted prices, discount and customer e
   assert.equal(saved.locale, 'ar');
   const repeated = await alice.post('/api/orders').send(body).expect(200);
   assert.equal(repeated.body.order._id, saved._id);
-  assert.equal(await Order.countDocuments(), 1);
+  assert.equal(await Order.count(), 1);
 });
 test('order ownership is enforced and records survive database reconnect', async () => {
   await bob.post('/api/auth/register').send({ username: 'Bob', email: 'bob@example.com', password: 'password123' }).expect(201);
   await bob.get('/api/orders/' + saved.orderNumber).expect(404);
   await request(app).get('/api/orders/' + saved.orderNumber).expect(401);
-  await mongoose.disconnect(); await mongoose.connect(mongo.getUri());
+  await db.closeDB(); await db.connectDB(dbUri);
   const res = await alice.get('/api/orders/' + saved.orderNumber).expect(200);
   assert.equal(res.body.order.total, 45);
   assert.equal(res.body.order.deliveredCredentials, undefined);
@@ -68,7 +71,7 @@ test('order ownership is enforced and records survive database reconnect', async
   assert.equal(list.body.orders.length, 1);
   assert.equal(list.body.orders[0].orderNumber, saved.orderNumber);
   await bob.patch('/api/orders/' + saved.orderNumber).send({ status: 'delivered', paymentStatus: 'paid' }).expect(403);
-  await User.updateOne({ email: 'alice@example.com' }, { $set: { role: 'admin' } });
+  await User.setRole('alice@example.com', 'admin');
   const beforeProd = await request(app).get('/api/products/' + products[0].slug).expect(200);
   const updated = await alice.patch('/api/orders/' + saved.orderNumber).send({ status: 'delivered', paymentStatus: 'paid' }).expect(200);
   assert.equal(updated.body.order.status, 'delivered');
@@ -87,7 +90,7 @@ test('order ownership is enforced and records survive database reconnect', async
   assert.equal(revCreated.body.review.verifiedPurchase, true);
   const revList = await request(app).get('/api/products/' + products[0].slug + '/reviews').expect(200);
   assert.ok(revList.body.reviews.some(r => r.comment.includes('Excellent pack Steam Offline')));
-  await User.updateOne({ email: 'alice@example.com' }, { $set: { role: 'customer' } });
+  await User.setRole('alice@example.com', 'customer');
 });
 test('rejects invalid quantities, missing currency prices, fake providers and invalid promotions', async () => {
   for (const quantity of [-1, 0, 1.5, 11]) await alice.post('/api/orders').send({ ...payload(), items: [{ slug: products[0].slug, quantity }] }).expect(400);
@@ -103,8 +106,8 @@ test('rejects invalid quantities, missing currency prices, fake providers and in
   await alice.post('/api/orders').send({ ...payload(), promoCode: 'FAKE' }).expect(400);
   await alice.post('/api/orders').send({ ...payload(), items: [{ slug: 'valorant-points', planId: 'non-existent-plan', quantity: 1 }] }).expect(400);
   await alice.post('/api/orders').send({ ...payload(), customer: { name: 'Alice', phone: '+213555000000' } }).expect(400);
-  assert.equal(await Order.countDocuments(), 1);
-  for (const method of ['d17', 'flouci', 'wafacash', 'isizitounapayment', 'virmentbancaire', 'solde ooredoo']) {
+  assert.equal(await Order.count(), 1);
+  for (const method of ['d17', 'flouci', 'wafacash', 'isizitounapayment', 'virmentbancaire', 'solde ooredoo', 'crypto', 'redotpay']) {
     const res = await alice.post('/api/orders').send({
       ...payload(),
       currency: 'TND',
@@ -163,15 +166,15 @@ test('Google sign-in creates, reuses and links accounts with a session cookie', 
     assert.equal(again.body.user.id, created.body.user.id);
     // Google-only accounts cannot be entered with a guessed password.
     await request(app).post('/api/auth/login').send({ email: 'gina@example.com', password: 'password123' }).expect(401);
-    const bobUser = await User.findOne({ email: 'bob@example.com' });
+    const bobUser = await User.findByEmail('bob@example.com');
     const linked = await request(app).post('/api/auth/google').send({ credential: 'bob' }).expect(200);
-    assert.equal(linked.body.user.id, bobUser._id.toString());
+    assert.equal(linked.body.user.id, String(bobUser._id));
     await request(app).post('/api/auth/login').send({ email: 'bob@example.com', password: 'password123' }).expect(200);
-    assert.equal(await User.countDocuments({ email: 'gina@example.com' }), 1);
+    assert.equal(await User.count('gina@example.com'), 1);
   } finally { google.verifyGoogleCredential = original; }
 });
 test('database failure returns 503 with no fake authentication or order success', async () => {
-  await mongoose.disconnect();
+  await db.closeDB();
   await request(app).get('/api/health').expect(503);
   await request(app).post('/api/auth/login').send({ email: 'alice@example.com', password: 'password123' }).expect(503);
   await request(app).post('/api/auth/register').send({ username: 'New', email: 'new@example.com', password: 'password123' }).expect(503);

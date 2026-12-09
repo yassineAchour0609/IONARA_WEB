@@ -19,6 +19,8 @@ const PAY_LABEL_KEYS: Record<string, MessageKey> = {
   'solde ooredoo': 'payOoredoo',
   solde_ooredoo: 'payOoredoo',
   ooredoo: 'payOoredoo',
+  crypto: 'payCrypto',
+  redotpay: 'payRedotpay',
   manual: 'payManual',
   online: 'payOnline',
 };
@@ -292,6 +294,8 @@ function Checkout() {
       <option value="isizitounapayment">{s.t('payIzi')}</option>
       <option value="virmentbancaire">{s.t('payVirement')}</option>
       <option value="solde ooredoo">{s.t('payOoredoo')}</option>
+      <option value="crypto">{s.t('payCrypto')}</option>
+      <option value="redotpay">{s.t('payRedotpay')}</option>
     </select></label>
     {!payingOnline && <div><label>{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label><small>{s.t('paymentProofHint')}</small></div>}
     <label>{s.t('confirmationChannel')}<select name="confirmationChannel" defaultValue="whatsapp">

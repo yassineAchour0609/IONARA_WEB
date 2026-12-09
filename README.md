@@ -2,18 +2,18 @@
 A gaming storefront for Tunisia, available in French, English and Arabic (RTL).
 
 ## Run locally
-Requires Node.js 20.19+ and MongoDB (local installation or an existing MongoDB connection).
+Requires Node.js 20.19+. The database is PostgreSQL: by default an embedded PostgreSQL (PGlite) stores its data in `backend/data/`, so nothing else needs to be installed.
 
 From the repository root:
 ```powershell
 npm run setup
-# Set MONGODB_URI in backend/.env if MongoDB is not local.
+# Optional: set DATABASE_URL in backend/.env to use a PostgreSQL server (Supabase, Neon, local server).
 npm run dev
 ```
 Open http://localhost:3000. `npm run dev` starts the Express API on port 5000 and the Next.js storefront on port 3000, which forwards `/api` to the API. The Windows launcher `start-shop.bat` runs the same setup and Next.js application.
-Without MongoDB the API starts in catalog-only mode: browsing and the cart work, while accounts and orders return an unavailable error until the database is reachable.
+If the database cannot be reached the API starts in catalog-only mode: browsing and the cart work, while accounts and orders return an unavailable error until the database is reachable.
 Setup installs missing frontend/backend dependencies and creates a local JWT secret without printing it.
-MongoDB must be running. Startup fails explicitly when the database or secret is unavailable.
+The schema in `backend/db/schema.sql` is applied automatically at startup (`npm --prefix backend run db:migrate` applies it on its own). Startup fails explicitly when the secret is missing.
 For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=production and CLIENT_URL to the exact public origin. Run the API behind the Next.js same-origin proxy; it binds to loopback.
 
 ## Tunisia configuration
@@ -30,7 +30,7 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 - `frontend/`: Next.js App Router, React, TypeScript; responsive storefront, catalog filters/sorting, quick view, Steam library search, cart, promo codes, registration/login and order lookup.
 - `frontend/src/i18n/messages.json`: complete French/English/Arabic UI and error dictionaries. Locale is saved in a cookie; HTML language/direction and metadata are rendered on the server. Arabic uses RTL.
 - `shared/catalog.json`: authoritative products and fixed currency prices; game names remain proper names. Gift cards (Steam, PlayStation, Xbox, Roblox, Google Play) list their amounts as `plans` and their regions as `regions`; the API checks both and prices the order from the chosen amount.
-- `backend/`: Express + MongoDB. Password hashing, HttpOnly session cookies, owner-only order access, input validation, origin checks and rate limits.
+- `backend/`: Express + PostgreSQL. Password hashing, HttpOnly session cookies, owner-only order access, input validation, origin checks and rate limits.
 - `legacy/`: archived original static shop and components, excluded from the running application.
 - The root `index.html`, `catalog.html`, `product.html`, `js/`, `css/` and `serve.js` are the previous static storefront. They are no longer started by `npm run dev` and are kept only until they are removed.
 - `scripts/`: cross-platform setup and startup.
@@ -65,6 +65,6 @@ npm install
 npx playwright install chromium
 npm run test:browser
 ```
-API tests use a separate temporary MongoDB instance provided by mongodb-memory-server. Its initial install/test downloads a MongoDB binary; it never connects to the shop database.
+API tests use a separate temporary in-memory PostgreSQL (PGlite); they never connect to the shop database.
 Browser tests use Playwright Chromium. They start isolated test servers and a temporary database, and exercise language switching, RTL, catalog/cart, auth failures and persisted orders.
 No production database migration is performed. Existing orders/users are not deleted; old guest orders lack verified ownership and are not exposed to new accounts.

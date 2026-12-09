@@ -40,3 +40,6 @@ Desktop.ini
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+# Local embedded PostgreSQL data
+backend/data/

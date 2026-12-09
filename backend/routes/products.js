@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const mongoose = require('mongoose');
+const db = require('../config/db');
 const { products } = require('../lib/catalog');
 const Order = require('../models/Order');
 const Review = require('../models/Review');
@@ -12,18 +12,13 @@ const DEFAULT_REVIEWS = [
 ];
 
 async function enrichProducts(list) {
-  if (mongoose.connection.readyState !== 1) return list;
+  if (!db.isConnected()) return list;
   try {
-    const [confirmedOrders, dbReviews] = await Promise.all([
-      Order.find({ $or: [{ paymentStatus: 'paid' }, { status: 'delivered' }] }).select('items').lean(),
-      Review.find({}).select('productSlug rating').lean(),
-    ]);
+    const [confirmedItems, dbReviews] = await Promise.all([Order.confirmedItems(), Review.allRatings()]);
     const soldMap = {};
-    for (const ord of confirmedOrders) {
-      for (const item of ord.items || []) {
-        const baseSlug = String(item.productId || '').split(':')[0];
-        soldMap[baseSlug] = (soldMap[baseSlug] || 0) + (item.quantity || 1);
-      }
+    for (const item of confirmedItems) {
+      const baseSlug = String(item.productId || '').split(':')[0];
+      soldMap[baseSlug] = (soldMap[baseSlug] || 0) + (item.quantity || 1);
     }
     const reviewMap = {};
     for (const rev of dbReviews) {
@@ -64,10 +59,10 @@ router.get('/:slug/reviews', asyncRoute(async (req, res) => {
   if (!product) return res.status(404).json({ code: 'NOT_FOUND' });
   const enriched = (await enrichProducts([product]))[0];
   let customReviews = [];
-  if (mongoose.connection.readyState === 1) {
-    const docs = await Review.find({ productSlug: product.slug }).sort({ createdAt: -1 }).limit(30).lean();
+  if (db.isConnected()) {
+    const docs = await Review.listForProduct(product.slug, 30);
     customReviews = docs.map(d => ({
-      id: d._id.toString(),
+      id: d.id,
       authorName: d.authorName,
       rating: d.rating,
       comment: d.comment,
@@ -91,10 +86,7 @@ router.post('/:slug/reviews', protect, asyncRoute(async (req, res) => {
   if (!Number.isInteger(rating) || rating < 1 || rating > 5 || comment.length < 3 || comment.length > 500) {
     throw new ApiError(400, 'INVALID_ORDER');
   }
-  const hasOrder = await Order.exists({
-    user: req.user._id,
-    'items.productId': new RegExp('^' + product.slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(:|$)'),
-  });
+  const hasOrder = await Order.userBoughtProduct(req.user._id, product.slug);
   const created = await Review.create({
     productSlug: product.slug,
     user: req.user._id,
@@ -106,7 +98,7 @@ router.post('/:slug/reviews', protect, asyncRoute(async (req, res) => {
   const enriched = (await enrichProducts([product]))[0];
   res.status(201).json({
     review: {
-      id: created._id.toString(),
+      id: created.id,
       authorName: created.authorName,
       rating: created.rating,
       comment: created.comment,
