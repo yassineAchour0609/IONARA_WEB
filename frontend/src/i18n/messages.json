@@ -273,7 +273,16 @@
     "ctaText": "Choisissez votre jeu, payez en dinars et recevez vos accès directement sur WhatsApp.",
     "ctaWhatsapp": "Une question ? WhatsApp",
     "popularBadge": "Populaire",
-    "shopByCategory": "Acheter par catégorie"
+    "shopByCategory": "Acheter par catégorie",
+    "buyNow": "Acheter maintenant",
+    "backToCatalog": "Retour au catalogue",
+    "relatedTitle": "Vous aimerez aussi",
+    "aboutProduct": "À propos de ce produit",
+    "priceLabel": "Prix",
+    "buyBoxNote": "Paiement en dinars, confirmé sur WhatsApp avant la livraison.",
+    "outOfStock": "Rupture de stock",
+    "breadcrumb": "Fil d'Ariane",
+    "acceptedPayments": "Moyens de paiement acceptés"
   },
   "en": {
     "home": "Home",
@@ -549,7 +558,16 @@
     "ctaText": "Pick your game, pay in dinars and get your access straight on WhatsApp.",
     "ctaWhatsapp": "Questions? WhatsApp",
     "popularBadge": "Popular",
-    "shopByCategory": "Shop by category"
+    "shopByCategory": "Shop by category",
+    "buyNow": "Buy now",
+    "backToCatalog": "Back to catalogue",
+    "relatedTitle": "You may also like",
+    "aboutProduct": "About this product",
+    "priceLabel": "Price",
+    "buyBoxNote": "Pay in dinars, confirmed on WhatsApp before delivery.",
+    "outOfStock": "Out of stock",
+    "breadcrumb": "Breadcrumb",
+    "acceptedPayments": "Accepted payment methods"
   },
   "ar": {
     "home": "الرئيسية",
@@ -825,6 +843,15 @@
     "ctaText": "اختر لعبتك، ادفع بالدينار واستلم الوصول مباشرة على واتساب.",
     "ctaWhatsapp": "سؤال؟ واتساب",
     "popularBadge": "الأكثر طلباً",
-    "shopByCategory": "تسوّق حسب الفئة"
+    "shopByCategory": "تسوّق حسب الفئة",
+    "buyNow": "اشترِ الآن",
+    "backToCatalog": "العودة إلى الكتالوج",
+    "relatedTitle": "قد يعجبك أيضاً",
+    "aboutProduct": "حول هذا المنتج",
+    "priceLabel": "السعر",
+    "buyBoxNote": "الدفع بالدينار، ويتم التأكيد على واتساب قبل التسليم.",
+    "outOfStock": "غير متوفر",
+    "breadcrumb": "مسار التنقل",
+    "acceptedPayments": "طرق الدفع المقبولة"
   }
 }

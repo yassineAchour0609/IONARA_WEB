@@ -23,7 +23,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     <div className="top-bar"><span><span className="status-dot" />IONARA / {s.t('tunisia')} · D17 · Flouci · Wafacash · izi Zitouna · Virement · Solde Ooredoo</span><span>FR · EN · العربية</span></div>
     <header className="site-header">
       <div className="header-row">
-        <Link href="/" className="brand" aria-label="IONARA"><img src="/assets/logo/ionara-logo.svg" alt="" width="44" height="44" /><span>IONARA<span className="brand-dot">.</span></span></Link>
+        <Link href="/" className="brand brand-mark" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="121" height="50" /></Link>
         <nav className="desktop-nav" aria-label={s.t('menu')}>
           {links.map(([href, key]) => <Link href={href} key={href} aria-current={path === href ? 'page' : undefined}>{s.t(key)}</Link>)}
           <button type="button" className="nav-track-btn" onClick={() => s.setModal('track')}>{s.t('trackOrderNav')}</button>
@@ -44,7 +44,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     </header>
     <main id="main">{children}</main>
     <footer className="site-footer">
-      <div><Link href="/" className="brand"><img src="/assets/logo/ionara-logo.svg" alt="" width="40" height="40" /><span>IONARA<span className="brand-dot">.</span></span></Link><p>{s.t('footerText')}</p></div>
+      <div><Link href="/" className="brand brand-mark" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="145" height="60" /></Link><p>{s.t('footerText')}</p></div>
       <nav aria-label={s.t('menu')}>
         {links.slice(1).map(([href, key]) => <Link key={href} href={href}>{s.t(key)}</Link>)}
         <button type="button" className="text-link" onClick={() => s.setModal('track')}>{s.t('trackOrderNav')}</button>

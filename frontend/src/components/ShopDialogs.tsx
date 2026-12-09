@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Star, Gift, Cpu, PlayCircle, Coins, Receipt } from 'lucide-react';
+import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
-import type { Order, Product, ProductReview, User } from '@/types';
+import type { Order, User } from '@/types';
 import Dialog from './Dialog';
 
 const PAY_LABEL_KEYS: Record<string, MessageKey> = {
@@ -415,135 +415,8 @@ function Legal() {
   </Dialog>;
 }
 
-function ProductModal({ p }: { p: Product }) {
-  const s = useShop();
-  const live = s.catalog.find(item => item.slug === p.slug) || p;
-  const [planId, setPlanId] = useState(live.defaultPlan && live.plans?.some(pl => pl.id === live.defaultPlan) ? live.defaultPlan : live.plans?.[0]?.id || '');
-  const [region, setRegion] = useState(live.defaultRegion || live.regions?.[0]?.id || '');
-  const [playerAccount, setPlayerAccount] = useState('');
-  const [reviews, setReviews] = useState<ProductReview[]>([]);
-  const [ratingVal, setRatingVal] = useState(5);
-  const [commentVal, setCommentVal] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
-  const activePlan = live.plans?.find(pl => pl.id === planId);
-  const activePrice = (activePlan ? activePlan.prices : live.prices)[s.currency];
-  const fieldLabel = s.t(playerFieldKeyFor(live.accountField));
-
-  useEffect(() => {
-    api<{ reviews: ProductReview[] }>('/products/' + encodeURIComponent(live.slug) + '/reviews')
-      .then(d => setReviews(d.reviews || []))
-      .catch(() => {});
-  }, [live.slug]);
-
-  async function submitReview(e: FormEvent) {
-    e.preventDefault();
-    if (!s.user) { s.setProduct(null); s.setModal('auth'); return; }
-    if (commentVal.trim().length < 3) return;
-    setSubmittingReview(true);
-    try {
-      const res = await api<{ review: ProductReview }>('/products/' + encodeURIComponent(live.slug) + '/reviews', { rating: ratingVal, comment: commentVal.trim() });
-      setReviews(old => [res.review, ...old]);
-      setCommentVal('');
-      s.refreshCatalog();
-      s.setToast(s.t('reviewAdded'));
-    } catch (err) {
-      s.setToast(s.errorText(err));
-    } finally {
-      setSubmittingReview(false);
-    }
-  }
-
-  return <Dialog title={s.title(live)} onClose={s.close}>
-    <img className="detail-image" src={live.image} alt={s.title(live)} width="600" height="600" />
-    <div className="detail-meta">
-      <p className="eyebrow accent">{live.platform}</p>
-      <div className="product-social-row">
-        <span className="rating-pill"><Star size={13} fill="currentColor" />{(live.rating ?? 4.9).toFixed(1)} ({live.reviewCount ?? reviews.length})</span>
-        <span className="sold-pill">{live.soldCount ?? 50} {s.t('soldBadge')}</span>
-        {live.inStock && <span className="stock-pill"><span className="stock-dot" />{s.t('inStockBadge')}</span>}
-      </div>
-    </div>
-    <p>{s.description(live)}</p>
-    {live.trailerUrl && <a className="button secondary full-width" href={live.trailerUrl} target="_blank" rel="noopener noreferrer"><PlayCircle size={18} />{s.t('watchTrailer')}</a>}
-    {live.plans && live.plans.length > 0 && <div className="plan-selector">
-      <h3>{s.t('selectPlan')}</h3>
-      <div className="plan-grid">
-        {live.plans.map(pl => <button type="button" key={pl.id} className={pl.id === planId ? 'plan-chip active' : 'plan-chip'} aria-pressed={pl.id === planId} onClick={() => setPlanId(pl.id)}>
-          <span>{pl.label}</span>
-          <strong>{s.formatPrice(pl.prices[s.currency])}</strong>
-        </button>)}
-      </div>
-    </div>}
-    {live.regions && live.regions.length > 0 && <div className="plan-selector">
-      <h3>{s.t('selectRegion')}</h3>
-      <div className="plan-grid">
-        {live.regions.map(r => <button type="button" key={r.id} className={r.id === region ? 'plan-chip active' : 'plan-chip'} aria-pressed={r.id === region} onClick={() => setRegion(r.id)}>
-          <span>{r.flag} {r.label}</span>
-        </button>)}
-      </div>
-    </div>}
-    <div className="plan-selector">
-      <label className="form-stack">
-        <span>{fieldLabel}</span>
-        <input value={playerAccount} maxLength={160} onChange={e => setPlayerAccount(e.target.value)} placeholder={fieldLabel} />
-      </label>
-    </div>
-    {live.keyGames.length > 0 && !live.plans?.length && <><h3>{s.t('included')}</h3><ul>{live.keyGames.map(g => <li key={g}>{g}</li>)}</ul></>}
-    <div className="section-heading">
-      <strong>{s.formatPrice(activePrice)}</strong>
-      <button className="button primary" disabled={!live.inStock} onClick={() => s.add(live, activePlan?.id, playerAccount, region)}>{s.t('add')}</button>
-    </div>
-    {live.slug === 'pack-1000-games' && <button className="text-link" onClick={() => { s.setProduct(null); s.setModal('library'); }}>{s.t('library')}</button>}
-    {live.specs && <div className="specs-section">
-      <h3><Cpu size={16} className="accent" /> {s.t('specsTitle')}</h3>
-      <div className="specs-grid">
-        {(['min', 'rec'] as const).map(tier => (
-          <div key={tier} className="specs-card">
-            <strong>{s.t(tier === 'min' ? 'specsMin' : 'specsRec')}</strong>
-            <ul>
-              <li><span>OS:</span> {live.specs![tier].os}</li>
-              <li><span>CPU:</span> {live.specs![tier].cpu}</li>
-              <li><span>RAM:</span> {live.specs![tier].ram}</li>
-              <li><span>GPU:</span> {live.specs![tier].gpu}</li>
-              <li><span>SSD:</span> {live.specs![tier].storage}</li>
-            </ul>
-          </div>
-        ))}
-      </div>
-    </div>}
-    <div className="reviews-section">
-      <h3>{s.t('reviewsTitle')} ({reviews.length})</h3>
-      <div className="reviews-list">
-        {reviews.slice(0, 6).map(rev => (
-          <div key={rev.id} className="review-card">
-            <div className="review-head">
-              <strong>{rev.authorName}</strong>
-              {rev.verifiedPurchase && <span className="stock-pill">✓ {s.t('verifiedBuyer')}</span>}
-              <span className="rating-pill">{'★'.repeat(rev.rating)}</span>
-            </div>
-            <p>{rev.comment}</p>
-          </div>
-        ))}
-      </div>
-      <form className="form-stack review-form" onSubmit={submitReview}>
-        <h4>{s.t('writeReview')}</h4>
-        <label>{s.t('yourRating')}
-          <select value={ratingVal} onChange={e => setRatingVal(Number(e.target.value))}>
-            {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{'★'.repeat(n)} ({n}/5)</option>)}
-          </select>
-        </label>
-        <label>{s.t('yourComment')}
-          <input value={commentVal} onChange={e => setCommentVal(e.target.value)} minLength={3} maxLength={500} placeholder={s.t('yourComment')} required />
-        </label>
-        <button className="button secondary" disabled={submittingReview}>{s.t('submitReview')}</button>
-      </form>
-    </div>
-  </Dialog>;
-}
-
 export default function ShopDialogs() {
   const s = useShop();
-  if (s.product) return <ProductModal key={s.product.slug} p={s.product} />;
   if (s.modal === 'auth') return <Auth />;
   if (s.modal === 'cart') return <Cart />;
   if (s.modal === 'checkout') return <Checkout />;
