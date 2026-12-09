@@ -8,8 +8,18 @@ if (!fs.existsSync(path.join(root, 'backend/.env'))) {
   process.exit(1);
 }
 
-const useNext = process.argv.includes('--next');
 const production = process.argv.includes('--production');
+
+// Check the Next.js storefront can start before launching anything.
+const next = path.join(root, 'frontend/node_modules/next/dist/bin/next');
+if (!fs.existsSync(next)) {
+  console.error('Frontend dependencies are missing. Run npm run setup first.');
+  process.exit(1);
+}
+if (production && !fs.existsSync(path.join(root, 'frontend/.next/BUILD_ID'))) {
+  console.error('No production build found. Run npm run build first.');
+  process.exit(1);
+}
 
 // Spawn Backend API (Port 5000)
 const backend = spawn(process.execPath, ['server.js'], {
@@ -18,10 +28,8 @@ const backend = spawn(process.execPath, ['server.js'], {
   windowsHide: true
 });
 
-// Spawn Storefront (Port 3000) - default to the full cyber luxury store (serve.js)
-const storefront = useNext
-  ? spawn(process.execPath, [path.join(root, 'frontend/node_modules/next/dist/bin/next'), production ? 'start' : 'dev', ...(production ? [] : ['--webpack']), '--hostname', '127.0.0.1'], { cwd: path.join(root, 'frontend'), stdio: 'inherit', windowsHide: true })
-  : spawn(process.execPath, ['serve.js'], { cwd: root, stdio: 'inherit', windowsHide: true });
+// Spawn the Next.js storefront (Port 3000). It proxies /api to the backend.
+const storefront = spawn(process.execPath, [next, production ? 'start' : 'dev', ...(production ? [] : ['--webpack']), '--hostname', '127.0.0.1'], { cwd: path.join(root, 'frontend'), stdio: 'inherit', windowsHide: true });
 
 const children = [backend, storefront];
 

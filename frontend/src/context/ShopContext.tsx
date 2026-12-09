@@ -6,6 +6,8 @@ import { dictionaries, intlLocale, type Locale, type MessageKey } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import type { CartItem, CurrencyCode, Product, User } from '@/types';
 
+const itemKey = (i: { slug: string; planId?: string; region?: string }) => [i.slug, i.planId, i.region].filter(Boolean).join(':');
+
 function useStore(initialLocale: Locale) {
   const router = useRouter();
   const [locale, setLocaleState] = useState(initialLocale);
@@ -24,7 +26,7 @@ function useStore(initialLocale: Locale) {
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
   const title = (p: Product) => p.slug === 'pack-1000-games' ? t('packTitle') : p.slug === 'xbox-game-pass-ultimate-1year' ? t('passYear') : p.slug === 'xbox-game-pass-ultimate-6months' ? t('passHalf') : p.slug === 'ionara-gift-card' ? t('giftCardTitle') : p.title;
-  const description = (p: Product) => t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
+  const description = (p: Product) => t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc', giftcards: 'giftcardsDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
   const refreshCatalog = useCallback(() => {
     api<{ data: Product[] }>('/products').then(res => {
       if (Array.isArray(res.data) && res.data.length) setCatalog(res.data);
@@ -42,8 +44,9 @@ function useStore(initialLocale: Locale) {
           if (!item || typeof item !== 'object') return false;
           const prod = PRODUCTS.find(p => p.slug === item.slug);
           const planOk = !item.planId || Boolean(prod?.plans?.some(pl => pl.id === item.planId));
-          const key = item.planId ? `${item.slug}:${item.planId}` : item.slug;
-          const valid = Boolean(prod) && planOk && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 10 && !seen.has(key);
+          const regionOk = item.region === undefined ? !prod?.regions?.length : Boolean(prod?.regions?.some(r => r.id === item.region));
+          const key = itemKey(item);
+          const valid = Boolean(prod) && planOk && regionOk && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 10 && !seen.has(key);
           if (valid) seen.add(key);
           return valid;
         }).slice(0, 50));
@@ -80,15 +83,15 @@ function useStore(initialLocale: Locale) {
     router.refresh();
   }
   const close = useCallback(() => { setModal(null); setProduct(null); }, []);
-  const itemKey = (i: { slug: string; planId?: string }) => i.planId ? `${i.slug}:${i.planId}` : i.slug;
-  const add = (p: Product, planId?: string, playerAccount?: string) => {
-    const targetKey = planId ? `${p.slug}:${planId}` : p.slug;
+  const add = (p: Product, planId?: string, playerAccount?: string, region?: string) => {
+    const regionId = p.regions?.length ? (p.regions.some(r => r.id === region) ? region : p.defaultRegion || p.regions[0].id) : undefined;
+    const targetKey = itemKey({ slug: p.slug, planId, region: regionId });
     const cleanAccount = playerAccount?.trim() || undefined;
     setCart(old => {
       const existing = old.find(i => itemKey(i) === targetKey);
       return existing
         ? old.map(i => itemKey(i) === targetKey ? { ...i, quantity: Math.min(10, i.quantity + 1), ...(cleanAccount ? { playerAccount: cleanAccount } : {}) } : i)
-        : [...old, { slug: p.slug, ...(planId ? { planId } : {}), ...(cleanAccount ? { playerAccount: cleanAccount } : {}), quantity: 1 }];
+        : [...old, { slug: p.slug, ...(planId ? { planId } : {}), ...(regionId ? { region: regionId } : {}), ...(cleanAccount ? { playerAccount: cleanAccount } : {}), quantity: 1 }];
     });
     setToast(t('added'));
   };
@@ -118,7 +121,9 @@ function useStore(initialLocale: Locale) {
     const product = (catalog.find(p => p.slug === item.slug) || PRODUCTS.find(p => p.slug === item.slug))!;
     const plan = item.planId ? product.plans?.find(pl => pl.id === item.planId) : undefined;
     const unitPrice = (plan ? plan.prices : product.prices)[currency];
-    const displayTitle = plan ? `${title(product)} (${plan.label})` : title(product);
+    const region = item.region ? product.regions?.find(r => r.id === item.region) : undefined;
+    const details = [plan?.label, region && `${region.flag ? region.flag + ' ' : ''}${region.label}`].filter(Boolean).join(' · ');
+    const displayTitle = details ? `${title(product)} (${details})` : title(product);
     return { ...item, key: itemKey(item), product, plan, unitPrice, displayTitle };
   });
   const missingPrice = lines.some(line => line.unitPrice === null);

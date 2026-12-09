@@ -181,7 +181,7 @@ function Checkout() {
     const data = Object.fromEntries(new FormData(event.currentTarget));
     const body = {
       customer: { name: data.name, phone: data.phone },
-      items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), quantity: i.quantity })),
+      items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), ...(i.region ? { region: i.region } : {}), quantity: i.quantity })),
       currency: s.currency,
       promoCode: s.promoCode,
       paymentMethod: String(data.paymentMethod || 'd17'),
@@ -343,7 +343,8 @@ function Legal() {
 function ProductModal({ p }: { p: Product }) {
   const s = useShop();
   const live = s.catalog.find(item => item.slug === p.slug) || p;
-  const [planId, setPlanId] = useState(live.plans?.[0]?.id || '');
+  const [planId, setPlanId] = useState(live.defaultPlan && live.plans?.some(pl => pl.id === live.defaultPlan) ? live.defaultPlan : live.plans?.[0]?.id || '');
+  const [region, setRegion] = useState(live.defaultRegion || live.regions?.[0]?.id || '');
   const [playerAccount, setPlayerAccount] = useState('');
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [ratingVal, setRatingVal] = useState(5);
@@ -398,6 +399,14 @@ function ProductModal({ p }: { p: Product }) {
         </button>)}
       </div>
     </div>}
+    {live.regions && live.regions.length > 0 && <div className="plan-selector">
+      <h3>{s.t('selectRegion')}</h3>
+      <div className="plan-grid">
+        {live.regions.map(r => <button type="button" key={r.id} className={r.id === region ? 'plan-chip active' : 'plan-chip'} aria-pressed={r.id === region} onClick={() => setRegion(r.id)}>
+          <span>{r.flag} {r.label}</span>
+        </button>)}
+      </div>
+    </div>}
     <div className="plan-selector">
       <label className="form-stack">
         <span>{fieldLabel}</span>
@@ -407,7 +416,7 @@ function ProductModal({ p }: { p: Product }) {
     {live.keyGames.length > 0 && !live.plans?.length && <><h3>{s.t('included')}</h3><ul>{live.keyGames.map(g => <li key={g}>{g}</li>)}</ul></>}
     <div className="section-heading">
       <strong>{s.formatPrice(activePrice)}</strong>
-      <button className="button primary" disabled={!live.inStock} onClick={() => s.add(live, activePlan?.id, playerAccount)}>{s.t('add')}</button>
+      <button className="button primary" disabled={!live.inStock} onClick={() => s.add(live, activePlan?.id, playerAccount, region)}>{s.t('add')}</button>
     </div>
     {live.slug === 'pack-1000-games' && <button className="text-link" onClick={() => { s.setProduct(null); s.setModal('library'); }}>{s.t('library')}</button>}
     {live.specs && <div className="specs-section">

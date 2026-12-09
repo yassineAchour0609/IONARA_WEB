@@ -6,6 +6,12 @@ export interface ProductPlan {
   prices: Record<CurrencyCode, number | null>;
 }
 
+export interface ProductRegion {
+  id: string;
+  label: string;
+  flag?: string;
+}
+
 export interface ProductSpecs {
   os: string; 
   cpu: string; 
@@ -25,6 +31,9 @@ export interface Product {
   keyGames: string[];
   prices: Record<CurrencyCode, number | null>;
   plans?: ProductPlan[];
+  defaultPlan?: string;
+  regions?: ProductRegion[];
+  defaultRegion?: string;
   soldCount?: number;
   confirmedSold?: number;
   rating?: number;
@@ -66,6 +75,7 @@ export interface ProductReview {
 export interface CartItem { 
   slug: string; 
   planId?: string; 
+  region?: string;
   quantity: number; 
   playerAccount?: string; 
   title?: string; 

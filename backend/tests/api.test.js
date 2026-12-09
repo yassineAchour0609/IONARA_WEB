@@ -117,7 +117,7 @@ test('rejects invalid quantities, missing currency prices, fake providers and in
     assert.equal(res.body.order.paymentMethod, method);
     assert.equal(res.body.order.confirmationChannel, 'instagram');
     assert.equal(res.body.order.notes, 'Riot ID: Player#TN1');
-    assert.equal(res.body.order.items[0].title, 'Valorant Points (1000 VP)');
+    assert.equal(res.body.order.items[0].title, 'Valorant Points (1000 VP · Turquie (TR - Économique))');
   }
 });
 test('TND pricing uses millime precision when explicitly configured', () => {

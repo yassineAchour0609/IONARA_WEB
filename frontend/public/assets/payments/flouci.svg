@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Flouci">
+  <defs>
+    <linearGradient id="flouciBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0c2623" />
+      <stop offset="100%" stop-color="#0a111a" />
+    </linearGradient>
+    <linearGradient id="flouciCoral" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9955" />
+      <stop offset="100%" stop-color="#eb654a" />
+    </linearGradient>
+    <linearGradient id="flouciTeal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#0eaa7e" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#flouciBg)" />
+  <!-- Sleek geometric ribbon F of Flouci -->
+  <path d="M21 47V22c0-4.4 3.6-8 8-8h17c1.6 0 2.8 1.2 2.8 2.8v1.4c0 2.2-1.8 4-4 4H29.5v24.8c0 2.2-1.8 4-4 4h-.5c-2.2 0-4-1.8-4-4z" fill="url(#flouciCoral)" />
+  <path d="M29.5 29.5h13.5c2 0 3.6 1.6 3.6 3.6v.6c0 2-1.6 3.6-3.6 3.6H29.5v-7.8z" fill="url(#flouciTeal)" />
+  <circle cx="43.5" cy="44" r="4.2" fill="#34d399" />
+</svg>

@@ -10,7 +10,8 @@ npm run setup
 # Set MONGODB_URI in backend/.env if MongoDB is not local.
 npm run dev
 ```
-Open http://localhost:3000. The Windows launcher `start-shop.bat` runs the same setup and Next.js application.
+Open http://localhost:3000. `npm run dev` starts the Express API on port 5000 and the Next.js storefront on port 3000, which forwards `/api` to the API. The Windows launcher `start-shop.bat` runs the same setup and Next.js application.
+Without MongoDB the API starts in catalog-only mode: browsing and the cart work, while accounts and orders return an unavailable error until the database is reachable.
 Setup installs missing frontend/backend dependencies and creates a local JWT secret without printing it.
 MongoDB must be running. Startup fails explicitly when the database or secret is unavailable.
 For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=production and CLIENT_URL to the exact public origin. Run the API behind the Next.js same-origin proxy; it binds to loopback.
@@ -26,9 +27,10 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 ## Features and structure
 - `frontend/`: Next.js App Router, React, TypeScript; responsive storefront, catalog filters/sorting, quick view, Steam library search, cart, promo codes, registration/login and order lookup.
 - `frontend/src/i18n/messages.json`: complete French/English/Arabic UI and error dictionaries. Locale is saved in a cookie; HTML language/direction and metadata are rendered on the server. Arabic uses RTL.
-- `shared/catalog.json`: authoritative products and fixed currency prices; game names remain proper names.
+- `shared/catalog.json`: authoritative products and fixed currency prices; game names remain proper names. Gift cards (Steam, PlayStation, Xbox, Roblox, Google Play) list their amounts as `plans` and their regions as `regions`; the API checks both and prices the order from the chosen amount.
 - `backend/`: Express + MongoDB. Password hashing, HttpOnly session cookies, owner-only order access, input validation, origin checks and rate limits.
 - `legacy/`: archived original static shop and components, excluded from the running application.
+- The root `index.html`, `catalog.html`, `product.html`, `js/`, `css/` and `serve.js` are the previous static storefront. They are no longer started by `npm run dev` and are kept only until they are removed.
 - `scripts/`: cross-platform setup and startup.
 
 Cart data stores product identifiers and quantities only. The server calculates totals and discounts, disregarding client prices.

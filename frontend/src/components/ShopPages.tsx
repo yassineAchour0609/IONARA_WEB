@@ -9,14 +9,16 @@ import { ProductCard } from './ProductCard';
 import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 
-const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'favorites'];
+const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
 const paymentKeys: MessageKey[] = ['payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo'];
+const paymentLogos: Partial<Record<MessageKey, string>> = { payD17: 'd17', payFlouci: 'flouci', payWafacash: 'wafacash', payIzi: 'izi', payVirement: 'virement' };
+const platformLogos = [['steam', 'Steam'], ['playstation', 'PlayStation'], ['xbox', 'Xbox'], ['riot', 'Riot Games'], ['rockstar', 'Rockstar'], ['roblox', 'Roblox'], ['ea', 'EA Sports'], ['epic', 'Epic Games'], ['google-play', 'Google Play']] as const;
 
 function PaymentStrip() {
   const s = useShop();
   return <section className="container payment-strip" aria-label={s.t('paymentMethodsTitle')}>
     <div className="payment-strip-head"><ShieldCheck size={18} className="accent" /><span>{s.t('paymentMethodsTitle')}</span></div>
-    <div className="payment-badges">{paymentKeys.map(k => <span key={k} className="payment-badge">{s.t(k)}</span>)}</div>
+    <div className="payment-badges">{paymentKeys.map(k => <span key={k} className="payment-badge">{paymentLogos[k] && <img src={`/assets/payments/${paymentLogos[k]}.svg`} alt="" width="20" height="20" />}{s.t(k)}</span>)}</div>
   </section>;
 }
 
@@ -99,11 +101,11 @@ export function HomePage() {
   const s = useShop();
   return <>
     <section className="hero container">
-      <div className="hero-copy"><p className="eyebrow accent"><span className="status-dot" />{s.t('brandTag')}</p><h1>{s.t('heroTitle')}</h1><p className="hero-description">{s.t('heroText')}</p><div className="button-row"><Link href="/catalogue" className="button primary">{s.t('explore')}<ArrowUpRight size={19} /></Link><button className="button secondary" onClick={() => s.setModal('library')}>{s.t('library')}</button></div><div className="hero-tags"><span>Steam</span><span>Xbox</span><span>PlayStation</span><span>Riot Games</span></div></div>
+      <div className="hero-copy"><p className="eyebrow accent"><span className="status-dot" />{s.t('brandTag')}</p><h1>{s.t('heroTitle')}</h1><p className="hero-description">{s.t('heroText')}</p><div className="button-row"><Link href="/catalogue" className="button primary">{s.t('explore')}<ArrowUpRight size={19} /></Link><button className="button secondary" onClick={() => s.setModal('library')}>{s.t('library')}</button></div><div className="hero-tags platform-logos" aria-label={s.t('platformsTitle')}>{platformLogos.map(([file, name]) => <span key={file}><img src={`/assets/platforms/${file}.svg`} alt="" width="18" height="18" />{name}</span>)}</div></div>
       <div className="hero-art"><div className="hero-glow" /><img className="hero-cover hero-cover-back" src="/assets/games/gta-6.png" alt="Grand Theft Auto VI" width="420" height="420" /><img className="hero-cover hero-cover-front" src="/assets/games/1000-games-pack.png" alt={s.t('packTitle')} width="420" height="420" /><div className="hero-art-label"><Gamepad2 /><span>IONARA COLLECTION<strong>{s.t('tunisia')} / 01</strong></span></div></div>
     </section>
     <PaymentStrip />
-    <section className="category-strip container">{([['steam', Layers3], ['nouveautes', Gamepad2], ['passes', CreditCard], ['currencies', Coins]] as const).map(([key, Icon]) => <Link key={key} href={'/catalogue?category=' + key}><Icon size={24} /><span>{s.t(key)}</span><ArrowUpRight size={18} /></Link>)}</section>
+    <section className="category-strip container">{([['steam', Layers3], ['nouveautes', Gamepad2], ['passes', CreditCard], ['currencies', Coins], ['giftcards', Gift]] as const).map(([key, Icon]) => <Link key={key} href={'/catalogue?category=' + key}><Icon size={24} /><span>{s.t(key)}</span><ArrowUpRight size={18} /></Link>)}</section>
     <section className="container section"><div className="section-heading"><div><p className="eyebrow accent">IONARA SELECT</p><h2>{s.t('selection')}</h2></div><Link className="text-link" href="/catalogue">{s.t('seeAll')}<ArrowRight size={17} /></Link></div><div className="product-grid">{s.catalog.filter(p => p.featured).slice(0, 4).map(p => <ProductCard key={p.slug} product={p} />)}</div></section>
     <BundleBuilder />
     <HowItWorks />
@@ -145,7 +147,7 @@ export function InfoPage({ page }: { page: 'services' | 'about' | 'contact' }) {
       <a className="button primary" href={s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/'} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />{s.t('whatsapp')}<ArrowUpRight size={18} /></a>
       <a className="button secondary" href={s.config.instagram || 'https://www.instagram.com/ionara_shop/'} target="_blank" rel="noopener noreferrer"><Instagram size={18} />{s.t('instagram')}<ArrowUpRight size={18} /></a>
       {s.config.contactEmail && <a className="button secondary" href={'mailto:' + s.config.contactEmail}>{s.config.contactEmail}</a>}
-    </div> : <div className="service-grid">{(['steam', 'passes', 'currencies'] as const).map(key => <article className="service-card" key={key}><Gamepad2 className="accent" /><h2>{s.t(key)}</h2><p>{s.t((key + 'Desc') as MessageKey)}</p><Link className="text-link" href={'/catalogue?category=' + key}>{s.t('explore')}<ArrowUpRight size={18} /></Link></article>)}</div>}
+    </div> : <div className="service-grid">{(['steam', 'passes', 'currencies', 'giftcards'] as const).map(key => <article className="service-card" key={key}><Gamepad2 className="accent" /><h2>{s.t(key)}</h2><p>{s.t((key + 'Desc') as MessageKey)}</p><Link className="text-link" href={'/catalogue?category=' + key}>{s.t('explore')}<ArrowUpRight size={18} /></Link></article>)}</div>}
   </section><PaymentStrip /><FAQ /></>;
 }
 

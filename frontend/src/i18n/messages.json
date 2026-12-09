@@ -243,7 +243,11 @@
     "PAYMENT_UNAVAILABLE": "Ce mode de paiement n'est pas disponible.",
     "NOT_FOUND": "Commande ou produit introuvable.",
     "FORBIDDEN": "Cette demande n'est pas autorisée.",
-    "RATE_LIMITED": "Trop de demandes. Réessayez dans quelques minutes."
+    "RATE_LIMITED": "Trop de demandes. Réessayez dans quelques minutes.",
+    "giftcards": "Cartes cadeaux",
+    "giftcardsDesc": "Cartes Steam, PlayStation, Xbox, Roblox et Google Play : montant et région au choix.",
+    "selectRegion": "Choisissez la région",
+    "platformsTitle": "Plateformes partenaires"
   },
   "en": {
     "home": "Home",
@@ -489,7 +493,11 @@
     "PAYMENT_UNAVAILABLE": "This payment method is unavailable.",
     "NOT_FOUND": "Order or product not found.",
     "FORBIDDEN": "This request is not allowed.",
-    "RATE_LIMITED": "Too many requests. Try again in a few minutes."
+    "RATE_LIMITED": "Too many requests. Try again in a few minutes.",
+    "giftcards": "Gift cards",
+    "giftcardsDesc": "Steam, PlayStation, Xbox, Roblox and Google Play cards: choose the amount and region.",
+    "selectRegion": "Choose the region",
+    "platformsTitle": "Partner platforms"
   },
   "ar": {
     "home": "الرئيسية",
@@ -735,6 +743,10 @@
     "PAYMENT_UNAVAILABLE": "طريقة الدفع هذه غير متاحة.",
     "NOT_FOUND": "الطلب أو المنتج غير موجود.",
     "FORBIDDEN": "هذا الطلب غير مسموح.",
-    "RATE_LIMITED": "طلبات كثيرة. حاول مجدداً بعد بضع دقائق."
+    "RATE_LIMITED": "طلبات كثيرة. حاول مجدداً بعد بضع دقائق.",
+    "giftcards": "بطاقات الهدايا",
+    "giftcardsDesc": "بطاقات Steam وPlayStation وXbox وRoblox وGoogle Play: اختر المبلغ والمنطقة.",
+    "selectRegion": "اختر المنطقة",
+    "platformsTitle": "المنصات الشريكة"
   }
 }

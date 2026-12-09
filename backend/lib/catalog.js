@@ -9,12 +9,14 @@ function quote(items, currency, promoCode = '') {
     const product = products.find(p => p.slug === item?.slug);
     const plan = item?.planId ? product?.plans?.find(pl => pl.id === item.planId) : null;
     if (item?.planId && !plan) throw new ApiError(400, 'INVALID_ORDER');
-    const lineKey = plan ? `${item?.slug}:${plan.id}` : item?.slug;
+    const region = product?.regions?.length ? product.regions.find(r => r.id === (item?.region ?? product.defaultRegion)) : null;
+    if ((item?.region !== undefined || product?.regions?.length) && !region) throw new ApiError(400, 'INVALID_ORDER');
+    const lineKey = [item?.slug, plan?.id, region?.id].filter(Boolean).join(':');
     if (!product || !product.inStock || seen.has(lineKey) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) throw new ApiError(400, 'INVALID_ORDER');
     seen.add(lineKey);
     const price = (plan ? plan.prices : product.prices)[currency];
     if (!Number.isFinite(price) || price <= 0) throw new ApiError(409, 'PRICE_UNAVAILABLE');
-    return { productId: lineKey, title: plan ? `${product.title} (${plan.label})` : product.title, platform: product.platform, price, quantity: item.quantity };
+    return { productId: lineKey, title: product.title + (plan || region ? ` (${[plan?.label, region?.label].filter(Boolean).join(' · ')})` : ''), platform: product.platform, price, quantity: item.quantity };
   });
   const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
   const code = typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : '';
