@@ -1292,24 +1292,70 @@ function switchAuthTab(tab) {
   if (window.lucide) lucide.createIcons();
 }
 
-// Google Sign-In Simulator
-function handleGoogleSignIn() {
-  const defaultGoogleUser = {
-    id: 'google_' + Date.now(),
-    name: 'Yassine Achour',
-    email: 'achour.yassine@gmail.com',
-    phone: '+216 27 031 500',
-    provider: 'google',
-    coins: 50,
-    orders: state.user?.orders || []
-  };
+// Google Sign-In: Google returns a signed ID token, the API verifies it and opens an HttpOnly session.
+let googleScriptPromise = null;
+function loadGoogleScript() {
+  googleScriptPromise ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = resolve;
+    script.onerror = () => { googleScriptPromise = null; reject(new Error('GOOGLE_SCRIPT')); };
+    document.head.appendChild(script);
+  });
+  return googleScriptPromise;
+}
 
-  state.user = defaultGoogleUser;
-  localStorage.setItem('ionara_user', JSON.stringify(state.user));
-  updateUserNavbarUI();
-  showToast('🎉 Connecté avec succès via Google ! Bienvenue, ' + state.user.name, 'success');
-  openAccountModal();
-  playSound('click');
+async function completeGoogleSignIn(credential) {
+  try {
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.user) throw new Error(data.code || 'GOOGLE_AUTH_FAILED');
+    const u = data.user;
+    state.user = {
+      id: u.id,
+      name: u.username,
+      email: u.email,
+      phone: u.phone || '',
+      provider: 'google',
+      coins: u.loyaltyPoints ?? 25,
+      orders: state.user?.orders || []
+    };
+    localStorage.setItem('ionara_user', JSON.stringify(state.user));
+    updateUserNavbarUI();
+    showToast('🎉 Connecté avec succès via Google ! Bienvenue, ' + state.user.name, 'success');
+    openAccountModal();
+    playSound('click');
+  } catch (err) {
+    showToast('La connexion avec Google a échoué. Réessayez ou utilisez votre e-mail.', 'error');
+  }
+}
+
+async function handleGoogleSignIn() {
+  try {
+    const config = await fetch('/api/config', { credentials: 'same-origin' }).then(r => r.json());
+    if (!config.googleClientId) {
+      showToast("La connexion avec Google n'est pas encore disponible.", 'error');
+      return;
+    }
+    await loadGoogleScript();
+    google.accounts.id.initialize({
+      client_id: config.googleClientId,
+      callback: response => { if (response.credential) completeGoogleSignIn(response.credential); }
+    });
+    google.accounts.id.prompt(notification => {
+      if (notification.isNotDisplayed && notification.isNotDisplayed()) {
+        showToast('Google n\'a pas pu afficher la connexion. Autorisez les pop-ups ou utilisez votre e-mail.', 'error');
+      }
+    });
+  } catch (err) {
+    showToast('La connexion avec Google est indisponible pour le moment.', 'error');
+  }
 }
 
 function handleLogin(e) {

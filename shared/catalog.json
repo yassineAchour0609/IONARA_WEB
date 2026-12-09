@@ -378,7 +378,25 @@
       "5350 VP — 190 DT",
       "8700 VP — 330 DT",
       "11000 VP — 385 DT"
-    ]
+    ],
+    "regions": [
+      {
+        "id": "tr",
+        "label": "Turquie (TR - Économique)",
+        "flag": "🇹🇷"
+      },
+      {
+        "id": "eu",
+        "label": "Europe (EU)",
+        "flag": "🇪🇺"
+      },
+      {
+        "id": "global",
+        "label": "Global / Mondial",
+        "flag": "🌍"
+      }
+    ],
+    "defaultRegion": "tr"
   },
   {
     "slug": "xbox-game-pass-ultimate-6months",
@@ -675,6 +693,512 @@
       "Carte Cadeau 50 DT",
       "Carte Cadeau 100 DT",
       "Carte Cadeau 200 DT"
+    ]
+  },
+  {
+    "slug": "steam-gift-card",
+    "title": "Carte Cadeau Steam Wallet",
+    "image": "/assets/games/steam-gift-card.svg",
+    "platform": "Steam",
+    "category": "giftcards",
+    "featured": false,
+    "soldCount": 348,
+    "rating": 5,
+    "reviewCount": 348,
+    "accountField": "giftRecipient",
+    "prices": {
+      "TND": 35,
+      "EUR": 11,
+      "USD": 10
+    },
+    "plans": [
+      {
+        "id": "steam-5",
+        "label": "5$",
+        "prices": {
+          "TND": 18,
+          "EUR": 5.5,
+          "USD": 5
+        }
+      },
+      {
+        "id": "steam-10",
+        "label": "10$",
+        "prices": {
+          "TND": 35,
+          "EUR": 11,
+          "USD": 10
+        }
+      },
+      {
+        "id": "steam-20",
+        "label": "20$",
+        "prices": {
+          "TND": 69,
+          "EUR": 22,
+          "USD": 20
+        }
+      },
+      {
+        "id": "steam-25",
+        "label": "25$",
+        "prices": {
+          "TND": 86,
+          "EUR": 27,
+          "USD": 25
+        }
+      },
+      {
+        "id": "steam-50",
+        "label": "50$",
+        "prices": {
+          "TND": 170,
+          "EUR": 53,
+          "USD": 50
+        }
+      },
+      {
+        "id": "steam-100",
+        "label": "100$",
+        "prices": {
+          "TND": 335,
+          "EUR": 104,
+          "USD": 100
+        }
+      }
+    ],
+    "defaultPlan": "steam-10",
+    "regions": [
+      {
+        "id": "us",
+        "label": "USA (États-Unis)",
+        "flag": "🇺🇸"
+      },
+      {
+        "id": "eu",
+        "label": "Europe (France/UE)",
+        "flag": "🇪🇺"
+      },
+      {
+        "id": "global",
+        "label": "Global / Mondial",
+        "flag": "🌍"
+      },
+      {
+        "id": "tr",
+        "label": "Turquie (TR)",
+        "flag": "🇹🇷"
+      },
+      {
+        "id": "uk",
+        "label": "Royaume-Uni (UK)",
+        "flag": "🇬🇧"
+      },
+      {
+        "id": "ae",
+        "label": "Émirats / Golf",
+        "flag": "🇦🇪"
+      }
+    ],
+    "defaultRegion": "us",
+    "inStock": true,
+    "keyGames": [
+      "Steam Wallet Officiel",
+      "Jeux, DLC & Soldes Steam",
+      "Sans date d'expiration"
+    ]
+  },
+  {
+    "slug": "playstation-gift-card",
+    "title": "Carte Cadeau PlayStation Network (PSN)",
+    "image": "/assets/games/playstation-gift-card.svg",
+    "platform": "PlayStation",
+    "category": "giftcards",
+    "featured": false,
+    "soldCount": 289,
+    "rating": 4.9,
+    "reviewCount": 289,
+    "accountField": "giftRecipient",
+    "prices": {
+      "TND": 35,
+      "EUR": 11,
+      "USD": 10
+    },
+    "plans": [
+      {
+        "id": "playstation-10",
+        "label": "10$",
+        "prices": {
+          "TND": 35,
+          "EUR": 11,
+          "USD": 10
+        }
+      },
+      {
+        "id": "playstation-20",
+        "label": "20$",
+        "prices": {
+          "TND": 69,
+          "EUR": 22,
+          "USD": 20
+        }
+      },
+      {
+        "id": "playstation-25",
+        "label": "25$",
+        "prices": {
+          "TND": 86,
+          "EUR": 27,
+          "USD": 25
+        }
+      },
+      {
+        "id": "playstation-50",
+        "label": "50$",
+        "prices": {
+          "TND": 170,
+          "EUR": 53,
+          "USD": 50
+        }
+      },
+      {
+        "id": "playstation-75",
+        "label": "75$",
+        "prices": {
+          "TND": 255,
+          "EUR": 79,
+          "USD": 75
+        }
+      },
+      {
+        "id": "playstation-100",
+        "label": "100$",
+        "prices": {
+          "TND": 335,
+          "EUR": 104,
+          "USD": 100
+        }
+      }
+    ],
+    "defaultPlan": "playstation-10",
+    "regions": [
+      {
+        "id": "us",
+        "label": "USA (États-Unis)",
+        "flag": "🇺🇸"
+      },
+      {
+        "id": "eu",
+        "label": "France / Europe",
+        "flag": "🇪🇺"
+      },
+      {
+        "id": "global",
+        "label": "Global / Mondial",
+        "flag": "🌍"
+      },
+      {
+        "id": "uk",
+        "label": "Royaume-Uni (UK)",
+        "flag": "🇬🇧"
+      }
+    ],
+    "defaultRegion": "us",
+    "inStock": true,
+    "keyGames": [
+      "Jeux PS4 & PS5",
+      "Abonnement PlayStation Plus",
+      "Achats en jeu & DLC"
+    ]
+  },
+  {
+    "slug": "xbox-gift-card",
+    "title": "Carte Cadeau Xbox & Microsoft Store",
+    "image": "/assets/games/xbox-gift-card.svg",
+    "platform": "Xbox / PC",
+    "category": "giftcards",
+    "featured": false,
+    "soldCount": 194,
+    "rating": 4.9,
+    "reviewCount": 194,
+    "accountField": "giftRecipient",
+    "prices": {
+      "TND": 35,
+      "EUR": 11,
+      "USD": 10
+    },
+    "plans": [
+      {
+        "id": "xbox-10",
+        "label": "10$",
+        "prices": {
+          "TND": 35,
+          "EUR": 11,
+          "USD": 10
+        }
+      },
+      {
+        "id": "xbox-15",
+        "label": "15$",
+        "prices": {
+          "TND": 52,
+          "EUR": 16,
+          "USD": 15
+        }
+      },
+      {
+        "id": "xbox-25",
+        "label": "25$",
+        "prices": {
+          "TND": 86,
+          "EUR": 27,
+          "USD": 25
+        }
+      },
+      {
+        "id": "xbox-50",
+        "label": "50$",
+        "prices": {
+          "TND": 170,
+          "EUR": 53,
+          "USD": 50
+        }
+      },
+      {
+        "id": "xbox-75",
+        "label": "75$",
+        "prices": {
+          "TND": 255,
+          "EUR": 79,
+          "USD": 75
+        }
+      },
+      {
+        "id": "xbox-100",
+        "label": "100$",
+        "prices": {
+          "TND": 335,
+          "EUR": 104,
+          "USD": 100
+        }
+      }
+    ],
+    "defaultPlan": "xbox-10",
+    "regions": [
+      {
+        "id": "us",
+        "label": "USA (États-Unis)",
+        "flag": "🇺🇸"
+      },
+      {
+        "id": "eu",
+        "label": "Europe (UE)",
+        "flag": "🇪🇺"
+      },
+      {
+        "id": "global",
+        "label": "Global / Mondial",
+        "flag": "🌍"
+      },
+      {
+        "id": "tr",
+        "label": "Turquie (TR)",
+        "flag": "🇹🇷"
+      }
+    ],
+    "defaultRegion": "us",
+    "inStock": true,
+    "keyGames": [
+      "Jeux Xbox Series & PC",
+      "Microsoft Store",
+      "Abonnements Game Pass"
+    ]
+  },
+  {
+    "slug": "roblox-gift-card",
+    "title": "Carte Cadeau Roblox (Robux)",
+    "image": "/assets/games/roblox-gift-card.svg",
+    "platform": "Roblox",
+    "category": "giftcards",
+    "featured": false,
+    "soldCount": 420,
+    "rating": 5,
+    "reviewCount": 420,
+    "accountField": "giftRecipient",
+    "prices": {
+      "TND": 35,
+      "EUR": 11,
+      "USD": 10
+    },
+    "plans": [
+      {
+        "id": "roblox-10",
+        "label": "10$ (800 R$)",
+        "prices": {
+          "TND": 35,
+          "EUR": 11,
+          "USD": 10
+        }
+      },
+      {
+        "id": "roblox-25",
+        "label": "25$ (2,000 R$)",
+        "prices": {
+          "TND": 86,
+          "EUR": 27,
+          "USD": 25
+        }
+      },
+      {
+        "id": "roblox-40",
+        "label": "40$ (3,200 R$)",
+        "prices": {
+          "TND": 138,
+          "EUR": 43,
+          "USD": 40
+        }
+      },
+      {
+        "id": "roblox-50",
+        "label": "50$ (4,500 R$)",
+        "prices": {
+          "TND": 170,
+          "EUR": 53,
+          "USD": 50
+        }
+      },
+      {
+        "id": "roblox-100",
+        "label": "100$ (10,000 R$)",
+        "prices": {
+          "TND": 335,
+          "EUR": 104,
+          "USD": 100
+        }
+      }
+    ],
+    "defaultPlan": "roblox-10",
+    "regions": [
+      {
+        "id": "global",
+        "label": "Global / Mondial",
+        "flag": "🌍"
+      },
+      {
+        "id": "us",
+        "label": "USA (États-Unis)",
+        "flag": "🇺🇸"
+      },
+      {
+        "id": "eu",
+        "label": "Europe (UE)",
+        "flag": "🇪🇺"
+      }
+    ],
+    "defaultRegion": "global",
+    "inStock": true,
+    "keyGames": [
+      "Robux & Crédit",
+      "Blox Fruits, Brookhaven",
+      "Avatar & Objets Virtuels"
+    ]
+  },
+  {
+    "slug": "google-play-gift-card",
+    "title": "Carte Cadeau Google Play Store",
+    "image": "/assets/games/google-play-gift-card.svg",
+    "platform": "Google Play",
+    "category": "giftcards",
+    "featured": false,
+    "soldCount": 168,
+    "rating": 4.8,
+    "reviewCount": 168,
+    "accountField": "giftRecipient",
+    "prices": {
+      "TND": 35,
+      "EUR": 11,
+      "USD": 10
+    },
+    "plans": [
+      {
+        "id": "google-play-5",
+        "label": "5$",
+        "prices": {
+          "TND": 18,
+          "EUR": 5.5,
+          "USD": 5
+        }
+      },
+      {
+        "id": "google-play-10",
+        "label": "10$",
+        "prices": {
+          "TND": 35,
+          "EUR": 11,
+          "USD": 10
+        }
+      },
+      {
+        "id": "google-play-15",
+        "label": "15$",
+        "prices": {
+          "TND": 52,
+          "EUR": 16,
+          "USD": 15
+        }
+      },
+      {
+        "id": "google-play-25",
+        "label": "25$",
+        "prices": {
+          "TND": 86,
+          "EUR": 27,
+          "USD": 25
+        }
+      },
+      {
+        "id": "google-play-50",
+        "label": "50$",
+        "prices": {
+          "TND": 170,
+          "EUR": 53,
+          "USD": 50
+        }
+      },
+      {
+        "id": "google-play-100",
+        "label": "100$",
+        "prices": {
+          "TND": 335,
+          "EUR": 104,
+          "USD": 100
+        }
+      }
+    ],
+    "defaultPlan": "google-play-10",
+    "regions": [
+      {
+        "id": "us",
+        "label": "USA (États-Unis)",
+        "flag": "🇺🇸"
+      },
+      {
+        "id": "eu",
+        "label": "France / Europe",
+        "flag": "🇪🇺"
+      },
+      {
+        "id": "global",
+        "label": "Global / Mondial",
+        "flag": "🌍"
+      }
+    ],
+    "defaultRegion": "us",
+    "inStock": true,
+    "keyGames": [
+      "Free Fire, Brawl Stars, PUBG Mobile",
+      "Google Play Store",
+      "Abonnements & Apps"
     ]
   }
 ]

@@ -6,6 +6,12 @@ export interface ProductPlan {
   prices: Record<CurrencyCode, number | null>;
 }
 
+export interface ProductRegion {
+  id: string;
+  label: string;
+  flag?: string;
+}
+
 export interface ProductSpecs {
   os: string; 
   cpu: string; 
@@ -25,6 +31,9 @@ export interface Product {
   keyGames: string[];
   prices: Record<CurrencyCode, number | null>;
   plans?: ProductPlan[];
+  defaultPlan?: string;
+  regions?: ProductRegion[];
+  defaultRegion?: string;
   soldCount?: number;
   confirmedSold?: number;
   rating?: number;
@@ -40,8 +49,6 @@ export interface Product {
   tag?: string;
   priceTND?: number;
   oldPriceTND?: number;
-  priceDZD?: number;
-  oldPriceDZD?: number;
   priceEUR?: number;
   oldPriceEUR?: number;
   priceUSD?: number;
@@ -66,11 +73,11 @@ export interface ProductReview {
 export interface CartItem { 
   slug: string; 
   planId?: string; 
+  region?: string;
   quantity: number; 
   playerAccount?: string; 
   title?: string; 
   priceTND?: number; 
-  priceDZD?: number; 
   priceEUR?: number; 
   priceUSD?: number; 
   image?: string; 
@@ -86,6 +93,7 @@ export interface User {
   referralCode?: string; 
   referredBy?: string;
   phone?: string;
+  provider?: 'local' | 'google';
 }
 
 export interface Order {
@@ -103,6 +111,7 @@ export interface Order {
   giftRecipientName?: string; 
   giftMessage?: string;
   pointsAwarded?: number;
+  onlinePayment?: { provider?: string; status?: string };
   customer?: { name: string; email: string; phone: string };
   createdAt?: string;
   items: { productId: string; title: string; quantity: number; price: number }[];

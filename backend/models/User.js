@@ -18,8 +18,14 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: [true, 'Mot de passe requis'],
+    // Accounts created with Google have no local password.
+    required: [function () { return !this.googleId; }, 'Mot de passe requis'],
     minlength: 6,
+  },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true,
   },
   phone: {
     type: String,
@@ -53,13 +59,14 @@ userSchema.pre('save', async function (next) {
     const prefix = (this.username || 'GAMER').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'GAMER';
     this.referralCode = `ION-${prefix}-${randomBytes(2).toString('hex').toUpperCase()}`;
   }
-  if (!this.isModified('password')) return next();
+  if (!this.password || !this.isModified('password')) return next();
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
   next();
 });
 
 userSchema.methods.matchPassword = async function (enteredPassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

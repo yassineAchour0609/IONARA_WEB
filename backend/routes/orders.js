@@ -1,10 +1,12 @@
 const router = require('express').Router();
 const { randomUUID } = require('crypto');
 const Order = require('../models/Order');
-const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const { quote } = require('../lib/catalog');
 const { ApiError, asyncRoute } = require('../lib/errors');
+const { awardOrderPoints } = require('../lib/loyalty');
+const { getProvider } = require('../lib/payments');
+const { startPayment, syncPayment, requireProvider } = require('../lib/payments/service');
 
 function normalizeTunisiaPhone(raw) {
   if (typeof raw !== 'string') return '';
@@ -48,7 +50,8 @@ router.post('/', asyncRoute(async (req, res) => {
   const phone = normalizeTunisiaPhone(customer.phone);
   if (!phone) throw new ApiError(400, 'INVALID_PHONE');
   const paymentMethod = typeof req.body.paymentMethod === 'string' ? req.body.paymentMethod.trim().toLowerCase() : 'd17';
-  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'online'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (paymentMethod === 'online' && (currency !== 'TND' || !getProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const confirmationChannel = ['whatsapp', 'instagram'].includes(req.body.confirmationChannel) ? req.body.confirmationChannel : 'whatsapp';
   const notes = typeof req.body.notes === 'string' ? req.body.notes.trim().slice(0, 300) : '';
   const playerAccount = typeof req.body.playerAccount === 'string' ? req.body.playerAccount.trim().slice(0, 160) : '';
@@ -96,6 +99,32 @@ router.get('/:orderNumber', asyncRoute(async (req, res) => {
   res.json({ order });
 }));
 
+function ownerFilter(req) {
+  return req.user.role === 'admin' ? { orderNumber: req.params.orderNumber } : { orderNumber: req.params.orderNumber, user: req.user._id };
+}
+
+// Starts an online payment (Konnect or Flouci, per PAYMENT_PROVIDER) and returns the hosted payment link.
+router.post('/:orderNumber/pay', asyncRoute(async (req, res) => {
+  const order = await Order.findOne(ownerFilter(req));
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  res.json(await startPayment(order));
+}));
+
+// Called by the storefront after the gateway redirects back; re-checks the status with the gateway.
+router.post('/:orderNumber/pay/verify', asyncRoute(async (req, res) => {
+  const provider = requireProvider();
+  const order = await Order.findOne(ownerFilter(req));
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  if (!order.onlinePayment?.reference || order.onlinePayment.provider !== provider.name) return res.json({ order });
+  let updated;
+  try { updated = await syncPayment(provider, order.onlinePayment.reference); }
+  catch (error) {
+    console.error(`[payments] verify failed for ${order.orderNumber}: ${error.message}`);
+    throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
+  }
+  res.json({ order: updated || order });
+}));
+
 router.patch('/:orderNumber/proof', asyncRoute(async (req, res) => {
   const paymentProof = typeof req.body.paymentProof === 'string' ? req.body.paymentProof.trim().slice(0, 200) : '';
   if (!paymentProof) throw new ApiError(400, 'INVALID_ORDER');
@@ -122,10 +151,9 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
     updates.paymentProof = req.body.paymentProof.trim().slice(0, 200);
   }
   const willBeConfirmed = (updates.paymentStatus === 'paid' || existing.paymentStatus === 'paid') || (updates.status === 'delivered' || existing.status === 'delivered');
-  if (willBeConfirmed && (!existing.pointsAwarded || existing.pointsAwarded === 0)) {
-    const earnedPoints = Math.max(10, Math.round(existing.total || 10));
-    updates.pointsAwarded = earnedPoints;
-    await User.updateOne({ _id: existing.user }, { $inc: { loyaltyPoints: earnedPoints } });
+  if (willBeConfirmed) {
+    const earnedPoints = await awardOrderPoints(existing);
+    if (earnedPoints) updates.pointsAwarded = earnedPoints;
   }
   const order = await Order.findOneAndUpdate({ orderNumber: req.params.orderNumber }, { $set: updates }, { new: true });
   res.json({ order });

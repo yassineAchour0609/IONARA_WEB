@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Star, Gift, Cpu, PlayCircle, Coins, Receipt } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { Order, Product, ProductReview, User } from '@/types';
 import Dialog from './Dialog';
@@ -20,7 +20,14 @@ const PAY_LABEL_KEYS: Record<string, MessageKey> = {
   solde_ooredoo: 'payOoredoo',
   ooredoo: 'payOoredoo',
   manual: 'payManual',
+  online: 'payOnline',
 };
+
+// Starts a hosted payment session for the order and sends the browser to the gateway page.
+async function redirectToPayment(orderNumber: string) {
+  const { payUrl } = await api<{ payUrl: string }>('/orders/' + encodeURIComponent(orderNumber) + '/pay', {});
+  window.location.assign(payUrl);
+}
 
 function playerFieldKeyFor(accountField?: string): MessageKey {
   const key = 'playerField_' + (accountField || 'steamOffline');
@@ -28,6 +35,47 @@ function playerFieldKeyFor(accountField?: string): MessageKey {
     return key as MessageKey;
   }
   return 'playerFieldLabel';
+}
+
+type GoogleId = { accounts: { id: { initialize(options: { client_id: string; callback: (response: { credential?: string }) => void; ux_mode?: string }): void; renderButton(element: HTMLElement, options: Record<string, unknown>): void } } };
+let googleScript: Promise<void> | null = null;
+function loadGoogleScript() {
+  googleScript ||= new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => { googleScript = null; reject(new Error('GOOGLE_SCRIPT')); };
+    document.head.appendChild(script);
+  });
+  return googleScript;
+}
+
+// Real Google Sign-In: Google returns a signed ID token that the API verifies before opening a session.
+function GoogleSignIn({ disabled, onCredential }: { disabled: boolean; onCredential: (credential: string) => void }) {
+  const s = useShop();
+  const holder = useRef<HTMLDivElement>(null);
+  const callback = useRef(onCredential);
+  useEffect(() => { callback.current = onCredential; }, [onCredential]);
+  const [failed, setFailed] = useState(false);
+  const clientId = s.config.googleClientId;
+  useEffect(() => {
+    if (!clientId) return;
+    let cancelled = false;
+    loadGoogleScript().then(() => {
+      const google = (window as unknown as { google?: GoogleId }).google;
+      if (cancelled || !google || !holder.current) return;
+      google.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', callback: response => { if (response.credential) callback.current(response.credential); } });
+      holder.current.replaceChildren();
+      google.accounts.id.renderButton(holder.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: s.locale, width: Math.min(holder.current.clientWidth || 320, 400) });
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [clientId, s.locale]);
+  if (!clientId) return null;
+  return <div className="google-signin" aria-busy={disabled}>
+    <div className="auth-divider"><span>{s.t('orContinueWith')}</span></div>
+    {failed ? <p role="alert" className="error">{s.t('GOOGLE_AUTH_FAILED')}</p> : <div ref={holder} className="google-button" style={disabled ? { pointerEvents: 'none', opacity: .5 } : undefined} />}
+  </div>;
 }
 
 function Auth() {
@@ -43,6 +91,13 @@ function Auth() {
       s.setUser(result.user); s.close();
     } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
   }
+  async function google(credential: string) {
+    setError(''); setBusy(true);
+    try {
+      const result = await api<{ user: User }>('/auth/google', { credential });
+      s.setUser(result.user); s.close();
+    } catch (err) { setError(s.errorText(err instanceof ApiError ? err : new ApiError('GOOGLE_AUTH_FAILED'))); } finally { setBusy(false); }
+  }
   return <Dialog title={s.t(register ? 'register' : 'login')} onClose={() => { if (!busy) s.close(); }}><form className="form-stack" onSubmit={submit}>
     {register && <label>{s.t('username')}<input name="username" required minLength={3} maxLength={60} autoComplete="username" /></label>}
     <label>{s.t('email')}<input name="email" type="email" required maxLength={254} autoComplete="email" dir="ltr" /></label>
@@ -51,6 +106,7 @@ function Auth() {
     {error && <p role="alert" className="error">{error}</p>}
     <button disabled={busy} className="button primary" type="submit">{s.t(busy ? 'working' : register ? 'register' : 'login')}</button>
     <button type="button" disabled={busy} className="text-link" onClick={() => { setRegister(!register); setError(''); }}>{s.t(register ? 'login' : 'register')}</button>
+    <GoogleSignIn disabled={busy} onCredential={google} />
   </form></Dialog>;
 }
 
@@ -137,6 +193,13 @@ function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPh
       setSavingProof(false);
     }
   }
+  const [paying, setPaying] = useState(false);
+  const canPayOnline = !guestPhone && s.onlinePayment.enabled && order.paymentStatus !== 'paid' && order.status !== 'cancelled' && order.currency === 'TND';
+  async function payOnline() {
+    setPaying(true);
+    try { await redirectToPayment(order.orderNumber); }
+    catch (err) { s.setToast(s.errorText(err)); setPaying(false); }
+  }
   const waHref = (s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/') + '?text=' + encodeURIComponent(message);
   return <div className="saved-order">
     <CheckCircle2 size={40} className="accent" />
@@ -153,10 +216,11 @@ function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPh
     </div>}
     <p className="notice">{order.paymentStatus === 'paid' ? s.t(('status_' + order.status) as MessageKey) : s.t('pending')}</p>
     <strong>{s.formatPrice(order.total, order.currency)}</strong>
-    <form className="promo-form" onSubmit={savePaymentProof}>
+    {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}>{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
+    {order.paymentMethod !== 'online' && <form className="promo-form" onSubmit={savePaymentProof}>
       <input aria-label={s.t('paymentProofLabel')} placeholder={s.t('paymentProofHint')} value={proof} maxLength={200} onChange={e => setProof(e.target.value)} />
       <button className="button secondary" disabled={savingProof}>{s.t('saveProof')}</button>
-    </form>
+    </form>}
     <div className="button-row">
       <a className="button primary" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />{s.t('whatsapp')}</a>
       <a className="button secondary" href={s.config.instagram || 'https://www.instagram.com/ionara_shop/'} target="_blank" rel="noopener noreferrer" onClick={copySummary}><Instagram size={18} />{s.t('instagram')}</a>
@@ -171,6 +235,9 @@ function Checkout() {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [isGift, setIsGift] = useState(false);
+  const onlineAvailable = s.onlinePayment.enabled && s.currency === 'TND';
+  const [payMethod, setPayMethod] = useState(onlineAvailable ? 'online' : 'd17');
+  const payingOnline = payMethod === 'online' && onlineAvailable;
   const defaultPlayerAccount = s.lines.map(l => l.playerAccount).filter(Boolean).join(' | ');
   const primaryAccountField = s.lines[0]?.product?.accountField;
   const playerFieldLabel = s.t(playerFieldKeyFor(primaryAccountField));
@@ -181,7 +248,7 @@ function Checkout() {
     const data = Object.fromEntries(new FormData(event.currentTarget));
     const body = {
       customer: { name: data.name, phone: data.phone },
-      items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), quantity: i.quantity })),
+      items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), ...(i.region ? { region: i.region } : {}), quantity: i.quantity })),
       currency: s.currency,
       promoCode: s.promoCode,
       paymentMethod: String(data.paymentMethod || 'd17'),
@@ -203,8 +270,13 @@ function Checkout() {
     } catch { /* Requests still have an id when storage is unavailable. */ }
     try {
       const result = await api<{ order: Order }>('/orders', { ...body, requestId });
-      setOrder(result.order); s.clearCart();
+      s.clearCart();
       try { sessionStorage.removeItem('ionara_order_attempt'); } catch {}
+      if (result.order.paymentMethod === 'online') {
+        try { await redirectToPayment(result.order.orderNumber); return; }
+        catch (err) { s.setToast(s.errorText(err)); }
+      }
+      setOrder(result.order);
     } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
   }
   return <Dialog title={s.t(order ? 'orderSuccess' : 'checkoutTitle')} onClose={() => { if (!busy) s.close(); }}>{order ? <SavedOrder order={order} /> : <form className="form-stack" onSubmit={submit}>
@@ -212,7 +284,8 @@ function Checkout() {
     <label>{s.t('email')}<input type="email" value={s.user?.email || ''} readOnly dir="ltr" /></label>
     <div><label>{s.t('phone')}<input name="phone" type="tel" autoComplete="tel" placeholder="+216 XX XXX XXX" required maxLength={24} aria-describedby="phone-hint" dir="ltr" /></label><small id="phone-hint">{s.t('phoneHint')}</small></div>
     <label>{playerFieldLabel}<input name="playerAccount" maxLength={160} defaultValue={defaultPlayerAccount} placeholder={playerFieldLabel} /></label>
-    <label>{s.t('paymentMethod')}<select name="paymentMethod" defaultValue="d17">
+    <label>{s.t('paymentMethod')}<select name="paymentMethod" value={payMethod === 'online' && !onlineAvailable ? 'd17' : payMethod} onChange={e => setPayMethod(e.target.value)}>
+      {onlineAvailable && <option value="online">{s.t('payOnline')}</option>}
       <option value="d17">{s.t('payD17')}</option>
       <option value="flouci">{s.t('payFlouci')}</option>
       <option value="wafacash">{s.t('payWafacash')}</option>
@@ -220,7 +293,7 @@ function Checkout() {
       <option value="virmentbancaire">{s.t('payVirement')}</option>
       <option value="solde ooredoo">{s.t('payOoredoo')}</option>
     </select></label>
-    <div><label>{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label><small>{s.t('paymentProofHint')}</small></div>
+    {!payingOnline && <div><label>{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label><small>{s.t('paymentProofHint')}</small></div>}
     <label>{s.t('confirmationChannel')}<select name="confirmationChannel" defaultValue="whatsapp">
       <option value="whatsapp">{s.t('channelWhatsapp')}</option>
       <option value="instagram">{s.t('channelInstagram')}</option>
@@ -233,7 +306,9 @@ function Checkout() {
       <label>{s.t('giftMessageLabel')}<input name="giftMessage" maxLength={240} placeholder="Bon jeu ! Joyeux anniversaire 🎮" /></label>
     </div>}
     <div><label>{s.t('orderNotes')}<input name="notes" maxLength={300} placeholder={s.t('orderNotesHint')} aria-describedby="notes-hint" /></label><small id="notes-hint">{s.t('orderNotesHint')}</small></div>
-    <div className="notice"><strong>{s.t('manual')}</strong><p>{s.t('manualInfo')}</p></div><Totals />
+    {payingOnline
+      ? <div className="notice"><strong>{s.t('payOnline')}</strong><p>{s.t('payOnlineInfo')}</p></div>
+      : <div className="notice"><strong>{s.t('manual')}</strong><p>{s.t('manualInfo')}</p></div>}<Totals />
     <label className="terms-check"><input type="checkbox" name="acceptTerms" required /><span>{s.t('acceptTerms')}</span></label>
     <details className="checkout-legal">
       <summary className="text-link">{s.t('legalLink')}</summary>
@@ -242,7 +317,7 @@ function Checkout() {
       </div>
     </details>
     {error && <p role="alert" className="error">{error}</p>}
-    <button className="button primary" disabled={busy || s.missingPrice || !s.cart.length}>{s.t(busy ? 'working' : 'submitOrder')}</button>
+    <button className="button primary" disabled={busy || s.missingPrice || !s.cart.length}>{s.t(busy ? (payingOnline ? 'redirectingToPayment' : 'working') : (payingOnline ? 'payNow' : 'submitOrder'))}</button>
   </form>}</Dialog>;
 }
 
@@ -343,7 +418,8 @@ function Legal() {
 function ProductModal({ p }: { p: Product }) {
   const s = useShop();
   const live = s.catalog.find(item => item.slug === p.slug) || p;
-  const [planId, setPlanId] = useState(live.plans?.[0]?.id || '');
+  const [planId, setPlanId] = useState(live.defaultPlan && live.plans?.some(pl => pl.id === live.defaultPlan) ? live.defaultPlan : live.plans?.[0]?.id || '');
+  const [region, setRegion] = useState(live.defaultRegion || live.regions?.[0]?.id || '');
   const [playerAccount, setPlayerAccount] = useState('');
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [ratingVal, setRatingVal] = useState(5);
@@ -398,6 +474,14 @@ function ProductModal({ p }: { p: Product }) {
         </button>)}
       </div>
     </div>}
+    {live.regions && live.regions.length > 0 && <div className="plan-selector">
+      <h3>{s.t('selectRegion')}</h3>
+      <div className="plan-grid">
+        {live.regions.map(r => <button type="button" key={r.id} className={r.id === region ? 'plan-chip active' : 'plan-chip'} aria-pressed={r.id === region} onClick={() => setRegion(r.id)}>
+          <span>{r.flag} {r.label}</span>
+        </button>)}
+      </div>
+    </div>}
     <div className="plan-selector">
       <label className="form-stack">
         <span>{fieldLabel}</span>
@@ -407,7 +491,7 @@ function ProductModal({ p }: { p: Product }) {
     {live.keyGames.length > 0 && !live.plans?.length && <><h3>{s.t('included')}</h3><ul>{live.keyGames.map(g => <li key={g}>{g}</li>)}</ul></>}
     <div className="section-heading">
       <strong>{s.formatPrice(activePrice)}</strong>
-      <button className="button primary" disabled={!live.inStock} onClick={() => s.add(live, activePlan?.id, playerAccount)}>{s.t('add')}</button>
+      <button className="button primary" disabled={!live.inStock} onClick={() => s.add(live, activePlan?.id, playerAccount, region)}>{s.t('add')}</button>
     </div>
     {live.slug === 'pack-1000-games' && <button className="text-link" onClick={() => { s.setProduct(null); s.setModal('library'); }}>{s.t('library')}</button>}
     {live.specs && <div className="specs-section">
