@@ -22,6 +22,10 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 - **Admin access:** set `ADMIN_EMAILS=you@example.com` (comma separated) in `backend/.env`, restart, then sign in with that email (password or Google). Or run `npm run make-admin -- you@example.com` for an existing account. Admins can promote other customers from the Clients tab.
 - **Accounts in stock:** in the "Comptes en stock" tab, paste the game accounts or codes you sell (one per line: `login | password | note`, `login:password`, or a code alone). When an order is marked *Livrée*, one available account per purchased unit is assigned automatically and the customer sees it in their order. Products without accounts in stock keep the manual delivery flow.
 - Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and paste the client ID in the admin panel (Réglages tab), or set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving both blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
+- **Sign-in window:** Google and Discord buttons on top, then e-mail/password. Each option appears only once it is configured in the admin panel (Réglages tab) or in `backend/.env`:
+  - Discord: create an application at discord.com/developers, add `<CLIENT_URL>/api/auth/discord/callback` under OAuth2 > Redirects, then paste the client ID and secret. Only verified Discord e-mails are accepted; a matching e-mail links to the existing account.
+  - Cloudflare Turnstile (anti-bot): paste the site key and secret key. Login, registration and "forgot password" then require the check. Off while either key is blank.
+  - Forgot password: set an SMTP server and sender address. Customers receive a single-use link valid for 1 hour (`/?reset=…`). Without SMTP the window shows WhatsApp/e-mail contact instead. Use "Send a test email" to check the settings.
 - Set `WHATSAPP_NUMBER` (216 plus the 8-digit mobile number) and `CONTACT_EMAIL` in `backend/.env`. Blank values hide contact links.
 - Checkout saves an **unpaid order request** awaiting manual confirmation with the customer's preferred Tunisian payment method (`d17`, `edinar`, `sobflous`, `izi`, or `manual`). It does not charge automatically online.
 - **Online payment (optional):** set `PAYMENT_PROVIDER=konnect` (bank cards, e-DINAR, Konnect wallet) or `PAYMENT_PROVIDER=flouci` (bank cards, Flouci wallet) plus that provider's keys in `backend/.env` (see `backend/.env.example`). Checkout then offers "Pay online" for TND orders and redirects to the gateway's hosted page. The order is marked paid only after the API re-checks the payment with the gateway (webhook `GET /api/payments/webhook/<provider>` or the return page), and only if the amount matches. Without a provider, nothing changes and all orders stay manual. The webhook URL is built from `PAYMENT_PUBLIC_URL` (or `CLIENT_URL`), so it must be a public HTTPS origin in production.
@@ -49,6 +53,8 @@ The destructive public product-seed endpoint has been removed.
 - GET /api/images/:id — product images uploaded from the admin panel
 - POST /api/auth/register, /login, /logout; GET /api/auth/me
 - POST /api/auth/google — verifies a Google ID token and opens the same HttpOnly session
+- GET /api/auth/discord and /api/auth/discord/callback — Discord OAuth2 sign-in
+- POST /api/auth/forgot and /api/auth/reset — password reset by e-mail link
 - POST /api/orders — authenticated order request
 - GET /api/orders/:orderNumber — authenticated owner only
 - GET /api/payments/config — whether online payment is enabled and which provider

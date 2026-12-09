@@ -126,3 +126,15 @@ CREATE TABLE IF NOT EXISTS settings (
 -- USDT (TRC20) payments: receiving wallet at order time; one blockchain transaction can pay one order only.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS crypto_address VARCHAR(64);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_trc20_tx ON orders (online_reference) WHERE online_provider = 'usdt_trc20';
+
+-- Discord sign-in and password reset by email.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS discord_id VARCHAR(32);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_discord_id ON users (discord_id) WHERE discord_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash CHAR(64) PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets (user_id);

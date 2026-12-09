@@ -59,7 +59,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
   async function submitReview(e: FormEvent) {
     e.preventDefault();
-    if (!s.user) { s.setModal('auth'); return; }
+    if (!s.user) { s.openAuth(); return; }
     if (commentVal.trim().length < 3) return;
     setSubmittingReview(true);
     try {

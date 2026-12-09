@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, ShieldAlert, CreditCard } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
-import type { Order, User } from '@/types';
+import type { Order } from '@/types';
 import Dialog from './Dialog';
+import AuthDialog from './AuthDialog';
 
 const PAY_LABEL_KEYS: Record<string, MessageKey> = {
   d17: 'payD17',
@@ -38,79 +39,6 @@ export function playerFieldKeyFor(accountField?: string): MessageKey {
     return key as MessageKey;
   }
   return 'playerFieldLabel';
-}
-
-type GoogleId = { accounts: { id: { initialize(options: { client_id: string; callback: (response: { credential?: string }) => void; ux_mode?: string }): void; renderButton(element: HTMLElement, options: Record<string, unknown>): void } } };
-let googleScript: Promise<void> | null = null;
-function loadGoogleScript() {
-  googleScript ||= new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => { googleScript = null; reject(new Error('GOOGLE_SCRIPT')); };
-    document.head.appendChild(script);
-  });
-  return googleScript;
-}
-
-// Real Google Sign-In: Google returns a signed ID token that the API verifies before opening a session.
-function GoogleSignIn({ disabled, onCredential }: { disabled: boolean; onCredential: (credential: string) => void }) {
-  const s = useShop();
-  const holder = useRef<HTMLDivElement>(null);
-  const callback = useRef(onCredential);
-  useEffect(() => { callback.current = onCredential; }, [onCredential]);
-  const [failed, setFailed] = useState(false);
-  const clientId = s.config.googleClientId;
-  useEffect(() => {
-    if (!clientId) return;
-    let cancelled = false;
-    loadGoogleScript().then(() => {
-      const google = (window as unknown as { google?: GoogleId }).google;
-      if (cancelled || !google || !holder.current) return;
-      google.accounts.id.initialize({ client_id: clientId, ux_mode: 'popup', callback: response => { if (response.credential) callback.current(response.credential); } });
-      holder.current.replaceChildren();
-      google.accounts.id.renderButton(holder.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', locale: s.locale, width: Math.min(holder.current.clientWidth || 320, 400) });
-    }).catch(() => { if (!cancelled) setFailed(true); });
-    return () => { cancelled = true; };
-  }, [clientId, s.locale]);
-  if (!clientId) return null;
-  return <div className="google-signin" aria-busy={disabled}>
-    <div className="auth-divider"><span>{s.t('orContinueWith')}</span></div>
-    {failed ? <p role="alert" className="error">{s.t('GOOGLE_AUTH_FAILED')}</p> : <div ref={holder} className="google-button" style={disabled ? { pointerEvents: 'none', opacity: .5 } : undefined} />}
-  </div>;
-}
-
-function Auth() {
-  const s = useShop();
-  const [register, setRegister] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setBusy(true);
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    try {
-      const result = await api<{ user: User }>(register ? '/auth/register' : '/auth/login', data);
-      s.setUser(result.user); s.close();
-    } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
-  }
-  async function google(credential: string) {
-    setError(''); setBusy(true);
-    try {
-      const result = await api<{ user: User }>('/auth/google', { credential });
-      s.setUser(result.user); s.close();
-    } catch (err) { setError(s.errorText(err instanceof ApiError ? err : new ApiError('GOOGLE_AUTH_FAILED'))); } finally { setBusy(false); }
-  }
-  return <Dialog title={s.t(register ? 'register' : 'login')} onClose={() => { if (!busy) s.close(); }}><form className="form-stack" onSubmit={submit}>
-    {register && <label>{s.t('username')}<input name="username" required minLength={3} maxLength={60} autoComplete="username" /></label>}
-    <label>{s.t('email')}<input name="email" type="email" required maxLength={254} autoComplete="email" dir="ltr" /></label>
-    <div><label>{s.t('password')}<input name="password" type="password" required minLength={8} maxLength={72} aria-describedby="password-hint" autoComplete={register ? 'new-password' : 'current-password'} /></label><small id="password-hint">{s.t('passwordHint')}</small></div>
-    {register && <label>{s.t('referredByLabel')}<input name="referredBy" maxLength={24} placeholder="ION-…" dir="ltr" /></label>}
-    {error && <p role="alert" className="error">{error}</p>}
-    <button disabled={busy} className="button primary" type="submit">{s.t(busy ? 'working' : register ? 'register' : 'login')}</button>
-    <button type="button" disabled={busy} className="text-link" onClick={() => { setRegister(!register); setError(''); }}>{s.t(register ? 'login' : 'register')}</button>
-    <GoogleSignIn disabled={busy} onCredential={google} />
-  </form></Dialog>;
 }
 
 function DeliveryTrackerSteps({ order }: { order: Order }) {
@@ -353,7 +281,7 @@ function Legal() {
 
 export default function ShopDialogs() {
   const s = useShop();
-  if (s.modal === 'auth') return <Auth />;
+  if (s.modal === 'auth') return <AuthDialog />;
   if (s.modal === 'library') return <Library />;
   if (s.modal === 'account') return <Account />;
   if (s.modal === 'track') return <TrackOrder />;

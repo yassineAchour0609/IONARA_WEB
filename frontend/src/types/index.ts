@@ -143,7 +143,7 @@ export interface AdminUser {
   email: string;
   phone: string;
   role: 'customer' | 'admin';
-  provider: 'local' | 'google' | 'google+local';
+  provider: string;
   loyaltyPoints: number;
   orderCount: number;
   createdAt: string;
