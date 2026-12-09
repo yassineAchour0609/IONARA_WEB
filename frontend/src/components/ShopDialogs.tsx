@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, ShieldAlert, CreditCard } from 'lucide-react';
+import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -59,46 +59,6 @@ function DeliveryTrackerSteps({ order }: { order: Order }) {
         <span>{s.t(key)}</span>
       </div>
     ))}
-  </div>;
-}
-
-// USDT on TRON: shows where and how much to send, then checks the transaction hash on the blockchain.
-function CryptoPayment({ order, onUpdate }: { order: Order; onUpdate: (order: Order) => void }) {
-  const s = useShop();
-  const [txHash, setTxHash] = useState(order.cryptoPayment?.txHash || '');
-  const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState<MessageKey | null>(order.cryptoPayment?.status === 'amount_mismatch' ? 'trc20AmountLow' : null);
-  const crypto = order.cryptoPayment;
-  if (!crypto) return null;
-  const amount = crypto.amount.toFixed(2);
-  function copy(value: string) {
-    try { navigator.clipboard?.writeText(value); } catch {}
-    s.setToast(s.t('copied'));
-  }
-  async function verify(e: FormEvent) {
-    e.preventDefault();
-    if (!txHash.trim()) return;
-    setChecking(true); setResult(null);
-    try {
-      const res = await api<{ order: Order; verified: boolean }>('/orders/' + encodeURIComponent(order.orderNumber) + '/crypto', { txHash: txHash.trim() });
-      onUpdate(res.order);
-      setResult(res.verified ? 'trc20Paid' : res.order.cryptoPayment?.status === 'amount_mismatch' ? 'trc20AmountLow' : 'trc20NotFound');
-    } catch (err) { s.setToast(s.errorText(err)); }
-    finally { setChecking(false); }
-  }
-  if (order.paymentStatus === 'paid') return <p className="notice crypto-paid"><CheckCircle2 size={16} className="accent" /> {s.t('trc20Paid')}</p>;
-  return <div className="crypto-pay">
-    <strong><Coins size={16} className="accent" /> {s.t('trc20Title')}</strong>
-    <div className="crypto-row"><small>{s.t('trc20Network')}</small><span className="crypto-network">TRON · TRC20 · USDT</span></div>
-    <div className="crypto-row"><small>{s.t('trc20Amount')}</small><button type="button" className="crypto-copy" onClick={() => copy(amount)} dir="ltr"><code>{amount} USDT</code><Copy size={14} /></button></div>
-    <div className="crypto-row"><small>{s.t('trc20Address')}</small><button type="button" className="crypto-copy" onClick={() => copy(crypto.address)} dir="ltr"><code>{crypto.address}</code><Copy size={14} /></button></div>
-    <p className="crypto-warning"><ShieldAlert size={15} />{s.t('trc20Warning')}</p>
-    <form className="form-stack" onSubmit={verify}>
-      <label>{s.t('trc20TxLabel')}<input dir="ltr" value={txHash} maxLength={70} placeholder="e.g. 4f1c…a9" onChange={e => setTxHash(e.target.value)} /></label>
-      <small>{s.t('trc20TxHint')}</small>
-      <button className="button primary" disabled={checking || !txHash.trim()}>{s.t(checking ? 'trc20Checking' : 'trc20Verify')}</button>
-    </form>
-    {result && <p role="status" className={result === 'trc20Paid' ? 'notice' : 'error'}>{s.t(result)}</p>}
   </div>;
 }
 
@@ -170,7 +130,9 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
       </div>)}
       <p className="muted">{s.t('deliveredAccountsHint')}</p>
     </div>}
-    {order.cryptoPayment && !guestPhone && <CryptoPayment order={order} onUpdate={setOrder} />}
+    {order.cryptoPayment && !guestPhone && (order.paymentStatus === 'paid'
+      ? <p className="notice crypto-paid"><CheckCircle2 size={16} className="accent" /> {s.t('trc20Paid')}</p>
+      : <Link className="button primary" href={'/paiement/usdt/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Coins size={17} />{s.t('usdtOpenPage')}</Link>)}
     {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}><CreditCard size={17} />{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
     {order.paymentMethod !== 'online' && !(order.cryptoPayment && !guestPhone) && <form className="promo-form" onSubmit={savePaymentProof}>
       <input aria-label={s.t('paymentProofLabel')} placeholder={s.t('paymentProofHint')} value={proof} maxLength={200} onChange={e => setProof(e.target.value)} />

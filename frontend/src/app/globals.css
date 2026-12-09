@@ -786,3 +786,56 @@ input:focus,select:focus{border-color:#d8a4f580}
   .search-results li img{width:40px;height:40px}
 }
 @keyframes search-open-m{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+/* Dedicated USDT (TRC20) payment page: QR code, exact amount, countdown and live confirmation. */
+.usdt-page{padding-block:34px 80px;min-height:70vh}
+.usdt-head{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.usdt-head h1{font-size:clamp(1.4rem,3vw,2rem);letter-spacing:-.02em}
+.usdt-head img{border-radius:12px}
+.usdt-grid{display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:20px;align-items:start}
+.usdt-qr-card{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.usdt-qr-card .crypto-row{width:100%}
+.usdt-network{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:700;color:#6ee7b7;background:#10b98118;border:1px solid #10b98140;padding:5px 12px;border-radius:99px}
+.usdt-qr{position:relative;width:min(100%,300px);aspect-ratio:1;padding:12px;border-radius:22px;background:#fff;box-shadow:0 20px 60px -20px #34d39966,0 0 0 1px #ffffff22;transition:filter .3s,opacity .3s}
+.usdt-qr>img:first-child{width:100%;height:100%;display:block;image-rendering:pixelated}
+.usdt-qr-logo{position:absolute;left:50%;top:50%;translate:-50% -50%;width:18%;height:auto;border-radius:12px;border:4px solid #fff;background:#fff}
+.usdt-qr.expired{filter:grayscale(1) blur(2px);opacity:.45}
+.usdt-qr-skeleton{width:100%;height:100%;border-radius:12px;background:linear-gradient(90deg,#eee,#f8f8f8,#eee);background-size:200% 100%;animation:usdtShimmer 1.2s linear infinite}
+@keyframes usdtShimmer{to{background-position:-200% 0}}
+.usdt-info{display:flex;flex-direction:column;gap:14px}
+.usdt-label{color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.08em}
+.usdt-amount{display:flex;align-items:baseline;gap:10px;width:100%;padding:16px 18px;border-radius:16px;border:1px solid #34d39955;background:linear-gradient(135deg,#06231d,#0b1220);color:var(--fg);text-align:start;transition:border-color .25s,transform .25s var(--ease-out)}
+.usdt-amount strong{font-family:var(--font-display);font-size:clamp(1.9rem,5vw,2.6rem);letter-spacing:-.02em;color:#a7f3d0}
+.usdt-amount span{font-weight:700;color:#6ee7b7}
+.usdt-amount svg{margin-inline-start:auto;align-self:center;color:var(--muted)}
+.usdt-amount:hover{border-color:#34d399;transform:translateY(-1px)}
+.usdt-hint{font-size:.85rem;color:#d1d5db}
+.usdt-timer{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#ffffff05}
+.usdt-timer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.85rem}
+.usdt-timer-row span{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.usdt-timer-row strong{font-family:var(--font-display);font-size:1.2rem;font-variant-numeric:tabular-nums}
+.usdt-timer-bar{height:5px;margin-top:10px;border-radius:5px;background:#ffffff12;overflow:hidden}
+.usdt-timer-bar span{display:block;height:100%;background:linear-gradient(90deg,#34d399,#a78bfa);transform-origin:left;transition:transform 1s linear}
+[dir=rtl] .usdt-timer-bar span{transform-origin:right}
+.usdt-timer.expired strong{color:#fca5a5}
+.usdt-status{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:14px;border:1px solid #a78bfa40;background:#a78bfa12}
+.usdt-status p{font-size:.82rem;color:var(--muted);margin-top:2px}
+.usdt-status.expired{flex-direction:column;border-color:#f8717140;background:#f8717112}
+.usdt-pulse{flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;background:#a78bfa;box-shadow:0 0 0 0 #a78bfa99;animation:usdtPulse 1.6s ease-out infinite}
+@keyframes usdtPulse{to{box-shadow:0 0 0 12px #a78bfa00}}
+.usdt-steps{display:grid;gap:8px;padding-inline-start:20px;font-size:.86rem;color:#d1d5db}
+.usdt-steps li::marker{color:var(--accent);font-weight:700}
+.usdt-fallback{border-top:1px solid var(--line);padding-top:12px}
+.usdt-fallback summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font-size:.85rem;color:var(--muted)}
+.usdt-fallback summary::-webkit-details-marker{display:none}
+.usdt-fallback[open] summary svg{rotate:180deg}
+.usdt-fallback form{margin-top:12px}
+.usdt-success,.usdt-message{max-width:560px;margin:40px auto;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.usdt-success h1{font-size:1.8rem}
+.usdt-success-icon{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;color:#34d399;background:radial-gradient(circle,#34d39933,#34d39908 70%);animation:usdtPop .6s cubic-bezier(.34,1.56,.64,1)}
+@keyframes usdtPop{from{transform:scale(.4);opacity:0}}
+@media(max-width:860px){.usdt-grid{grid-template-columns:1fr}.usdt-page{padding-block:20px 60px}}
+@media(prefers-reduced-motion:reduce){.usdt-pulse,.usdt-success-icon,.usdt-qr-skeleton{animation:none}}
+.usdt-page .crypto-copy{min-width:0}.usdt-page .crypto-copy code{min-width:0;overflow-wrap:anywhere;word-break:break-all;font-size:.82rem}
+@media(max-width:860px){.usdt-info{order:-1}}
+.usdt-address-mobile{display:none}@media(max-width:860px){.usdt-address-mobile{display:flex}}
