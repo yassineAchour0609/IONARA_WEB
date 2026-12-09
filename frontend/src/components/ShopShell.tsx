@@ -8,6 +8,7 @@ import type { Locale, MessageKey } from '@/i18n';
 import type { CurrencyCode } from '@/types';
 import ShopDialogs from './ShopDialogs';
 import { RevealObserver, ScrollState } from './Motion';
+import NavGlass from './NavGlass';
 const links: [string, MessageKey][] = [['/', 'home'], ['/catalogue', 'catalogue'], ['/services', 'services'], ['/a-propos', 'about'], ['/contact', 'contact']];
 export default function ShopShell({ children }: { children: ReactNode }) {
   const s = useShop();
@@ -24,11 +25,11 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     <header className="site-header">
       <div className="header-row">
         <Link href="/" className="brand brand-mark" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="121" height="50" /></Link>
-        <nav className="desktop-nav" aria-label={s.t('menu')}>
+        <NavGlass label={s.t('menu')} routeKey={path + '|' + s.locale + '|' + (s.user?.role || '')}>
           {links.map(([href, key]) => <Link href={href} key={href} aria-current={path === href ? 'page' : undefined}>{s.t(key)}</Link>)}
           <button type="button" className="nav-track-btn" onClick={() => s.setModal('track')}>{s.t('trackOrderNav')}</button>
           {s.user?.role === 'admin' && <Link href="/admin" aria-current={path === '/admin' ? 'page' : undefined}>{s.t('adminNav')}</Link>}
-        </nav>
+        </NavGlass>
         <div className="header-controls">
           <label className="select-label"><Globe2 size={16} /><span className="sr-only">{s.t('language')}</span><select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">العربية</option></select></label>
           <label><span className="sr-only">{s.t('currency')}</span><select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}><option>TND</option><option>EUR</option><option>USD</option></select></label>

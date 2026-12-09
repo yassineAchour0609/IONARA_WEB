@@ -12,7 +12,7 @@ const { setHttpClient } = require('../lib/payments');
 
 // Fake gateway: records calls and answers like Konnect / Flouci would. No real network calls are made.
 const gateway = { calls: [], statuses: {}, amounts: {} };
-setHttpClient(async (url, options = {}) => {
+const fakeGateway = async (url, options = {}) => {
   gateway.calls.push({ url, method: options.method || 'GET', headers: options.headers, body: options.body ? JSON.parse(options.body) : null });
   if (url.endsWith('/payments/init-payment')) {
     const ref = 'kref-' + gateway.calls.length;
@@ -28,8 +28,10 @@ setHttpClient(async (url, options = {}) => {
   if (konnect) return { payment: { status: gateway.statuses[konnect[1]] || 'pending', amount: gateway.amounts[konnect[1]] } };
   const flouci = url.match(/\/verify_payment\/([^/]+)$/);
   if (flouci) return { success: true, result: { status: gateway.statuses[flouci[1]] || 'PENDING', amount: gateway.amounts[flouci[1]] } };
+  if (url.includes('api.trongrid.io/v1/accounts/')) { gateway.tron = url; return { success: true, data: gateway.transfers || [], meta: {} }; }
   throw new Error('unexpected gateway call ' + url);
-});
+};
+setHttpClient(fakeGateway);
 
 function useProvider(name) {
   for (const key of ['PAYMENT_PROVIDER', 'KONNECT_API_KEY', 'KONNECT_WALLET_ID', 'FLOUCI_PUBLIC_KEY', 'FLOUCI_PRIVATE_KEY']) delete process.env[key];
@@ -55,7 +57,7 @@ beforeEach(() => { gateway.calls = []; });
 test('online payment is off and refused until a provider is configured', async () => {
   useProvider(null);
   const config = await request(app).get('/api/payments/config').expect(200);
-  assert.deepEqual(config.body, { enabled: false, provider: null, currency: 'TND' });
+  assert.deepEqual(config.body, { enabled: false, provider: null, currency: 'TND', trc20: { enabled: false, address: null, currency: 'USD' } });
   await sami.post('/api/orders').send(orderBody()).expect(400);
   Object.assign(process.env, { PAYMENT_PROVIDER: 'konnect' }); // provider named but no credentials
   assert.equal((await request(app).get('/api/payments/config')).body.enabled, false);
@@ -66,7 +68,7 @@ test('online payment is off and refused until a provider is configured', async (
 
 test('Konnect: pay link, owner-only, webhook re-verifies with the gateway before marking paid', async () => {
   useProvider('konnect');
-  assert.deepEqual((await request(app).get('/api/payments/config')).body, { enabled: true, provider: 'konnect', currency: 'TND' });
+  assert.deepEqual((await request(app).get('/api/payments/config')).body, { enabled: true, provider: 'konnect', currency: 'TND', trc20: { enabled: false, address: null, currency: 'USD' } });
   await sami.post('/api/orders').send(orderBody({ currency: 'EUR' })).expect(400);
   const { order } = (await sami.post('/api/orders').send(orderBody()).expect(201)).body;
   assert.equal(order.paymentMethod, 'online');
@@ -144,4 +146,57 @@ test('gateway errors return 502 without changing the order', async () => {
     assert.equal(res.body.code, 'PAYMENT_GATEWAY_ERROR');
     assert.equal((await Order.findByNumber(order.orderNumber)).onlinePayment?.reference, undefined);
   } finally { setHttpClient(null); }
+});
+
+const WALLET = 'TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf';
+const USDT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+const hash = n => String(n).repeat(64).slice(0, 64);
+
+test('USDT TRC20: priced in USD, verified on-chain, one transaction pays one order', async () => {
+  useProvider(null);
+  setHttpClient(fakeGateway);
+  // Off until a wallet is configured.
+  await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(400);
+  process.env.TRC20_ADDRESS = WALLET;
+  try {
+    const config = (await request(app).get('/api/payments/config').expect(200)).body;
+    assert.deepEqual(config.trc20, { enabled: true, address: WALLET, currency: 'USD' });
+    await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'TND' })).expect(400);
+    const order = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    assert.equal(order.cryptoPayment.address, WALLET);
+    assert.equal(order.cryptoPayment.status, 'awaiting');
+    const micro = String(Math.round(order.total * 100) * 10000);
+    const since = new Date(order.createdAt).getTime();
+    await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: 'nope' }).expect(400);
+    await other.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash('a') }).expect(404);
+    // Not on-chain yet: saved as submitted, still unpaid.
+    gateway.transfers = [];
+    let res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash('a') }).expect(200);
+    assert.equal(res.body.verified, false);
+    assert.equal(res.body.order.cryptoPayment.status, 'submitted');
+    assert.match(gateway.tron, new RegExp(`/accounts/${WALLET}/transactions/trc20\\?.*contract_address=${USDT}`));
+    // Wrong token, wrong recipient and too-small amounts never count.
+    gateway.transfers = [
+      { transaction_id: hash('b'), to: WALLET, value: micro, block_timestamp: since + 1000, token_info: { address: 'TFakeToken111111111111111111111111' } },
+      { transaction_id: hash('c'), to: 'TOtherWallet11111111111111111111111', value: micro, block_timestamp: since + 1000, token_info: { address: USDT } },
+      { transaction_id: hash('d'), to: WALLET, value: '1000', block_timestamp: since + 1000, token_info: { address: USDT } },
+    ];
+    for (const h of ['b', 'c']) {
+      res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash(h) }).expect(200);
+      assert.equal(res.body.order.paymentStatus, 'unpaid');
+    }
+    res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash('d') }).expect(200);
+    assert.equal(res.body.order.cryptoPayment.status, 'amount_mismatch');
+    // A real transfer of the full amount marks the order paid.
+    gateway.transfers = [{ transaction_id: hash('e'), to: WALLET, value: micro, block_timestamp: since + 5000, token_info: { address: USDT } }];
+    res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: '0x' + hash('e').toUpperCase() }).expect(200);
+    assert.equal(res.body.verified, true);
+    assert.equal(res.body.order.paymentStatus, 'paid');
+    assert.equal(res.body.order.status, 'processing');
+    assert.equal(res.body.order.cryptoPayment.txHash, hash('e'));
+    // The same transaction cannot pay a second order.
+    const second = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    res = await sami.post(`/api/orders/${second.orderNumber}/crypto`).send({ txHash: hash('e') }).expect(409);
+    assert.equal(res.body.code, 'TX_ALREADY_USED');
+  } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
 });

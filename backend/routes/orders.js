@@ -8,6 +8,8 @@ const { ApiError, asyncRoute } = require('../lib/errors');
 const { awardOrderPoints } = require('../lib/loyalty');
 const { getProvider } = require('../lib/payments');
 const { startPayment, syncPayment, requireProvider } = require('../lib/payments/service');
+const trc20 = require('../lib/payments/trc20');
+const settings = require('../lib/settings');
 
 function normalizeTunisiaPhone(raw) {
   if (typeof raw !== 'string') return '';
@@ -47,8 +49,11 @@ router.post('/', asyncRoute(async (req, res) => {
   const phone = normalizeTunisiaPhone(customer.phone);
   if (!phone) throw new ApiError(400, 'INVALID_PHONE');
   const paymentMethod = typeof req.body.paymentMethod === 'string' ? req.body.paymentMethod.trim().toLowerCase() : 'd17';
-  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
-  if (paymentMethod === 'online' && (currency !== 'TND' || !getProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online', 'usdt_trc20'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (paymentMethod === 'online' && (currency !== 'TND' || !await getProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  // USDT is pegged to the dollar, so TRC20 orders are priced in USD and paid 1 USD = 1 USDT.
+  const trc20Address = paymentMethod === 'usdt_trc20' ? await settings.get('trc20Address') : '';
+  if (paymentMethod === 'usdt_trc20' && (currency !== 'USD' || !trc20.isTronAddress(trc20Address))) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const confirmationChannel = ['whatsapp', 'instagram'].includes(req.body.confirmationChannel) ? req.body.confirmationChannel : 'whatsapp';
   const notes = typeof req.body.notes === 'string' ? req.body.notes.trim().slice(0, 300) : '';
   const playerAccount = typeof req.body.playerAccount === 'string' ? req.body.playerAccount.trim().slice(0, 160) : '';
@@ -80,6 +85,9 @@ router.post('/', asyncRoute(async (req, res) => {
     order = await Order.findByUserRequest(req.user._id, requestId);
     if (!order) throw error;
   }
+  if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment) {
+    order = await Order.updateById(order._id, { onlineProvider: 'usdt_trc20', onlineStatus: 'awaiting', cryptoAddress: trc20Address, onlineStartedAt: new Date() });
+  }
   res.status(201).json({ order });
 }));
 
@@ -108,7 +116,7 @@ router.post('/:orderNumber/pay', asyncRoute(async (req, res) => {
 
 // Called by the storefront after the gateway redirects back; re-checks the status with the gateway.
 router.post('/:orderNumber/pay/verify', asyncRoute(async (req, res) => {
-  const provider = requireProvider();
+  const provider = await requireProvider();
   const order = await Order.findByNumber(...ownerFilter(req));
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   if (!order.onlinePayment?.reference || order.onlinePayment.provider !== provider.name) return res.json({ order });
@@ -119,6 +127,55 @@ router.post('/:orderNumber/pay/verify', asyncRoute(async (req, res) => {
     throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
   }
   res.json({ order: updated || order });
+}));
+
+// USDT (TRC20): the customer submits the transaction hash and the API checks it on the TRON blockchain.
+// Paid only when a confirmed USDT transfer of at least the order total reached the shop's wallet
+// after the order was created, and the hash has not already paid another order.
+router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {
+  const order = await Order.findByNumber(...ownerFilter(req));
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  if (!order.cryptoPayment) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (order.paymentStatus === 'paid') return res.json({ order, verified: true });
+  if (order.status === 'cancelled') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  const txHash = trc20.normalizeTxHash(req.body.txHash);
+  if (!trc20.isTxHash(txHash)) throw new ApiError(400, 'INVALID_TX_HASH');
+  const { address } = order.cryptoPayment;
+  if (!trc20.isTronAddress(address)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  let saved;
+  try {
+    saved = await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { onlineReference: txHash, paymentProof: txHash, onlineStatus: 'submitted' });
+  } catch (error) {
+    if (Order.isUniqueViolation(error)) throw new ApiError(409, 'TX_ALREADY_USED');
+    throw error;
+  }
+  if (!saved) return res.json({ order: await Order.findById(order._id), verified: false });
+  let transfer;
+  try {
+    transfer = await trc20.findUsdtTransfer({
+      address, txHash, apiKey: await settings.get('trongridApiKey'),
+      sinceMs: new Date(order.createdAt).getTime() - 10 * 60 * 1000,
+    });
+  } catch (error) {
+    console.error(`[payments] TronGrid check failed for ${order.orderNumber}: ${error.message}`);
+    throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
+  }
+  if (!transfer.found) return res.json({ order: saved, verified: false });
+  if (transfer.value < trc20.toMicroUsdt(order.total)) {
+    console.error(`[payments] TRC20 amount too low on ${order.orderNumber}: ${transfer.value} micro-USDT`);
+    await Order.updateById(order._id, { onlineStatus: 'amount_mismatch' });
+    return res.json({ order: await Order.findById(order._id), verified: false });
+  }
+  const paid = await Order.updateWhere(
+    'id = $1 AND payment_status = \'unpaid\' AND online_reference = $2',
+    [order._id, txHash],
+    { paymentStatus: 'paid', status: order.status === 'pending_confirmation' ? 'processing' : order.status, onlineStatus: 'paid', onlinePaidAt: new Date() },
+  );
+  if (paid) {
+    const points = await awardOrderPoints(paid);
+    if (points) await Order.updateById(paid._id, { pointsAwarded: points });
+  }
+  res.json({ order: await Order.findById(order._id), verified: true });
 }));
 
 router.patch('/:orderNumber/proof', asyncRoute(async (req, res) => {

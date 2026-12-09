@@ -6,6 +6,7 @@ const Account = require('../models/Account');
 const User = require('../models/User');
 const catalog = require('../lib/catalog');
 const settings = require('../lib/settings');
+const { isTronAddress } = require('../lib/payments/trc20');
 const { parseProduct } = require('../lib/productInput');
 const { requireAdmin } = require('../middleware/auth');
 const { ApiError, asyncRoute } = require('../lib/errors');
@@ -113,10 +114,24 @@ router.patch('/users/:id', asyncRoute(async (req, res) => {
 // ---- Settings ----
 router.get('/settings', asyncRoute(async (req, res) => res.json({ settings: await settings.describe() })));
 
+// Only the fields sent are changed. Secrets (API keys) are never sent back; an empty string clears a value.
+const SETTING_RULES = {
+  googleClientId: [v => /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(v), 'INVALID_GOOGLE_CLIENT_ID'],
+  trc20Address: [v => isTronAddress(v), 'INVALID_TRC20_ADDRESS'],
+  trongridApiKey: [v => /^[A-Za-z0-9-]{20,80}$/.test(v), 'INVALID_SETTING'],
+  konnectApiKey: [v => /^[A-Za-z0-9:_-]{10,200}$/.test(v), 'INVALID_SETTING'],
+  konnectWalletId: [v => /^[A-Za-z0-9]{10,64}$/.test(v), 'INVALID_SETTING'],
+  konnectEnv: [v => ['sandbox', 'production'].includes(v), 'INVALID_SETTING'],
+};
 router.put('/settings', asyncRoute(async (req, res) => {
-  const googleClientId = typeof req.body.googleClientId === 'string' ? req.body.googleClientId.trim() : '';
-  if (googleClientId && !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(googleClientId)) throw new ApiError(400, 'INVALID_GOOGLE_CLIENT_ID');
-  await settings.set('googleClientId', googleClientId);
+  const updates = [];
+  for (const [name, [valid, code]] of Object.entries(SETTING_RULES)) {
+    if (req.body[name] === undefined) continue;
+    const value = typeof req.body[name] === 'string' ? req.body[name].trim() : '';
+    if (value && !valid(value)) throw new ApiError(400, code);
+    updates.push([name, value]);
+  }
+  for (const [name, value] of updates) await settings.set(name, value);
   res.json({ settings: await settings.describe() });
 }));
 

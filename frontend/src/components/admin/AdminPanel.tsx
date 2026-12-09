@@ -442,30 +442,47 @@ function UsersTab() {
 }
 
 /* ---------------- Settings ---------------- */
+type ShopSettings = {
+  googleClientId: string; googleClientIdFromEnv: boolean; effectiveGoogleClientId: string;
+  trc20Address: string; trc20AddressFromEnv: boolean; effectiveTrc20Address: string; trongridApiKeySet: boolean;
+  konnectApiKeySet: boolean; konnectApiKeyFromEnv: boolean; konnectWalletId: string; konnectEnv: string;
+};
+
 function SettingsTab() {
   const s = useShop();
-  const [clientId, setClientId] = useState('');
-  const [info, setInfo] = useState<{ googleClientIdFromEnv: boolean; effectiveGoogleClientId: string } | null>(null);
+  const [info, setInfo] = useState<ShopSettings | null>(null);
+  useEffect(() => {
+    api<{ settings: ShopSettings }>('/admin/settings').then(d => setInfo(d.settings)).catch(err => s.setToast(s.errorText(err)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Saves only the given fields, then reloads so the storefront picks up the new configuration.
+  async function save(fields: Record<string, string>) {
+    try {
+      const d = await api<{ settings: ShopSettings }>('/admin/settings', fields, 'PUT');
+      setInfo(d.settings); s.setToast(s.t('admSaved'));
+      setTimeout(() => window.location.reload(), 600);
+      return true;
+    } catch (err) { s.setToast(s.errorText(err)); return false; }
+  }
+  if (!info) return <p className="muted">{s.t('working')}</p>;
+  return <div className="admin-settings">
+    <GoogleSettings info={info} save={save} />
+    <CardSettings info={info} save={save} />
+    <Trc20Settings info={info} save={save} />
+  </div>;
+}
+
+type SettingsCardProps = { info: ShopSettings; save: (fields: Record<string, string>) => Promise<boolean> };
+
+function GoogleSettings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [clientId, setClientId] = useState(info.googleClientId);
   const [busy, setBusy] = useState(false);
   // This tab only renders after a click in the browser, so window is available.
   const [origin] = useState(() => (typeof window === 'undefined' ? '' : window.location.origin));
-  useEffect(() => {
-    api<{ settings: { googleClientId: string; googleClientIdFromEnv: boolean; effectiveGoogleClientId: string } }>('/admin/settings')
-      .then(d => { setClientId(d.settings.googleClientId); setInfo(d.settings); }).catch(err => s.setToast(s.errorText(err)));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const d = await api<{ settings: { googleClientId: string; googleClientIdFromEnv: boolean; effectiveGoogleClientId: string } }>('/admin/settings', { googleClientId: clientId.trim() }, 'PUT');
-      setInfo(d.settings); s.setToast(s.t('admSaved'));
-      setTimeout(() => window.location.reload(), 600);
-    } catch (err) { s.setToast(s.errorText(err)); }
-    finally { setBusy(false); }
-  }
-  return <form className="service-card admin-form" onSubmit={save}>
+  async function submit(e: FormEvent) { e.preventDefault(); setBusy(true); await save({ googleClientId: clientId.trim() }); setBusy(false); }
+  return <form className="service-card admin-form" onSubmit={submit}>
     <h2>{s.t('admGoogleTitle')}</h2>
-    <p className={info?.effectiveGoogleClientId ? 'stock-pill' : 'sold-pill'}>{info?.effectiveGoogleClientId ? s.t('admGoogleOn') : s.t('admGoogleOff')}</p>
+    <p className={info.effectiveGoogleClientId ? 'stock-pill' : 'sold-pill'}>{info.effectiveGoogleClientId ? s.t('admGoogleOn') : s.t('admGoogleOff')}</p>
     <ol className="admin-steps">
       <li>{s.t('admGoogleStep1')} <a className="text-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">console.cloud.google.com</a></li>
       <li>{s.t('admGoogleStep2')}</li>
@@ -473,7 +490,66 @@ function SettingsTab() {
       <li>{s.t('admGoogleStep4')}</li>
     </ol>
     <label><span>{s.t('admGoogleClientId')}</span><input dir="ltr" value={clientId} placeholder="123456789-xxxx.apps.googleusercontent.com" onChange={e => setClientId(e.target.value)} /></label>
-    {info?.googleClientIdFromEnv && !clientId && <p className="muted">{s.t('admGoogleFromEnv')}</p>}
+    {info.googleClientIdFromEnv && !clientId && <p className="muted">{s.t('admGoogleFromEnv')}</p>}
+    <div className="button-row"><button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button></div>
+  </form>;
+}
+
+function CardSettings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [apiKey, setApiKey] = useState('');
+  const [walletId, setWalletId] = useState(info.konnectWalletId);
+  const [mode, setMode] = useState(info.konnectEnv || 'sandbox');
+  const [busy, setBusy] = useState(false);
+  const on = (info.konnectApiKeySet && Boolean(info.konnectWalletId)) || info.konnectApiKeyFromEnv;
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    await save({ ...(apiKey.trim() ? { konnectApiKey: apiKey.trim() } : {}), konnectWalletId: walletId.trim(), konnectEnv: mode });
+    setBusy(false);
+  }
+  async function clear() { setBusy(true); await save({ konnectApiKey: '', konnectWalletId: '' }); setBusy(false); }
+  return <form className="service-card admin-form" onSubmit={submit}>
+    <h2>{s.t('admCardTitle')}</h2>
+    <p className={on ? 'stock-pill' : 'sold-pill'}>{on ? s.t('admCardOn') : s.t('admCardOff')}</p>
+    <ol className="admin-steps">
+      <li>{s.t('admCardStep1')} <a className="text-link" href="https://dashboard.sandbox.konnect.network" target="_blank" rel="noopener noreferrer">dashboard.sandbox.konnect.network</a> · <a className="text-link" href="https://dashboard.konnect.network" target="_blank" rel="noopener noreferrer">dashboard.konnect.network</a></li>
+      <li>{s.t('admCardStep2')}</li>
+      <li>{s.t('admCardStep3')}</li>
+    </ol>
+    <label><span>{s.t('admKonnectApiKey')}</span><input dir="ltr" type="password" autoComplete="off" value={apiKey} placeholder={info.konnectApiKeySet ? '••••••••' : ''} onChange={e => setApiKey(e.target.value)} /></label>
+    {info.konnectApiKeySet && <p className="muted">{s.t('admSecretSet')}</p>}
+    {info.konnectApiKeyFromEnv && !info.konnectApiKeySet && <p className="muted">{s.t('admFromEnv')}</p>}
+    <label><span>{s.t('admKonnectWalletId')}</span><input dir="ltr" value={walletId} onChange={e => setWalletId(e.target.value)} /></label>
+    <label><span>{s.t('admKonnectEnv')}</span><select value={mode} onChange={e => setMode(e.target.value)}><option value="sandbox">Sandbox (test)</option><option value="production">Production</option></select></label>
+    <div className="button-row">
+      <button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button>
+      {info.konnectApiKeySet && <button type="button" className="button secondary" disabled={busy} onClick={clear}>{s.t('admClearCard')}</button>}
+    </div>
+  </form>;
+}
+
+function Trc20Settings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [address, setAddress] = useState(info.trc20Address);
+  const [apiKey, setApiKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    await save({ trc20Address: address.trim(), ...(apiKey.trim() ? { trongridApiKey: apiKey.trim() } : {}) });
+    setBusy(false);
+  }
+  return <form className="service-card admin-form" onSubmit={submit}>
+    <h2>{s.t('admTrc20Title')}</h2>
+    <p className={info.effectiveTrc20Address ? 'stock-pill' : 'sold-pill'}>{info.effectiveTrc20Address ? s.t('admTrc20On') : s.t('admTrc20Off')}</p>
+    <ol className="admin-steps">
+      <li>{s.t('admTrc20Step1')}</li>
+      <li>{s.t('admTrc20Step2')}</li>
+      <li>{s.t('admTrc20Step3')} <a className="text-link" href="https://www.trongrid.io" target="_blank" rel="noopener noreferrer">trongrid.io</a></li>
+    </ol>
+    <label><span>{s.t('admTrc20Address')}</span><input dir="ltr" value={address} maxLength={34} placeholder="T…" onChange={e => setAddress(e.target.value)} /></label>
+    {info.trc20AddressFromEnv && !address && <p className="muted">{s.t('admFromEnv')}</p>}
+    <label><span>{s.t('admTrongridKey')}</span><input dir="ltr" type="password" autoComplete="off" value={apiKey} placeholder={info.trongridApiKeySet ? '••••••••' : ''} onChange={e => setApiKey(e.target.value)} /></label>
+    {info.trongridApiKeySet && <p className="muted">{s.t('admSecretSet')}</p>}
     <div className="button-row"><button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button></div>
   </form>;
 }

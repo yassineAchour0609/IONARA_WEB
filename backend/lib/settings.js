@@ -1,7 +1,16 @@
 const db = require('../config/db');
 
 // Settings editable from the admin panel. Environment variables remain the fallback.
-const KEYS = { googleClientId: { key: 'google_client_id', env: 'GOOGLE_CLIENT_ID' } };
+const KEYS = {
+  googleClientId: { key: 'google_client_id', env: 'GOOGLE_CLIENT_ID' },
+  // USDT on the TRON network (TRC20): the shop's receiving wallet and an optional TronGrid API key.
+  trc20Address: { key: 'trc20_address', env: 'TRC20_ADDRESS' },
+  trongridApiKey: { key: 'trongrid_api_key', env: 'TRONGRID_API_KEY', secret: true },
+  // Konnect card payments (Visa / Mastercard, e-DINAR). Stored values take priority over backend/.env.
+  konnectApiKey: { key: 'konnect_api_key', env: 'KONNECT_API_KEY', secret: true },
+  konnectWalletId: { key: 'konnect_wallet_id', env: 'KONNECT_WALLET_ID' },
+  konnectEnv: { key: 'konnect_env', env: 'KONNECT_ENV' },
+};
 let cache = null;
 let cacheGeneration = -1;
 
@@ -14,11 +23,13 @@ async function load() {
   return cache;
 }
 
+// Value saved from the admin panel only (no environment fallback).
+async function stored(name) {
+  try { return (await load())[KEYS[name].key] || ''; } catch { return ''; }
+}
+
 async function get(name) {
-  const def = KEYS[name];
-  let stored = '';
-  try { stored = (await load())[def.key] || ''; } catch { stored = ''; }
-  return stored || process.env[def.env] || '';
+  return (await stored(name)) || process.env[KEYS[name].env] || '';
 }
 
 async function set(name, value) {
@@ -31,13 +42,18 @@ async function set(name, value) {
   cache = null;
 }
 
+// Admin view: plain values for public settings, only "is set" flags for secrets.
 async function describe() {
-  const stored = await load().catch(() => ({}));
-  return {
-    googleClientId: stored.google_client_id || '',
-    googleClientIdFromEnv: Boolean(process.env.GOOGLE_CLIENT_ID),
-    effectiveGoogleClientId: await get('googleClientId'),
-  };
+  const result = {};
+  for (const [name, def] of Object.entries(KEYS)) {
+    const value = await stored(name);
+    if (def.secret) result[name + 'Set'] = Boolean(value);
+    else result[name] = value;
+    result[name + 'FromEnv'] = Boolean(process.env[def.env]);
+  }
+  result.effectiveGoogleClientId = await get('googleClientId');
+  result.effectiveTrc20Address = await get('trc20Address');
+  return result;
 }
 
-module.exports = { get, set, describe };
+module.exports = { get, set, stored, describe, KEYS };

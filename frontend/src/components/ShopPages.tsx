@@ -10,8 +10,8 @@ import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 
 const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
-const paymentKeys: MessageKey[] = ['payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo', 'payCrypto', 'payRedotpay'];
-const paymentLogos: Partial<Record<MessageKey, string>> = { payD17: 'd17', payFlouci: 'flouci', payWafacash: 'wafacash', payIzi: 'izi', payVirement: 'virement', payCrypto: 'crypto', payRedotpay: 'redotpay' };
+const paymentKeys: MessageKey[] = ['payCard', 'payTrc20', 'payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo', 'payCrypto', 'payRedotpay'];
+const paymentLogos: Partial<Record<MessageKey, string>> = { payCard: 'visa', payTrc20: 'crypto', payD17: 'd17', payFlouci: 'flouci', payWafacash: 'wafacash', payIzi: 'izi', payVirement: 'virement', payCrypto: 'crypto', payRedotpay: 'redotpay' };
 const platformLogos = [['steam', 'Steam'], ['playstation', 'PlayStation'], ['xbox', 'Xbox'], ['riot', 'Riot Games'], ['rockstar', 'Rockstar'], ['roblox', 'Roblox'], ['ea', 'EA Sports'], ['epic', 'Epic Games'], ['google-play', 'Google Play']] as const;
 
 function PaymentStrip() {

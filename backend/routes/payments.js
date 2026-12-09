@@ -2,17 +2,24 @@ const router = require('express').Router();
 const { getProvider } = require('../lib/payments');
 const { syncPayment } = require('../lib/payments/service');
 const { asyncRoute } = require('../lib/errors');
+const settings = require('../lib/settings');
 
-// Public: tells the storefront whether online payment is available (no secrets).
-function paymentConfig(req, res) {
-  const provider = getProvider();
-  res.json({ enabled: Boolean(provider), provider: provider ? provider.name : null, currency: 'TND' });
-}
+// Public: tells the storefront which online payments are available (no secrets).
+// The TRC20 wallet address is public by nature: customers need it to send USDT.
+const paymentConfig = asyncRoute(async (req, res) => {
+  const [provider, trc20Address] = await Promise.all([getProvider(), settings.get('trc20Address')]);
+  res.json({
+    enabled: Boolean(provider),
+    provider: provider ? provider.name : null,
+    currency: 'TND',
+    trc20: { enabled: Boolean(trc20Address), address: trc20Address || null, currency: 'USD' },
+  });
+});
 
 // Gateway notification. Konnect sends ?payment_ref=, Flouci sends ?payment_id=. The status is always
 // re-checked with the gateway API, so a forged call cannot mark an order paid.
 router.get('/webhook/:provider', asyncRoute(async (req, res) => {
-  const provider = getProvider();
+  const provider = await getProvider();
   if (!provider || provider.name !== req.params.provider) return res.status(404).json({ code: 'NOT_FOUND' });
   const reference = provider.referenceFromWebhook(req);
   try {
