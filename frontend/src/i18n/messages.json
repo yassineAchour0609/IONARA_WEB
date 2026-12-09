@@ -243,7 +243,15 @@
     "PAYMENT_UNAVAILABLE": "Ce mode de paiement n'est pas disponible.",
     "NOT_FOUND": "Commande ou produit introuvable.",
     "FORBIDDEN": "Cette demande n'est pas autorisée.",
-    "RATE_LIMITED": "Trop de demandes. Réessayez dans quelques minutes."
+    "RATE_LIMITED": "Trop de demandes. Réessayez dans quelques minutes.",
+    "payOnline": "Paiement en ligne (carte bancaire, e-DINAR, wallet)",
+    "payOnlineInfo": "Vous serez redirigé vers la page de paiement sécurisée de notre partenaire tunisien. La commande est marquée payée dès la confirmation du paiement.",
+    "payNow": "Payer en ligne",
+    "redirectingToPayment": "Redirection vers le paiement sécurisé…",
+    "paymentConfirmed": "Paiement confirmé. Merci ! Votre commande est en cours de traitement.",
+    "paymentNotCompleted": "Le paiement n'a pas abouti. Vous pouvez réessayer depuis votre commande.",
+    "PAYMENT_GATEWAY_ERROR": "Le service de paiement est momentanément indisponible. Réessayez dans un instant.",
+    "ALREADY_PAID": "Cette commande est déjà payée."
   },
   "en": {
     "home": "Home",
@@ -489,7 +497,15 @@
     "PAYMENT_UNAVAILABLE": "This payment method is unavailable.",
     "NOT_FOUND": "Order or product not found.",
     "FORBIDDEN": "This request is not allowed.",
-    "RATE_LIMITED": "Too many requests. Try again in a few minutes."
+    "RATE_LIMITED": "Too many requests. Try again in a few minutes.",
+    "payOnline": "Pay online (bank card, e-DINAR, wallet)",
+    "payOnlineInfo": "You will be redirected to our Tunisian partner's secure payment page. The order is marked paid as soon as the payment is confirmed.",
+    "payNow": "Pay online",
+    "redirectingToPayment": "Redirecting to secure payment…",
+    "paymentConfirmed": "Payment confirmed. Thank you! Your order is being processed.",
+    "paymentNotCompleted": "The payment was not completed. You can try again from your order.",
+    "PAYMENT_GATEWAY_ERROR": "The payment service is temporarily unavailable. Please try again shortly.",
+    "ALREADY_PAID": "This order is already paid."
   },
   "ar": {
     "home": "الرئيسية",
@@ -735,6 +751,14 @@
     "PAYMENT_UNAVAILABLE": "طريقة الدفع هذه غير متاحة.",
     "NOT_FOUND": "الطلب أو المنتج غير موجود.",
     "FORBIDDEN": "هذا الطلب غير مسموح.",
-    "RATE_LIMITED": "طلبات كثيرة. حاول مجدداً بعد بضع دقائق."
+    "RATE_LIMITED": "طلبات كثيرة. حاول مجدداً بعد بضع دقائق.",
+    "payOnline": "الدفع عبر الإنترنت (بطاقة بنكية، e-DINAR، محفظة)",
+    "payOnlineInfo": "سيتم توجيهك إلى صفحة الدفع الآمنة لشريكنا التونسي. يتم اعتبار الطلب مدفوعاً فور تأكيد الدفع.",
+    "payNow": "ادفع عبر الإنترنت",
+    "redirectingToPayment": "جارٍ التوجيه إلى الدفع الآمن…",
+    "paymentConfirmed": "تم تأكيد الدفع. شكراً! طلبك قيد المعالجة.",
+    "paymentNotCompleted": "لم يكتمل الدفع. يمكنك إعادة المحاولة من طلبك.",
+    "PAYMENT_GATEWAY_ERROR": "خدمة الدفع غير متاحة مؤقتاً. حاول مرة أخرى بعد قليل.",
+    "ALREADY_PAID": "هذا الطلب مدفوع بالفعل."
   }
 }
