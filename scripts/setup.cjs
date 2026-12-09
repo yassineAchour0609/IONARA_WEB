@@ -37,4 +37,4 @@ if (!fs.existsSync(env)) {
   const template = fs.readFileSync(path.join(root, 'backend', '.env.example'), 'utf8');
   fs.writeFileSync(env, template.replace('REPLACE_WITH_RANDOM_SECRET', randomBytes(48).toString('hex')), { mode: 0o600 });
 }
-console.log('Setup complete. Configure MongoDB in backend/.env, then run npm run dev.');
+console.log('Setup complete. The embedded PostgreSQL database is created in backend/data on first start. Run npm run dev.');

@@ -1,34 +1,167 @@
-const mongoose = require('mongoose');
-const schema = new mongoose.Schema({
-  orderNumber: { type: String, required: true, unique: true },
-  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  requestId: { type: String, required: true },
-  customer: { name: { type: String, required: true }, email: { type: String, required: true }, phone: { type: String, required: true } },
-  items: [{ productId: String, title: String, platform: String, price: Number, quantity: Number }],
-  currency: { type: String, enum: ['TND', 'EUR', 'USD'], required: true },
-  subtotal: Number, discount: Number, total: Number, promoCode: String,
-  paymentMethod: { type: String, enum: ['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online'], default: 'd17' },
-  confirmationChannel: { type: String, enum: ['whatsapp', 'instagram'], default: 'whatsapp' },
-  notes: { type: String, maxlength: 300, default: '' },
-  playerAccount: { type: String, maxlength: 160, default: '' },
-  paymentProof: { type: String, maxlength: 200, default: '' },
-  isGift: { type: Boolean, default: false },
-  giftRecipientName: { type: String, maxlength: 100, default: '' },
-  giftMessage: { type: String, maxlength: 240, default: '' },
-  pointsAwarded: { type: Number, default: 0 },
-  status: { type: String, enum: ['pending_confirmation', 'processing', 'delivered', 'cancelled'], default: 'pending_confirmation' },
-  paymentStatus: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
-  locale: { type: String, enum: ['fr', 'en', 'ar'], default: 'fr' },
-  onlinePayment: {
-    provider: { type: String, enum: ['konnect', 'flouci'] },
-    reference: String,
-    payUrl: String,
-    status: { type: String, enum: ['pending', 'paid', 'failed', 'amount_mismatch'] },
-    amountMillimes: Number,
-    startedAt: Date,
-    paidAt: Date,
-  },
-}, { timestamps: true });
-schema.index({ user: 1, requestId: 1 }, { unique: true });
-schema.index({ 'onlinePayment.provider': 1, 'onlinePayment.reference': 1 }, { sparse: true });
-module.exports = mongoose.model('Order', schema);
+const { randomUUID } = require('crypto');
+const db = require('../config/db');
+
+function fromRow(row, items = []) {
+  if (!row) return null;
+  const order = {
+    _id: row.id,
+    orderNumber: row.order_number,
+    user: row.user_id,
+    requestId: row.request_id,
+    customer: { name: row.customer_name, email: row.customer_email, phone: row.customer_phone },
+    items: items.map(item => ({
+      productId: item.product_id,
+      title: item.title,
+      platform: item.platform,
+      price: Number(item.unit_price),
+      quantity: Number(item.quantity),
+    })),
+    currency: row.currency,
+    subtotal: Number(row.subtotal),
+    discount: Number(row.discount),
+    total: Number(row.total),
+    promoCode: row.promo_code,
+    paymentMethod: row.payment_method,
+    confirmationChannel: row.confirmation_channel,
+    notes: row.notes,
+    playerAccount: row.player_account,
+    paymentProof: row.payment_proof,
+    isGift: Boolean(row.is_gift),
+    giftRecipientName: row.gift_recipient_name,
+    giftMessage: row.gift_message,
+    pointsAwarded: Number(row.points_awarded),
+    status: row.status,
+    paymentStatus: row.payment_status,
+    locale: row.locale,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+  if (row.online_provider) {
+    order.onlinePayment = {
+      provider: row.online_provider,
+      reference: row.online_reference || undefined,
+      payUrl: row.online_pay_url || undefined,
+      status: row.online_status || undefined,
+      amountMillimes: row.online_amount_millimes == null ? undefined : Number(row.online_amount_millimes),
+      startedAt: row.online_started_at || undefined,
+      paidAt: row.online_paid_at || undefined,
+    };
+  }
+  return order;
+}
+
+// Loads the items of the given order rows and returns API-shaped orders.
+async function hydrate(rows) {
+  if (!rows.length) return [];
+  const ids = rows.map(r => r.id);
+  const { rows: items } = await db.query('SELECT * FROM order_items WHERE order_id = ANY($1::uuid[]) ORDER BY id', [ids]);
+  return rows.map(row => fromRow(row, items.filter(item => item.order_id === row.id)));
+}
+
+async function findWhere(where, params) {
+  const { rows } = await db.query(`SELECT * FROM orders WHERE ${where} LIMIT 1`, params);
+  return (await hydrate(rows))[0] || null;
+}
+
+const findById = id => findWhere('id = $1', [id]);
+const findByNumber = (orderNumber, userId = null) => userId
+  ? findWhere('order_number = $1 AND user_id = $2', [orderNumber, userId])
+  : findWhere('order_number = $1', [orderNumber]);
+const findByUserRequest = (userId, requestId) => findWhere('user_id = $1 AND request_id = $2', [userId, requestId]);
+const findByNumberAndPhone = (orderNumber, phone) => findWhere('order_number = $1 AND customer_phone = $2', [orderNumber, phone]);
+const findByOnlineReference = (provider, reference) => findWhere('online_provider = $1 AND online_reference = $2', [provider, reference]);
+
+async function list(userId = null, limit = 100) {
+  const { rows } = userId
+    ? await db.query('SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2', [userId, limit])
+    : await db.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT $1', [limit]);
+  return hydrate(rows);
+}
+
+async function create(v) {
+  const id = randomUUID();
+  await db.withTransaction(async tx => {
+    await tx.query(
+      `INSERT INTO orders (id, order_number, user_id, request_id, customer_name, customer_email, customer_phone, currency,
+        subtotal, discount, total, promo_code, payment_method, confirmation_channel, notes, player_account, payment_proof,
+        is_gift, gift_recipient_name, gift_message, locale)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+      [id, v.orderNumber, v.user, v.requestId, v.customer.name, v.customer.email, v.customer.phone, v.currency,
+        v.subtotal, v.discount, v.total, v.promoCode || '', v.paymentMethod, v.confirmationChannel, v.notes, v.playerAccount, v.paymentProof,
+        v.isGift, v.giftRecipientName, v.giftMessage, v.locale],
+    );
+    for (const item of v.items) {
+      await tx.query(
+        'INSERT INTO order_items (order_id, product_id, title, platform, unit_price, quantity) VALUES ($1, $2, $3, $4, $5, $6)',
+        [id, item.productId, item.title.slice(0, 200), String(item.platform || '').slice(0, 80), item.price, item.quantity],
+      );
+    }
+  });
+  return findById(id);
+}
+
+// Applies a whitelisted set of field updates to the orders matching `where` and returns the first updated order.
+const FIELDS = {
+  status: 'status',
+  paymentStatus: 'payment_status',
+  paymentProof: 'payment_proof',
+  paymentMethod: 'payment_method',
+  pointsAwarded: 'points_awarded',
+  onlineProvider: 'online_provider',
+  onlineReference: 'online_reference',
+  onlinePayUrl: 'online_pay_url',
+  onlineStatus: 'online_status',
+  onlineAmountMillimes: 'online_amount_millimes',
+  onlineStartedAt: 'online_started_at',
+  onlinePaidAt: 'online_paid_at',
+};
+async function updateWhere(where, whereParams, updates) {
+  const keys = Object.keys(updates).filter(k => FIELDS[k]);
+  if (!keys.length) {
+    const { rows } = await db.query(`SELECT * FROM orders WHERE ${where} LIMIT 1`, whereParams);
+    return (await hydrate(rows))[0] || null;
+  }
+  const offset = whereParams.length;
+  const sets = keys.map((k, i) => `${FIELDS[k]} = $${offset + i + 1}`).join(', ');
+  const { rows } = await db.query(
+    `UPDATE orders SET ${sets}, updated_at = NOW() WHERE ${where} RETURNING *`,
+    [...whereParams, ...keys.map(k => updates[k])],
+  );
+  return (await hydrate(rows.slice(0, 1)))[0] || null;
+}
+
+const updateById = (id, updates) => updateWhere('id = $1', [id], updates);
+const updateByNumber = (orderNumber, updates, userId = null) => userId
+  ? updateWhere('order_number = $1 AND user_id = $2', [orderNumber, userId], updates)
+  : updateWhere('order_number = $1', [orderNumber], updates);
+const updateByNumberAndPhone = (orderNumber, phone, updates) => updateWhere('order_number = $1 AND customer_phone = $2', [orderNumber, phone], updates);
+
+async function count() {
+  const { rows } = await db.query('SELECT COUNT(*)::int AS n FROM orders');
+  return Number(rows[0].n);
+}
+
+// Quantities sold per product line on paid or delivered orders.
+async function confirmedItems() {
+  const { rows } = await db.query(
+    `SELECT oi.product_id, oi.quantity FROM order_items oi JOIN orders o ON o.id = oi.order_id
+     WHERE o.payment_status = 'paid' OR o.status = 'delivered'`,
+  );
+  return rows.map(r => ({ productId: r.product_id, quantity: Number(r.quantity) }));
+}
+
+async function userBoughtProduct(userId, slug) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+     WHERE o.user_id = $1 AND (oi.product_id = $2 OR oi.product_id LIKE $3) LIMIT 1`,
+    [userId, slug, slug.replace(/[\\%_]/g, '\\$&') + ':%'],
+  );
+  return rows.length > 0;
+}
+
+const isUniqueViolation = error => error?.code === '23505';
+
+module.exports = {
+  findById, findByNumber, findByUserRequest, findByNumberAndPhone, findByOnlineReference, list, create,
+  updateById, updateByNumber, updateByNumberAndPhone, updateWhere, count, confirmedItems, userBoughtProduct, isUniqueViolation,
+};

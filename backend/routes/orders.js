@@ -19,7 +19,7 @@ router.get('/track', asyncRoute(async (req, res) => {
   const orderNumber = typeof req.query.orderNumber === 'string' ? req.query.orderNumber.trim() : '';
   const phone = normalizeTunisiaPhone(req.query.phone);
   if (!orderNumber || !phone) throw new ApiError(400, 'INVALID_PHONE');
-  const order = await Order.findOne({ orderNumber, 'customer.phone': phone });
+  const order = await Order.findByNumberAndPhone(orderNumber, phone);
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json({ order });
 }));
@@ -30,11 +30,7 @@ router.post('/track/proof', asyncRoute(async (req, res) => {
   const paymentProof = typeof req.body.paymentProof === 'string' ? req.body.paymentProof.trim().slice(0, 200) : '';
   if (!orderNumber || !phone) throw new ApiError(400, 'INVALID_PHONE');
   if (!paymentProof) throw new ApiError(400, 'INVALID_ORDER');
-  const order = await Order.findOneAndUpdate(
-    { orderNumber, 'customer.phone': phone },
-    { $set: { paymentProof } },
-    { new: true }
-  );
+  const order = await Order.updateByNumberAndPhone(orderNumber, phone, { paymentProof });
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json({ order });
 }));
@@ -44,7 +40,7 @@ router.use(protect);
 router.post('/', asyncRoute(async (req, res) => {
   const { customer, items, currency, promoCode, requestId, locale } = req.body;
   if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/i.test(requestId)) throw new ApiError(400, 'INVALID_ORDER');
-  const existing = await Order.findOne({ user: req.user._id, requestId });
+  const existing = await Order.findByUserRequest(req.user._id, requestId);
   if (existing) return res.json({ order: existing });
   if (!customer || typeof customer.name !== 'string' || customer.name.trim().length < 2 || customer.name.length > 100 || typeof customer.phone !== 'string') throw new ApiError(400, 'INVALID_CUSTOMER');
   const phone = normalizeTunisiaPhone(customer.phone);
@@ -79,33 +75,32 @@ router.post('/', asyncRoute(async (req, res) => {
   let order;
   try { order = await Order.create(values); }
   catch (error) {
-    if (error.code !== 11000) throw error;
-    order = await Order.findOne({ user: req.user._id, requestId });
+    if (!Order.isUniqueViolation(error)) throw error;
+    order = await Order.findByUserRequest(req.user._id, requestId);
     if (!order) throw error;
   }
   res.status(201).json({ order });
 }));
 
 router.get('/', asyncRoute(async (req, res) => {
-  const filter = req.user.role === 'admin' && req.query.scope === 'all' ? {} : { user: req.user._id };
-  const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(100);
+  const orders = await Order.list(req.user.role === 'admin' && req.query.scope === 'all' ? null : req.user._id, 100);
   res.json({ orders });
 }));
 
 router.get('/:orderNumber', asyncRoute(async (req, res) => {
-  const filter = req.user.role === 'admin' ? { orderNumber: req.params.orderNumber } : { orderNumber: req.params.orderNumber, user: req.user._id };
-  const order = await Order.findOne(filter);
+  const order = await Order.findByNumber(...ownerFilter(req));
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json({ order });
 }));
 
+// [orderNumber, userId]: admins can reach any order, customers only their own.
 function ownerFilter(req) {
-  return req.user.role === 'admin' ? { orderNumber: req.params.orderNumber } : { orderNumber: req.params.orderNumber, user: req.user._id };
+  return [req.params.orderNumber, req.user.role === 'admin' ? null : req.user._id];
 }
 
 // Starts an online payment (Konnect or Flouci, per PAYMENT_PROVIDER) and returns the hosted payment link.
 router.post('/:orderNumber/pay', asyncRoute(async (req, res) => {
-  const order = await Order.findOne(ownerFilter(req));
+  const order = await Order.findByNumber(...ownerFilter(req));
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json(await startPayment(order));
 }));
@@ -113,7 +108,7 @@ router.post('/:orderNumber/pay', asyncRoute(async (req, res) => {
 // Called by the storefront after the gateway redirects back; re-checks the status with the gateway.
 router.post('/:orderNumber/pay/verify', asyncRoute(async (req, res) => {
   const provider = requireProvider();
-  const order = await Order.findOne(ownerFilter(req));
+  const order = await Order.findByNumber(...ownerFilter(req));
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   if (!order.onlinePayment?.reference || order.onlinePayment.provider !== provider.name) return res.json({ order });
   let updated;
@@ -128,15 +123,15 @@ router.post('/:orderNumber/pay/verify', asyncRoute(async (req, res) => {
 router.patch('/:orderNumber/proof', asyncRoute(async (req, res) => {
   const paymentProof = typeof req.body.paymentProof === 'string' ? req.body.paymentProof.trim().slice(0, 200) : '';
   if (!paymentProof) throw new ApiError(400, 'INVALID_ORDER');
-  const filter = req.user.role === 'admin' ? { orderNumber: req.params.orderNumber } : { orderNumber: req.params.orderNumber, user: req.user._id };
-  const order = await Order.findOneAndUpdate(filter, { $set: { paymentProof } }, { new: true });
+  const [orderNumber, userId] = ownerFilter(req);
+  const order = await Order.updateByNumber(orderNumber, { paymentProof }, userId);
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json({ order });
 }));
 
 router.patch('/:orderNumber', asyncRoute(async (req, res) => {
   if (req.user.role !== 'admin') throw new ApiError(403, 'FORBIDDEN');
-  const existing = await Order.findOne({ orderNumber: req.params.orderNumber });
+  const existing = await Order.findByNumber(req.params.orderNumber);
   if (!existing) throw new ApiError(404, 'NOT_FOUND');
   const updates = {};
   if (req.body.status !== undefined) {
@@ -155,7 +150,7 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
     const earnedPoints = await awardOrderPoints(existing);
     if (earnedPoints) updates.pointsAwarded = earnedPoints;
   }
-  const order = await Order.findOneAndUpdate({ orderNumber: req.params.orderNumber }, { $set: updates }, { new: true });
+  const order = await Order.updateByNumber(req.params.orderNumber, updates);
   res.json({ order });
 }));
 

@@ -10,7 +10,8 @@ const protect = asyncRoute(async (req, res, next) => {
   let decoded;
   try { decoded = jwt.verify(cookie?.slice('ionara_session='.length) || '', process.env.JWT_SECRET, { algorithms: ['HS256'] }); }
   catch { throw new ApiError(401, 'UNAUTHORIZED'); }
-  const user = await User.findById(decoded.id).select('-password');
+  if (typeof decoded?.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(decoded.id)) throw new ApiError(401, 'UNAUTHORIZED');
+  const user = await User.findById(decoded.id);
   if (!user) throw new ApiError(401, 'UNAUTHORIZED');
   req.user = user;
   next();

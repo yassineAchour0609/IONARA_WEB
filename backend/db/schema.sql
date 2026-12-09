@@ -1,0 +1,83 @@
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY,
+  username VARCHAR(60) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  phone VARCHAR(40) NOT NULL DEFAULT '',
+  role VARCHAR(20) NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
+  loyalty_points INTEGER NOT NULL DEFAULT 25 CHECK (loyalty_points >= 0),
+  referral_code VARCHAR(32) NOT NULL UNIQUE,
+  referred_by VARCHAR(32) NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id UUID PRIMARY KEY,
+  order_number VARCHAR(64) NOT NULL UNIQUE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_id UUID NOT NULL,
+  customer_name VARCHAR(100) NOT NULL,
+  customer_email VARCHAR(255) NOT NULL,
+  customer_phone VARCHAR(40) NOT NULL,
+  currency VARCHAR(3) NOT NULL CHECK (currency IN ('TND', 'EUR', 'USD')),
+  subtotal NUMERIC(12, 3) NOT NULL,
+  discount NUMERIC(12, 3) NOT NULL DEFAULT 0,
+  total NUMERIC(12, 3) NOT NULL,
+  promo_code VARCHAR(32) NOT NULL DEFAULT '',
+  payment_method VARCHAR(32) NOT NULL DEFAULT 'd17',
+  confirmation_channel VARCHAR(16) NOT NULL DEFAULT 'whatsapp' CHECK (confirmation_channel IN ('whatsapp', 'instagram')),
+  notes VARCHAR(300) NOT NULL DEFAULT '',
+  player_account VARCHAR(160) NOT NULL DEFAULT '',
+  payment_proof VARCHAR(200) NOT NULL DEFAULT '',
+  is_gift BOOLEAN NOT NULL DEFAULT FALSE,
+  gift_recipient_name VARCHAR(100) NOT NULL DEFAULT '',
+  gift_message VARCHAR(240) NOT NULL DEFAULT '',
+  points_awarded INTEGER NOT NULL DEFAULT 0,
+  status VARCHAR(32) NOT NULL DEFAULT 'pending_confirmation' CHECK (status IN ('pending_confirmation', 'processing', 'delivered', 'cancelled')),
+  payment_status VARCHAR(16) NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid', 'paid')),
+  locale VARCHAR(5) NOT NULL DEFAULT 'fr' CHECK (locale IN ('fr', 'en', 'ar')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT orders_user_request_unique UNIQUE (user_id, request_id)
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id SERIAL PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id VARCHAR(120) NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  platform VARCHAR(80) NOT NULL,
+  unit_price NUMERIC(12, 3) NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity > 0)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id UUID PRIMARY KEY,
+  product_slug VARCHAR(120) NOT NULL,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  author_name VARCHAR(60) NOT NULL,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment VARCHAR(500) NOT NULL,
+  verified_purchase BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_track ON orders (order_number, customer_phone);
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items (order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items (product_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_slug_created ON reviews (product_slug, created_at DESC);
+
+-- Google sign-in and online payment (Konnect / Flouci) support.
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id VARCHAR(255);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id ON users (google_id) WHERE google_id IS NOT NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_provider VARCHAR(16);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_reference VARCHAR(100);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_pay_url TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_status VARCHAR(20);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_amount_millimes INTEGER;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_started_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_paid_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_orders_online_ref ON orders (online_provider, online_reference);
