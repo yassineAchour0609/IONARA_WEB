@@ -10,7 +10,8 @@
     "start": "node scripts/start.cjs --production",
     "test": "npm --prefix backend test",
     "test:browser": "playwright test",
-    "test:i18n": "node --test tests/i18n.test.cjs"
+    "test:i18n": "node --test tests/i18n.test.cjs",
+    "make-admin": "npm --prefix backend run make-admin --"
   },
   "engines": {
     "node": ">=20.19.0"

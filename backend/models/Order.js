@@ -1,7 +1,8 @@
 const { randomUUID } = require('crypto');
 const db = require('../config/db');
+const Account = require('./Account');
 
-function fromRow(row, items = []) {
+function fromRow(row, items = [], accounts = []) {
   if (!row) return null;
   const order = {
     _id: row.id,
@@ -35,6 +36,7 @@ function fromRow(row, items = []) {
     locale: row.locale,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    deliveredAccounts: accounts,
   };
   if (row.online_provider) {
     order.onlinePayment = {
@@ -54,8 +56,11 @@ function fromRow(row, items = []) {
 async function hydrate(rows) {
   if (!rows.length) return [];
   const ids = rows.map(r => r.id);
-  const { rows: items } = await db.query('SELECT * FROM order_items WHERE order_id = ANY($1::uuid[]) ORDER BY id', [ids]);
-  return rows.map(row => fromRow(row, items.filter(item => item.order_id === row.id)));
+  const [{ rows: items }, accounts] = await Promise.all([
+    db.query('SELECT * FROM order_items WHERE order_id = ANY($1::uuid[]) ORDER BY id', [ids]),
+    Account.forOrders(ids),
+  ]);
+  return rows.map(row => fromRow(row, items.filter(item => item.order_id === row.id), accounts[row.id] || []));
 }
 
 async function findWhere(where, params) {

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt } from 'lucide-react';
+import { Minus, Plus, Trash2, CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -218,6 +218,15 @@ function SavedOrder({ order: initialOrder, guestPhone }: { order: Order; guestPh
     </div>}
     <p className="notice">{order.paymentStatus === 'paid' ? s.t(('status_' + order.status) as MessageKey) : s.t('pending')}</p>
     <strong>{s.formatPrice(order.total, order.currency)}</strong>
+    {!!order.deliveredAccounts?.length && <div className="delivered-accounts">
+      <strong><KeyRound size={16} className="accent" /> {s.t('deliveredAccountsTitle')}</strong>
+      {order.deliveredAccounts.map((acc, i) => <div className="delivered-account" key={i} dir="ltr">
+        <span><small>{s.t('accountLogin')}</small><code>{acc.login}</code></span>
+        {acc.secret && <span><small>{s.t('accountSecret')}</small><code>{acc.secret}</code></span>}
+        {acc.notes && <p className="muted">{acc.notes}</p>}
+      </div>)}
+      <p className="muted">{s.t('deliveredAccountsHint')}</p>
+    </div>}
     {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}>{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
     {order.paymentMethod !== 'online' && <form className="promo-form" onSubmit={savePaymentProof}>
       <input aria-label={s.t('paymentProofLabel')} placeholder={s.t('paymentProofHint')} value={proof} maxLength={200} onChange={e => setProof(e.target.value)} />

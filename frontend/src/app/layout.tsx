@@ -5,6 +5,7 @@ import './globals.css';
 import { ShopProvider } from '@/context/ShopContext';
 import ShopShell from '@/components/ShopShell';
 import { dictionaries, validLocale } from '@/i18n';
+import { fetchCatalog } from '@/lib/server-api';
 
 const display = Chakra_Petch({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
 const body = Outfit({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
@@ -17,10 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function RootLayout({children}:{children:React.ReactNode}) {
   const locale=validLocale((await cookies()).get('ionara_locale')?.value);
+  const catalog=await fetchCatalog();
   return <html lang={locale} dir={locale==='ar'?'rtl':'ltr'} data-scroll-behavior="smooth">
     <body className={`${display.variable} ${body.variable} ${arabic.variable}`}>
       <div className="backdrop" aria-hidden="true"><span className="orb orb-a" /><span className="orb orb-b" /><span className="orb orb-c" /><span className="grid-lines" /><span className="noise" /></div>
-      <ShopProvider locale={locale}><ShopShell>{children}</ShopShell></ShopProvider>
+      <ShopProvider locale={locale} initialCatalog={catalog}><ShopShell>{children}</ShopShell></ShopProvider>
     </body>
   </html>;
 }

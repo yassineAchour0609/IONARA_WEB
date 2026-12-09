@@ -36,14 +36,14 @@ router.post('/register', limiter, asyncRoute(async (req, res) => {
   }
   const user = await User.create({ username, email, password, referredBy, loyaltyPoints: startPoints });
   setSession(res, String(user._id));
-  res.status(201).json({ user: publicUser(user) });
+  res.status(201).json({ user: publicUser(await User.applyAdminList(user)) });
 }));
 router.post('/login', limiter, asyncRoute(async (req, res) => {
   const { email, password } = credentials(req.body);
   const user = await User.findByEmail(email);
   if (!user || !await User.matchPassword(user, password)) throw new ApiError(401, 'INVALID_CREDENTIALS');
   setSession(res, String(user._id));
-  res.json({ user: publicUser(user) });
+  res.json({ user: publicUser(await User.applyAdminList(user)) });
 }));
 router.post('/google', limiter, asyncRoute(async (req, res) => {
   const { googleId, email, name } = await google.verifyGoogleCredential(req.body.credential);
@@ -62,7 +62,7 @@ router.post('/google', limiter, asyncRoute(async (req, res) => {
     }
   }
   setSession(res, String(user._id));
-  res.status(status).json({ user: publicUser(user) });
+  res.status(status).json({ user: publicUser(await User.applyAdminList(user)) });
 }));
 router.post('/logout', (req, res) => { res.clearCookie('ionara_session', { ...cookieOptions, maxAge: undefined }); res.json({ success: true }); });
 router.get('/me', protect, (req, res) => res.json({ user: publicUser(req.user) }));

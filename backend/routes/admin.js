@@ -1,0 +1,123 @@
+const router = require('express').Router();
+const { randomUUID } = require('crypto');
+const db = require('../config/db');
+const Product = require('../models/Product');
+const Account = require('../models/Account');
+const User = require('../models/User');
+const catalog = require('../lib/catalog');
+const settings = require('../lib/settings');
+const { parseProduct } = require('../lib/productInput');
+const { requireAdmin } = require('../middleware/auth');
+const { ApiError, asyncRoute } = require('../lib/errors');
+
+router.use(requireAdmin);
+
+// ---- Products ----
+router.get('/products', asyncRoute(async (req, res) => {
+  await catalog.ensureLoaded();
+  const [products, stock] = await Promise.all([Product.list({ includeHidden: true }), Account.stock()]);
+  res.json({ products: products.map(p => ({ ...p, accountStock: stock[p.slug] || { available: 0, delivered: 0 } })) });
+}));
+
+router.post('/products', asyncRoute(async (req, res) => {
+  await catalog.ensureLoaded();
+  const product = parseProduct(req.body);
+  if (await Product.find(product.slug)) throw new ApiError(409, 'SLUG_EXISTS');
+  if (product.position === undefined) {
+    const { rows } = await db.query('SELECT COALESCE(MAX(position), 0)::int AS m FROM products');
+    product.position = Number(rows[0].m) + 10;
+  }
+  const created = await Product.create(product);
+  catalog.invalidate();
+  res.status(201).json({ product: created });
+}));
+
+router.put('/products/:slug', asyncRoute(async (req, res) => {
+  const existing = await Product.find(req.params.slug);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND');
+  const product = parseProduct(req.body, { slug: existing.slug });
+  if (product.position === undefined) product.position = existing.position;
+  const updated = await Product.update(existing.slug, product);
+  catalog.invalidate();
+  res.json({ product: updated });
+}));
+
+router.delete('/products/:slug', asyncRoute(async (req, res) => {
+  if (!await Product.remove(req.params.slug)) throw new ApiError(404, 'NOT_FOUND');
+  catalog.invalidate();
+  res.json({ success: true });
+}));
+
+// ---- Images (stored in the database so they survive rebuilds and redeploys) ----
+const IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
+router.post('/images', asyncRoute(async (req, res) => {
+  const match = typeof req.body.dataUrl === 'string' && /^data:(image\/[a-z+]+);base64,([A-Za-z0-9+/=]+)$/.exec(req.body.dataUrl);
+  if (!match || !IMAGE_TYPES[match[1]]) throw new ApiError(400, 'INVALID_IMAGE');
+  const data = Buffer.from(match[2], 'base64');
+  if (!data.length || data.length > 4 * 1024 * 1024) throw new ApiError(413, 'INVALID_IMAGE');
+  const id = randomUUID();
+  await db.query('INSERT INTO images (id, mime, data) VALUES ($1, $2, $3)', [id, match[1], data]);
+  res.status(201).json({ url: `/api/images/${id}` });
+}));
+
+// ---- Game accounts / codes in stock ----
+function accountFields(body) {
+  const login = typeof body?.login === 'string' ? body.login.trim() : '';
+  const secret = typeof body?.secret === 'string' ? body.secret.trim() : '';
+  const notes = typeof body?.notes === 'string' ? body.notes.trim() : '';
+  if (!login || login.length > 255 || secret.length > 500 || notes.length > 500) throw new ApiError(400, 'INVALID_ACCOUNT');
+  return { login, secret, notes };
+}
+
+router.get('/accounts', asyncRoute(async (req, res) => {
+  const productSlug = typeof req.query.product === 'string' ? req.query.product : '';
+  const status = ['available', 'delivered'].includes(req.query.status) ? req.query.status : '';
+  res.json({ accounts: await Account.list({ productSlug, status }), stock: await Account.stock() });
+}));
+
+router.post('/accounts', asyncRoute(async (req, res) => {
+  const productSlug = typeof req.body.productSlug === 'string' ? req.body.productSlug : '';
+  if (!await Product.find(productSlug)) throw new ApiError(404, 'NOT_FOUND');
+  const entries = Array.isArray(req.body.accounts) ? req.body.accounts : [];
+  if (!entries.length || entries.length > 500) throw new ApiError(400, 'INVALID_ACCOUNT');
+  const added = await Account.addMany(productSlug, entries.map(accountFields));
+  res.status(201).json({ added, stock: await Account.stock() });
+}));
+
+router.put('/accounts/:id', asyncRoute(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new ApiError(404, 'NOT_FOUND');
+  const account = await Account.update(req.params.id, accountFields(req.body));
+  if (!account) throw new ApiError(404, 'NOT_FOUND');
+  res.json({ account });
+}));
+
+router.delete('/accounts/:id', asyncRoute(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !await Account.remove(req.params.id)) throw new ApiError(404, 'NOT_FOUND');
+  res.json({ success: true, stock: await Account.stock() });
+}));
+
+// ---- Customers ----
+router.get('/users', asyncRoute(async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+  res.json({ users: await User.listForAdmin(search) });
+}));
+
+router.patch('/users/:id', asyncRoute(async (req, res) => {
+  if (!['customer', 'admin'].includes(req.body.role) || !/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new ApiError(400, 'INVALID_ROLE');
+  if (req.params.id === String(req.user._id) && req.body.role !== 'admin') throw new ApiError(400, 'INVALID_ROLE');
+  const user = await User.setRoleById(req.params.id, req.body.role);
+  if (!user) throw new ApiError(404, 'NOT_FOUND');
+  res.json({ success: true });
+}));
+
+// ---- Settings ----
+router.get('/settings', asyncRoute(async (req, res) => res.json({ settings: await settings.describe() })));
+
+router.put('/settings', asyncRoute(async (req, res) => {
+  const googleClientId = typeof req.body.googleClientId === 'string' ? req.body.googleClientId.trim() : '';
+  if (googleClientId && !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(googleClientId)) throw new ApiError(400, 'INVALID_GOOGLE_CLIENT_ID');
+  await settings.set('googleClientId', googleClientId);
+  res.json({ settings: await settings.describe() });
+}));
+
+module.exports = router;

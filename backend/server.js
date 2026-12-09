@@ -12,8 +12,10 @@ function startServer() {
 }
 
 connectDB()
-  .then(() => {
+  .then(async () => {
     console.log(`PostgreSQL connected (${getEngineName()}).`);
+    // Seeds the products table from shared/catalog.json the first time, then serves the catalog from the database.
+    await require('./lib/catalog').ensureLoaded();
     startServer();
   })
   .catch((err) => {

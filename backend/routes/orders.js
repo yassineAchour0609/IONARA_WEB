@@ -2,7 +2,8 @@ const router = require('express').Router();
 const { randomUUID } = require('crypto');
 const Order = require('../models/Order');
 const { protect } = require('../middleware/auth');
-const { quote } = require('../lib/catalog');
+const { quoteOrder } = require('../lib/catalog');
+const Account = require('../models/Account');
 const { ApiError, asyncRoute } = require('../lib/errors');
 const { awardOrderPoints } = require('../lib/loyalty');
 const { getProvider } = require('../lib/payments');
@@ -55,7 +56,7 @@ router.post('/', asyncRoute(async (req, res) => {
   const isGift = Boolean(req.body.isGift);
   const giftRecipientName = isGift && typeof req.body.giftRecipientName === 'string' ? req.body.giftRecipientName.trim().slice(0, 100) : '';
   const giftMessage = isGift && typeof req.body.giftMessage === 'string' ? req.body.giftMessage.trim().slice(0, 240) : '';
-  const pricing = quote(items, currency, promoCode);
+  const pricing = await quoteOrder(items, currency, promoCode);
   const values = {
     ...pricing,
     orderNumber: 'ION-' + randomUUID(),
@@ -150,8 +151,14 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
     const earnedPoints = await awardOrderPoints(existing);
     if (earnedPoints) updates.pointsAwarded = earnedPoints;
   }
-  const order = await Order.updateByNumber(req.params.orderNumber, updates);
-  res.json({ order });
+  let order = await Order.updateByNumber(req.params.orderNumber, updates);
+  // Delivering an order hands over the game accounts / codes in stock for its products.
+  let missingAccounts = 0;
+  if (order.status === 'delivered') {
+    missingAccounts = await Account.assignToOrder(order);
+    order = await Order.findByNumber(order.orderNumber);
+  }
+  res.json({ order, missingAccounts });
 }));
 
 module.exports = router;

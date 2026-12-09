@@ -81,3 +81,44 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_amount_millimes INTEGER;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_started_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS online_paid_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_orders_online_ref ON orders (online_provider, online_reference);
+
+-- Dynamic catalog managed from the admin panel (seeded once from shared/catalog.json).
+CREATE TABLE IF NOT EXISTS products (
+  slug VARCHAR(120) PRIMARY KEY,
+  data JSONB NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_products_position ON products (position, created_at);
+
+-- Game accounts / codes in stock, delivered to customers when an order is delivered.
+CREATE TABLE IF NOT EXISTS product_accounts (
+  id UUID PRIMARY KEY,
+  product_slug VARCHAR(120) NOT NULL,
+  login VARCHAR(255) NOT NULL,
+  secret VARCHAR(500) NOT NULL DEFAULT '',
+  notes VARCHAR(500) NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'delivered')),
+  order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  delivered_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_accounts_product_status ON product_accounts (product_slug, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_accounts_order ON product_accounts (order_id);
+
+-- Product images uploaded from the admin panel.
+CREATE TABLE IF NOT EXISTS images (
+  id UUID PRIMARY KEY,
+  mime VARCHAR(40) NOT NULL,
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Shop settings editable from the admin panel (for example the Google client ID).
+CREATE TABLE IF NOT EXISTS settings (
+  key VARCHAR(64) PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -53,6 +53,30 @@ async function addPoints(id, points) {
 const setGoogleId = (id, googleId) => one(`UPDATE users SET google_id = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, googleId]);
 const setRole = (email, role) => one(`UPDATE users SET role = $2, updated_at = NOW() WHERE email = $1 RETURNING ${COLUMNS}`, [String(email).toLowerCase(), role]);
 
+// Emails listed in ADMIN_EMAILS (comma separated) are promoted to admin when they sign in.
+function adminEmails() {
+  return (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+}
+async function applyAdminList(user) {
+  if (user && user.role !== 'admin' && adminEmails().includes(user.email)) return setRole(user.email, 'admin');
+  return user;
+}
+
+const ADMIN_COLUMNS = `u.id, u.username, u.email, u.google_id, u.password_hash IS NOT NULL AS has_password, u.phone, u.role, u.loyalty_points, u.created_at,
+  (SELECT COUNT(*)::int FROM orders o WHERE o.user_id = u.id) AS order_count`;
+async function listForAdmin(search = '') {
+  const params = [];
+  let where = '';
+  if (search) { params.push('%' + search.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%'); where = 'WHERE LOWER(u.email) LIKE $1 OR LOWER(u.username) LIKE $1'; }
+  const { rows } = await db.query(`SELECT ${ADMIN_COLUMNS} FROM users u ${where} ORDER BY u.created_at DESC LIMIT 500`, params);
+  return rows.map(r => ({
+    id: r.id, username: r.username, email: r.email, phone: r.phone || '', role: r.role,
+    provider: r.google_id ? (r.has_password ? 'google+local' : 'google') : 'local',
+    loyaltyPoints: Number(r.loyalty_points), orderCount: Number(r.order_count), createdAt: r.created_at,
+  }));
+}
+const setRoleById = (id, role) => one(`UPDATE users SET role = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, role]);
+
 async function count(email) {
   const { rows } = email
     ? await db.query('SELECT COUNT(*)::int AS n FROM users WHERE email = $1', [String(email).toLowerCase()])
@@ -65,4 +89,4 @@ async function matchPassword(user, enteredPassword) {
   return bcrypt.compare(enteredPassword, user.password);
 }
 
-module.exports = { findById, findByEmail, findByGoogleId, findByReferralCode, create, addPoints, setGoogleId, setRole, count, matchPassword };
+module.exports = { applyAdminList, listForAdmin, setRoleById, findById, findByEmail, findByGoogleId, findByReferralCode, create, addPoints, setGoogleId, setRole, count, matchPassword };

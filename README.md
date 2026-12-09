@@ -18,9 +18,10 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 
 ## Tunisia configuration
 - TND is the default currency, formatted to three decimal places (`fr-TN`, `en-GB`, `ar-TN`).
-- Official IONARA Tunisia `prices.TND` (in DT) are configured in `shared/catalog.json` matching the product posters, alongside fixed `EUR` and `USD` prices.
-- Rebuild/restart both services after catalog changes. The frontend and API consume the same file.
-- Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving it blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
+- **The catalog is dynamic.** Products live in the PostgreSQL `products` table and are managed from the admin panel at `/admin`: create, edit, hide, delete, prices (TND/EUR/USD), amounts/plans, regions, images (uploaded images are stored in the database). Changes show on the site immediately, without rebuilding. `shared/catalog.json` only seeds an empty database the first time, and is used as a read-only fallback while the database is unreachable.
+- **Admin access:** set `ADMIN_EMAILS=you@example.com` (comma separated) in `backend/.env`, restart, then sign in with that email (password or Google). Or run `npm run make-admin -- you@example.com` for an existing account. Admins can promote other customers from the Clients tab.
+- **Accounts in stock:** in the "Comptes en stock" tab, paste the game accounts or codes you sell (one per line: `login | password | note`, `login:password`, or a code alone). When an order is marked *Livrée*, one available account per purchased unit is assigned automatically and the customer sees it in their order. Products without accounts in stock keep the manual delivery flow.
+- Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and paste the client ID in the admin panel (Réglages tab), or set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving both blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
 - Set `WHATSAPP_NUMBER` (216 plus the 8-digit mobile number) and `CONTACT_EMAIL` in `backend/.env`. Blank values hide contact links.
 - Checkout saves an **unpaid order request** awaiting manual confirmation with the customer's preferred Tunisian payment method (`d17`, `edinar`, `sobflous`, `izi`, or `manual`). It does not charge automatically online.
 - **Online payment (optional):** set `PAYMENT_PROVIDER=konnect` (bank cards, e-DINAR, Konnect wallet) or `PAYMENT_PROVIDER=flouci` (bank cards, Flouci wallet) plus that provider's keys in `backend/.env` (see `backend/.env.example`). Checkout then offers "Pay online" for TND orders and redirects to the gateway's hosted page. The order is marked paid only after the API re-checks the payment with the gateway (webhook `GET /api/payments/webhook/<provider>` or the return page), and only if the amount matches. Without a provider, nothing changes and all orders stay manual. The webhook URL is built from `PAYMENT_PUBLIC_URL` (or `CLIENT_URL`), so it must be a public HTTPS origin in production.
@@ -29,7 +30,7 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 ## Features and structure
 - `frontend/`: Next.js App Router, React, TypeScript; responsive storefront, catalog filters/sorting, quick view, Steam library search, cart, promo codes, registration/login and order lookup.
 - `frontend/src/i18n/messages.json`: complete French/English/Arabic UI and error dictionaries. Locale is saved in a cookie; HTML language/direction and metadata are rendered on the server. Arabic uses RTL.
-- `shared/catalog.json`: authoritative products and fixed currency prices; game names remain proper names. Gift cards (Steam, PlayStation, Xbox, Roblox, Google Play) list their amounts as `plans` and their regions as `regions`; the API checks both and prices the order from the chosen amount.
+- `shared/catalog.json`: starter catalog copied into the database on first start; game names remain proper names. Gift cards (Steam, PlayStation, Xbox, Roblox, Google Play) list their amounts as `plans` and their regions as `regions`; the API checks both and prices the order from the chosen amount.
 - `backend/`: Express + PostgreSQL. Password hashing, HttpOnly session cookies, owner-only order access, input validation, origin checks and rate limits.
 - `legacy/`: archived original static shop and components, excluded from the running application.
 - The root `index.html`, `catalog.html`, `product.html`, `js/`, `css/` and `serve.js` are the previous static storefront. They are no longer started by `npm run dev` and are kept only until they are removed.
@@ -43,7 +44,9 @@ The destructive public product-seed endpoint has been removed.
 ## API
 - GET /api/health — real database readiness
 - GET /api/config — public shop contact details only
-- GET /api/products and /api/products/:slug
+- GET /api/products and /api/products/:slug — visible products from the database
+- /api/admin/* (admin only): products CRUD, image upload, accounts in stock, customers and roles, settings
+- GET /api/images/:id — product images uploaded from the admin panel
 - POST /api/auth/register, /login, /logout; GET /api/auth/me
 - POST /api/auth/google — verifies a Google ID token and opens the same HttpOnly session
 - POST /api/orders — authenticated order request

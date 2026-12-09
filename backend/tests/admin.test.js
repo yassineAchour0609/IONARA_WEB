@@ -1,0 +1,137 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const request = require('supertest');
+process.env.JWT_SECRET = 'test-only-secret-with-more-than-32-characters';
+process.env.CLIENT_URL = 'http://localhost:3000';
+process.env.ADMIN_EMAILS = 'boss@example.com';
+delete process.env.GOOGLE_CLIENT_ID;
+const db = require('../config/db');
+const app = require('../app');
+const { seed } = require('../lib/catalog');
+
+let admin, customer;
+const newProduct = {
+  slug: 'elden-ring-nightreign',
+  title: 'Elden Ring Nightreign',
+  image: '/assets/games/elden-ring.png',
+  platform: 'Steam',
+  category: 'nouveautes',
+  featured: true,
+  inStock: true,
+  prices: { TND: 55, EUR: 18, USD: 20 },
+  keyGames: [],
+  accountField: 'steamOffline',
+  description: 'Compte Steam offline.',
+};
+
+before(async () => {
+  await db.connectDB('pglite://memory');
+  admin = request.agent(app);
+  customer = request.agent(app);
+  await admin.post('/api/auth/register').send({ username: 'Boss', email: 'boss@example.com', password: 'password123' }).expect(201);
+  await customer.post('/api/auth/register').send({ username: 'Client', email: 'client@example.com', password: 'password123' }).expect(201);
+});
+after(() => db.closeDB());
+
+test('the catalog is seeded into the database and ADMIN_EMAILS grants the admin role', async () => {
+  const res = await request(app).get('/api/products').expect(200);
+  assert.equal(res.body.data.length, seed.length);
+  assert.equal((await admin.get('/api/auth/me').expect(200)).body.user.role, 'admin');
+  assert.equal((await customer.get('/api/auth/me').expect(200)).body.user.role, 'customer');
+});
+
+test('customers and visitors cannot use the admin API', async () => {
+  await request(app).get('/api/admin/products').expect(401);
+  await customer.get('/api/admin/products').expect(403);
+  await customer.post('/api/admin/products').send(newProduct).expect(403);
+  await customer.get('/api/admin/users').expect(403);
+});
+
+test('admins create, edit, hide and delete products and the shop follows immediately', async () => {
+  await admin.post('/api/admin/products').send({ ...newProduct, slug: 'Bad Slug!' }).expect(400);
+  await admin.post('/api/admin/products').send({ ...newProduct, category: 'unknown' }).expect(400);
+  const created = await admin.post('/api/admin/products').send(newProduct).expect(201);
+  assert.equal(created.body.product.slug, newProduct.slug);
+  await admin.post('/api/admin/products').send(newProduct).expect(409);
+  const live = await request(app).get('/api/products/' + newProduct.slug).expect(200);
+  assert.equal(live.body.data.prices.TND, 55);
+  assert.equal(live.body.data.description, 'Compte Steam offline.');
+
+  await admin.put('/api/admin/products/' + newProduct.slug).send({ ...newProduct, prices: { TND: 49.5, EUR: 16, USD: 18 } }).expect(200);
+  assert.equal((await request(app).get('/api/products/' + newProduct.slug).expect(200)).body.data.prices.TND, 49.5);
+
+  await admin.put('/api/admin/products/' + newProduct.slug).send({ ...newProduct, active: false }).expect(200);
+  await request(app).get('/api/products/' + newProduct.slug).expect(404);
+  const all = await admin.get('/api/admin/products').expect(200);
+  assert.ok(all.body.products.some(p => p.slug === newProduct.slug && p.active === false));
+  await admin.put('/api/admin/products/' + newProduct.slug).send(newProduct).expect(200);
+
+  await admin.post('/api/admin/products').send({ ...newProduct, slug: 'to-delete' }).expect(201);
+  await admin.delete('/api/admin/products/to-delete').expect(200);
+  await request(app).get('/api/products/to-delete').expect(404);
+});
+
+test('accounts in stock are delivered to the customer when the order is delivered', async () => {
+  await admin.post('/api/admin/accounts').send({ productSlug: newProduct.slug, accounts: [{ login: 'user1', secret: 'pass1' }, { login: 'user2', secret: 'pass2', notes: 'Steam Guard off' }] }).expect(201);
+  await admin.post('/api/admin/accounts').send({ productSlug: 'missing-product', accounts: [{ login: 'x' }] }).expect(404);
+  let stock = (await admin.get('/api/admin/accounts?product=' + newProduct.slug).expect(200)).body.stock[newProduct.slug];
+  assert.deepEqual(stock, { available: 2, delivered: 0 });
+
+  const order = (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(),
+    items: [{ slug: newProduct.slug, quantity: 1 }],
+  }).expect(201)).body.order;
+  assert.equal(order.total, 55);
+  assert.deepEqual(order.deliveredAccounts, []);
+
+  const delivered = await admin.patch('/api/orders/' + order.orderNumber).send({ status: 'delivered', paymentStatus: 'paid' }).expect(200);
+  assert.equal(delivered.body.missingAccounts, 0);
+  assert.equal(delivered.body.order.deliveredAccounts.length, 1);
+  // Delivering twice does not hand over a second account.
+  await admin.patch('/api/orders/' + order.orderNumber).send({ status: 'delivered' }).expect(200);
+  stock = (await admin.get('/api/admin/accounts').expect(200)).body.stock[newProduct.slug];
+  assert.deepEqual(stock, { available: 1, delivered: 1 });
+
+  const mine = (await customer.get('/api/orders/' + order.orderNumber).expect(200)).body.order;
+  assert.equal(mine.deliveredAccounts[0].login, 'user1');
+  assert.equal(mine.deliveredAccounts[0].secret, 'pass1');
+
+  const list = (await admin.get('/api/admin/accounts?status=delivered').expect(200)).body.accounts;
+  assert.equal(list[0].orderNumber, order.orderNumber);
+  await admin.delete('/api/admin/accounts/' + list[0].id).expect(404);
+  const available = (await admin.get('/api/admin/accounts?status=available').expect(200)).body.accounts[0];
+  await admin.put('/api/admin/accounts/' + available.id).send({ login: 'user2b', secret: 'pass2b', notes: '' }).expect(200);
+  await admin.delete('/api/admin/accounts/' + available.id).expect(200);
+});
+
+test('admins list customers and change roles, but cannot demote themselves', async () => {
+  const users = (await admin.get('/api/admin/users').expect(200)).body.users;
+  const client = users.find(u => u.email === 'client@example.com');
+  const me = users.find(u => u.email === 'boss@example.com');
+  assert.equal(client.orderCount, 1);
+  await admin.patch('/api/admin/users/' + me.id).send({ role: 'customer' }).expect(400);
+  await admin.patch('/api/admin/users/' + client.id).send({ role: 'admin' }).expect(200);
+  await customer.get('/api/admin/products').expect(200);
+  await admin.patch('/api/admin/users/' + client.id).send({ role: 'customer' }).expect(200);
+  await customer.get('/api/admin/products').expect(403);
+});
+
+test('the Google client ID can be set from the admin panel', async () => {
+  assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, '');
+  await admin.put('/api/admin/settings').send({ googleClientId: 'not-a-client-id' }).expect(400);
+  const id = '1234567890-abcdefghijklmnop.apps.googleusercontent.com';
+  await admin.put('/api/admin/settings').send({ googleClientId: id }).expect(200);
+  assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, id);
+  await admin.put('/api/admin/settings').send({ googleClientId: '' }).expect(200);
+  assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, '');
+});
+
+test('uploaded product images are stored and served', async () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await admin.post('/api/admin/images').send({ dataUrl: 'data:text/html;base64,PGgxPg==' }).expect(400);
+  const { url } = (await admin.post('/api/admin/images').send({ dataUrl: 'data:image/png;base64,' + png.toString('base64') }).expect(201)).body;
+  const res = await request(app).get(url).expect(200);
+  assert.equal(res.headers['content-type'], 'image/png');
+  assert.ok(Buffer.compare(res.body, png) === 0);
+});

@@ -41,6 +41,10 @@ export interface Product {
   accountField?: string;
   trailerUrl?: string;
   specs?: { min: ProductSpecs; rec: ProductSpecs };
+  // Admin panel fields
+  active?: boolean;
+  position?: number;
+  accountStock?: { available: number; delivered: number };
   // Backwards compatibility
   id?: string;
   subtitle?: string;
@@ -115,4 +119,31 @@ export interface Order {
   customer?: { name: string; email: string; phone: string };
   createdAt?: string;
   items: { productId: string; title: string; quantity: number; price: number }[];
+  deliveredAccounts?: DeliveredAccount[];
+}
+
+export interface DeliveredAccount { productSlug: string; login: string; secret: string; notes: string }
+
+export interface StockAccount {
+  id: string;
+  productSlug: string;
+  login: string;
+  secret: string;
+  notes: string;
+  status: 'available' | 'delivered';
+  orderNumber: string | null;
+  createdAt: string;
+  deliveredAt: string | null;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  email: string;
+  phone: string;
+  role: 'customer' | 'admin';
+  provider: 'local' | 'google' | 'google+local';
+  loyaltyPoints: number;
+  orderCount: number;
+  createdAt: string;
 }
