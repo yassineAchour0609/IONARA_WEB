@@ -9,9 +9,24 @@ const mailer = require('./lib/mailer');
 const discord = require('./lib/discord');
 const { asyncRoute } = require('./lib/errors');
 const app = express();
-const origin = process.env.CLIENT_URL || 'http://localhost:3000';
+const origin = (process.env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
+// The site may be opened as localhost or 127.0.0.1 (the dev server listens on 127.0.0.1): both are the same
+// local site, so writes from either loopback name are accepted. Any other origin is still refused.
+const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+function allowedOrigins(list) {
+  const result = new Set();
+  for (const entry of list.split(',').map(e => e.trim().replace(/\/+$/, '')).filter(Boolean)) {
+    result.add(entry);
+    try {
+      const url = new URL(entry);
+      if (LOOPBACK.includes(url.hostname)) for (const host of LOOPBACK) result.add(`${url.protocol}//${host}${url.port ? ':' + url.port : ''}`);
+    } catch { /* ignore malformed entries */ }
+  }
+  return result;
+}
+const origins = allowedOrigins(process.env.CLIENT_URL || 'http://localhost:3000');
 app.disable('x-powered-by');
-app.use(cors({ origin, credentials: true }));
+app.use(cors({ origin: (requestOrigin, done) => done(null, !requestOrigin || origins.has(requestOrigin) ? requestOrigin || origin : false), credentials: true }));
 const smallJson = express.json({ limit: '32kb' });
 const imageJson = express.json({ limit: '6mb' });
 // Product images are uploaded as base64 from the admin panel; every other request stays small.
@@ -19,7 +34,7 @@ app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/admin/i
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin && req.headers.origin !== origin) return res.status(403).json({ code: 'FORBIDDEN' });
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin && !origins.has(req.headers.origin)) return res.status(403).json({ code: 'FORBIDDEN' });
   next();
 });
 app.get('/api/health', (req, res) => res.status(db.isConnected() ? 200 : 503).json({ status: db.isConnected() ? 'online' : 'unavailable', database: db.isConnected() ? 'connected' : 'disconnected', engine: db.getEngineName() }));
