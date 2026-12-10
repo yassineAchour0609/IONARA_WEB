@@ -10,7 +10,7 @@ import { ProductCard } from './ProductCard';
 import { trackPointer, resetPointer } from './Motion';
 
 const PLAYER_FIELDS = ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'steamOffline', 'giftRecipient'];
-const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto', 'redotpay'] as const;
+const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
 
 function playerFieldKey(accountField?: string): MessageKey {
   return (PLAYER_FIELDS.includes(accountField || 'steamOffline') ? 'playerField_' + (accountField || 'steamOffline') : 'playerFieldLabel') as MessageKey;

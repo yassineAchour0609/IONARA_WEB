@@ -11,7 +11,7 @@ import type { Order } from '@/types';
 import { matchesSearch } from '@/lib/search';
 
 const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
-const paymentKeys: MessageKey[] = ['payCard', 'payTrc20', 'payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo', 'payCrypto', 'payRedotpay'];
+const paymentKeys: MessageKey[] = ['payCard', 'payTrc20', 'payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo', 'payCrypto'];
 const paymentLogos: Partial<Record<MessageKey, string>> = { payCard: 'visa', payTrc20: 'crypto', payD17: 'd17', payFlouci: 'flouci', payWafacash: 'wafacash', payIzi: 'izi', payVirement: 'virement', payCrypto: 'crypto', payRedotpay: 'redotpay' };
 const platformLogos = [['steam', 'Steam'], ['playstation', 'PlayStation'], ['xbox', 'Xbox'], ['riot', 'Riot Games'], ['rockstar', 'Rockstar'], ['roblox', 'Roblox'], ['ea', 'EA Sports'], ['epic', 'Epic Games'], ['google-play', 'Google Play']] as const;
 
