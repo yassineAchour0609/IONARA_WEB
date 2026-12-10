@@ -19,7 +19,7 @@ function PaymentStrip() {
   const s = useShop();
   return <section className="container payment-strip" data-reveal aria-label={s.t('paymentMethodsTitle')}>
     <div className="payment-strip-head"><ShieldCheck size={18} className="accent" /><span>{s.t('paymentMethodsTitle')}</span></div>
-    <div className="payment-badges">{paymentKeys.map(k => <span key={k} className="payment-badge">{paymentLogos[k] && <img src={`/assets/payments/${paymentLogos[k]}.svg`} alt="" width="20" height="20" />}{s.t(k)}</span>)}</div>
+    <div className="payment-badges">{paymentKeys.filter(k => k !== 'payCard' || s.onlinePayment.enabled).map(k => <span key={k} className="payment-badge">{paymentLogos[k] && <img src={`/assets/payments/${paymentLogos[k]}.svg`} alt="" width="20" height="20" />}{s.t(k)}</span>)}</div>
   </section>;
 }
 

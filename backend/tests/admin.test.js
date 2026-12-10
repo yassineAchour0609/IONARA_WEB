@@ -5,6 +5,7 @@ const request = require('supertest');
 process.env.JWT_SECRET = 'test-only-secret-with-more-than-32-characters';
 process.env.CLIENT_URL = 'http://localhost:3000';
 process.env.ADMIN_EMAILS = 'boss@example.com';
+process.env.CARD_PAYMENTS_ENABLED = 'true';
 delete process.env.GOOGLE_CLIENT_ID;
 const db = require('../config/db');
 const app = require('../app');

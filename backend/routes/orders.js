@@ -5,7 +5,7 @@ const { protect } = require('../middleware/auth');
 const { quoteOrder } = require('../lib/catalog');
 const { ApiError, asyncRoute } = require('../lib/errors');
 const { awardOrderPoints } = require('../lib/loyalty');
-const { getProvider } = require('../lib/payments');
+const { getCardProvider } = require('../lib/payments');
 const { startPayment, syncPayment, requireProvider } = require('../lib/payments/service');
 const trc20 = require('../lib/payments/trc20');
 const trc20Watcher = require('../lib/payments/trc20Watcher');
@@ -54,7 +54,7 @@ router.post('/', asyncRoute(async (req, res) => {
   if (!phone) throw new ApiError(400, 'INVALID_PHONE');
   const paymentMethod = typeof req.body.paymentMethod === 'string' ? req.body.paymentMethod.trim().toLowerCase() : 'd17';
   if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online', 'usdt_trc20'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
-  if (paymentMethod === 'online' && (currency !== 'TND' || !await getProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (paymentMethod === 'online' && (currency !== 'TND' || !await getCardProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   // USDT is pegged to the dollar, so TRC20 orders are priced in USD and paid 1 USD = 1 USDT.
   const trc20Address = paymentMethod === 'usdt_trc20' ? await settings.get('trc20Address') : '';
   if (paymentMethod === 'usdt_trc20' && (currency !== 'USD' || !trc20.isTronAddress(trc20Address))) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');

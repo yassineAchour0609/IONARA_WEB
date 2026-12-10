@@ -22,6 +22,17 @@ const http = (url, options) => httpImpl(url, options);
 
 const factories = { konnect: createKonnect, flouci: createFlouci };
 
+// Card payments (Visa / Mastercard through Konnect or Flouci) stay hidden until CARD_PAYMENTS_ENABLED=true,
+// even when a gateway is configured. Orders already started by card can still be verified.
+function cardPaymentsEnabled(env = process.env) {
+  return ['true', '1', 'yes', 'on'].includes(String(env.CARD_PAYMENTS_ENABLED || '').trim().toLowerCase());
+}
+
+// Gateway for new card payments: null while card payments are switched off.
+async function getCardProvider(env = process.env) {
+  return cardPaymentsEnabled(env) ? getProvider(env) : null;
+}
+
 async function getProvider(env = process.env) {
   const effective = { ...env };
   const [apiKey, walletId, konnectEnv] = await Promise.all([settings.stored('konnectApiKey'), settings.stored('konnectWalletId'), settings.stored('konnectEnv')]);
@@ -40,4 +51,4 @@ function publicUrl(env = process.env) {
   return (env.PAYMENT_PUBLIC_URL || env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
 }
 
-module.exports = { getProvider, publicUrl, setHttpClient, http };
+module.exports = { getProvider, getCardProvider, cardPaymentsEnabled, publicUrl, setHttpClient, http };

@@ -5,6 +5,7 @@ const db = require('../config/db');
 const request = require('supertest');
 process.env.JWT_SECRET = 'test-only-secret-with-more-than-32-characters';
 process.env.CLIENT_URL = 'http://localhost:3000';
+process.env.CARD_PAYMENTS_ENABLED = 'true';
 const app = require('../app');
 const User = require('../models/User');
 const Order = require('../models/Order');
@@ -64,6 +65,22 @@ test('online payment is off and refused until a provider is configured', async (
   const manual = await sami.post('/api/orders').send(orderBody({ paymentMethod: 'd17' })).expect(201);
   await sami.post(`/api/orders/${manual.body.order.orderNumber}/pay`).send({}).expect(503);
   assert.equal(gateway.calls.length, 0);
+});
+
+test('card payments stay hidden and refused while CARD_PAYMENTS_ENABLED is off, even with a provider configured', async () => {
+  useProvider('konnect');
+  process.env.CARD_PAYMENTS_ENABLED = 'false';
+  try {
+    const config = (await request(app).get('/api/payments/config').expect(200)).body;
+    assert.equal(config.enabled, false);
+    assert.equal(config.provider, null);
+    await sami.post('/api/orders').send(orderBody()).expect(400);
+    const manual = await sami.post('/api/orders').send(orderBody({ paymentMethod: 'd17' })).expect(201);
+    await sami.post(`/api/orders/${manual.body.order.orderNumber}/pay`).send({}).expect(503);
+    assert.equal(gateway.calls.length, 0);
+  } finally {
+    process.env.CARD_PAYMENTS_ENABLED = 'true';
+  }
 });
 
 test('Konnect: pay link, owner-only, webhook re-verifies with the gateway before marking paid', async () => {

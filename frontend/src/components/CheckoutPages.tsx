@@ -160,8 +160,10 @@ export function CartPage() {
 }
 
 function PaymentLogos() {
+  const s = useShop();
+  const logos = ['visa', 'mastercard', 'usdt', 'd17', 'flouci', 'izi', 'redotpay'].filter(l => s.onlinePayment.enabled || (l !== 'visa' && l !== 'mastercard'));
   return <div className="co-logos" aria-hidden="true">
-    {['visa', 'mastercard', 'usdt', 'd17', 'flouci', 'izi', 'redotpay'].map(l => <img key={l} src={'/assets/payments/' + l + '.svg'} alt="" width="38" height="24" />)}
+    {logos.map(l => <img key={l} src={'/assets/payments/' + l + '.svg'} alt="" width="38" height="24" />)}
   </div>;
 }
 

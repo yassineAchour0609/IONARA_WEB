@@ -133,7 +133,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
             <div className="pdp-price-row">
               <div><span className="muted">{s.t('priceLabel')}</span><strong key={planId + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
-              <div className="pdp-pay-logos" aria-label={s.t('acceptedPayments')}>{PAYMENT_LOGOS.map(k => <img key={k} src={`/assets/payments/${k}.svg`} alt="" width="26" height="26" />)}</div>
+              <div className="pdp-pay-logos" aria-label={s.t('acceptedPayments')}>{PAYMENT_LOGOS.filter(k => k !== 'visa' || s.onlinePayment.enabled).map(k => <img key={k} src={`/assets/payments/${k}.svg`} alt="" width="26" height="26" />)}</div>
             </div>
             <div className="pdp-actions">
               <button type="button" className="button primary shine button-lg" disabled={!product.inStock} onClick={() => addToCart(true)}><Zap size={18} />{s.t('buyNow')}</button>
