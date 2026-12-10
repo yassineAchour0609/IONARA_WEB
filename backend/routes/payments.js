@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { getProvider } = require('../lib/payments');
+const { getProvider, getCardProvider } = require('../lib/payments');
 const { syncPayment } = require('../lib/payments/service');
 const { asyncRoute } = require('../lib/errors');
 const settings = require('../lib/settings');
@@ -7,7 +7,7 @@ const settings = require('../lib/settings');
 // Public: tells the storefront which online payments are available (no secrets).
 // The TRC20 wallet address is public by nature: customers need it to send USDT.
 const paymentConfig = asyncRoute(async (req, res) => {
-  const [provider, trc20Address] = await Promise.all([getProvider(), settings.get('trc20Address')]);
+  const [provider, trc20Address] = await Promise.all([getCardProvider(), settings.get('trc20Address')]);
   res.json({
     enabled: Boolean(provider),
     provider: provider ? provider.name : null,
