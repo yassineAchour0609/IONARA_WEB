@@ -9,6 +9,7 @@ import { trackPointer, resetPointer } from './Motion';
 import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 import { matchesSearch } from '@/lib/search';
+import { paymentLogo } from '@/lib/paymentLogos';
 
 const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
 const paymentKeys: MessageKey[] = ['payCard', 'payTrc20', 'payD17', 'payFlouci', 'payWafacash', 'payIzi', 'payVirement', 'payOoredoo', 'payCrypto'];
@@ -19,7 +20,7 @@ function PaymentStrip() {
   const s = useShop();
   return <section className="container payment-strip" data-reveal aria-label={s.t('paymentMethodsTitle')}>
     <div className="payment-strip-head"><ShieldCheck size={18} className="accent" /><span>{s.t('paymentMethodsTitle')}</span></div>
-    <div className="payment-badges">{paymentKeys.filter(k => k !== 'payCard' || s.onlinePayment.enabled).map(k => <span key={k} className="payment-badge">{paymentLogos[k] && <img src={`/assets/payments/${paymentLogos[k]}.svg`} alt="" width="20" height="20" />}{s.t(k)}</span>)}</div>
+    <div className="payment-badges">{paymentKeys.filter(k => k !== 'payCard' || s.onlinePayment.enabled).map(k => <span key={k} className="payment-badge">{paymentLogos[k] && <img src={paymentLogo(paymentLogos[k]!)} alt="" width="20" height="20" />}{s.t(k)}</span>)}</div>
   </section>;
 }
 
@@ -162,7 +163,7 @@ export function HomePage() {
           <img className="hero-cover hero-cover-front" src="/assets/games/1000-games-pack.png" alt={s.t('packTitle')} width="420" height="420" fetchPriority="high" />
         </div>
         <div className="hero-art-label float-chip"><Gamepad2 /><span>IONARA COLLECTION<strong>{s.t('tunisia')} / 01</strong></span></div>
-        <div className="hero-pay-chip float-chip">{(['d17', 'flouci', 'wafacash', 'izi'] as const).map(k => <img key={k} src={`/assets/payments/${k}.svg`} alt="" width="26" height="26" />)}<span>{s.t('trustLocal')}</span></div>
+        <div className="hero-pay-chip float-chip">{(['d17', 'flouci', 'wafacash', 'izi'] as const).map(k => <img key={k} src={paymentLogo(k)} alt="" width="26" height="26" />)}<span>{s.t('trustLocal')}</span></div>
       </div>
     </section>
     <PlatformMarquee />
