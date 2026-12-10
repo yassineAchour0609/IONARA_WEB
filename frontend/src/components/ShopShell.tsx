@@ -31,7 +31,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     <div className="top-bar"><span><span className="status-dot" />IONARA / {s.t('tunisia')} · D17 · Flouci · Wafacash · izi Zitouna · Virement · Solde Ooredoo</span><span>FR · EN · العربية</span></div>
     <header className="site-header">
       <div className="header-row">
-        <Link href="/" className="brand brand-mark" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="121" height="50" /></Link>
+        <Link href="/" className="brand brand-mark" aria-label="IONARA"><img className="brand-icon" src="/assets/logo/ionara-icon.png" alt="" width="40" height="40" /><img className="brand-wordmark" src="/assets/logo/ionara-mark.svg" alt="IONARA" width="111" height="46" /></Link>
         <NavGlass label={s.t('menu')} routeKey={path + '|' + s.locale + '|' + (s.user?.role || '')}>
           {links.map(([href, key]) => href === '/catalogue'
             ? <span key={href} className="nav-mega-item" data-nav-item="" data-open={megaOpen ? '' : undefined} ref={megaTrigger} onPointerEnter={megaEnter} onPointerLeave={megaLeave} onKeyDown={megaTriggerKey}>
