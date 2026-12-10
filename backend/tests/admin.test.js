@@ -117,6 +117,46 @@ test('admins list customers and change roles, but cannot demote themselves', asy
   await customer.get('/api/admin/products').expect(403);
 });
 
+test('confirming the payment hands over the accounts at once and delivers the order when the stock covers it', async () => {
+  await admin.post('/api/admin/accounts').send({ productSlug: newProduct.slug, accounts: [{ login: 'auto1', secret: 'pw1' }, { login: 'auto2', secret: 'pw2', notes: 'Mode hors ligne' }] }).expect(201);
+  const order = (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(),
+    items: [{ slug: newProduct.slug, quantity: 2 }],
+  }).expect(201)).body.order;
+  const paid = (await admin.patch('/api/orders/' + order.orderNumber).send({ paymentStatus: 'paid' }).expect(200)).body;
+  assert.equal(paid.order.status, 'delivered');
+  assert.equal(paid.missingAccounts, 0);
+  assert.deepEqual(paid.order.deliveredAccounts.map(a => a.login).sort(), ['auto1', 'auto2']);
+  const mine = (await customer.get('/api/orders').expect(200)).body.orders.find(o => o.orderNumber === order.orderNumber);
+  assert.equal(mine.deliveredAccounts.length, 2);
+  // The phone-based tracking says the accounts are ready but never shows them.
+  const tracked = (await request(app).get('/api/orders/track?orderNumber=' + order.orderNumber + '&phone=22123456').expect(200)).body.order;
+  assert.deepEqual(tracked.deliveredAccounts, []);
+  assert.equal(tracked.hiddenAccounts, 2);
+});
+
+test('paid orders wait in processing when the stock runs out or the product is delivered by hand', async () => {
+  const short = (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(),
+    items: [{ slug: newProduct.slug, quantity: 1 }],
+  }).expect(201)).body.order;
+  const res = (await admin.patch('/api/orders/' + short.orderNumber).send({ paymentStatus: 'paid' }).expect(200)).body;
+  assert.equal(res.order.status, 'pending_confirmation');
+  assert.equal(res.missingAccounts, 1);
+  // A restock followed by the admin delivering hands over the account.
+  await admin.post('/api/admin/accounts').send({ productSlug: newProduct.slug, accounts: [{ login: 'late1', secret: 'pw' }] }).expect(201);
+  const done = (await admin.patch('/api/orders/' + short.orderNumber).send({ status: 'delivered' }).expect(200)).body;
+  assert.equal(done.order.deliveredAccounts[0].login, 'late1');
+
+  const manual = (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(),
+    items: [{ slug: 'valorant-points', planId: 'vp-1000', quantity: 1 }],
+  }).expect(201)).body.order;
+  const manualPaid = (await admin.patch('/api/orders/' + manual.orderNumber).send({ paymentStatus: 'paid' }).expect(200)).body.order;
+  assert.notEqual(manualPaid.status, 'delivered');
+  assert.deepEqual(manualPaid.deliveredAccounts, []);
+});
+
 test('the Google client ID can be set from the admin panel', async () => {
   assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, '');
   await admin.put('/api/admin/settings').send({ googleClientId: 'not-a-client-id' }).expect(400);

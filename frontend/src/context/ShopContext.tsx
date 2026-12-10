@@ -94,7 +94,12 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     params.delete('payment'); params.delete('order');
     window.history.replaceState(null, '', window.location.pathname + (params.size ? '?' + params : '') + window.location.hash);
     api<{ order: { paymentStatus: string } }>('/orders/' + encodeURIComponent(orderNumber) + '/pay/verify', {})
-      .then(data => setToast(t(data.order.paymentStatus === 'paid' ? 'paymentConfirmed' : 'paymentNotCompleted')))
+      .then(data => {
+        const paid = data.order.paymentStatus === 'paid';
+        setToast(t(paid ? 'paymentConfirmed' : 'paymentNotCompleted'));
+        // A confirmed card payment goes straight to the order page, where the accounts show up.
+        if (paid) router.push('/mes-commandes/' + encodeURIComponent(orderNumber));
+      })
       .catch(error => setToast(errorText(error)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -74,7 +74,8 @@ async function forOrders(orderIds) {
 }
 
 // Gives the order one available account per purchased unit, for products that have accounts in stock.
-// Returns the number of units that could not be served because the stock ran out.
+// Returns { missing, untracked }: units not served because the stock ran out, and units of products
+// that have no accounts at all (delivered by hand, like top-ups on the player's own account).
 async function assignToOrder(order) {
   const wanted = {};
   for (const item of order.items) {
@@ -82,10 +83,10 @@ async function assignToOrder(order) {
     wanted[slug] = (wanted[slug] || 0) + item.quantity;
   }
   return db.withTransaction(async tx => {
-    let missing = 0;
+    let missing = 0, untracked = 0;
     for (const [slug, quantity] of Object.entries(wanted)) {
       const { rows: tracked } = await tx.query('SELECT COUNT(*)::int AS n FROM product_accounts WHERE product_slug = $1', [slug]);
-      if (!Number(tracked[0].n)) continue;
+      if (!Number(tracked[0].n)) { untracked += quantity; continue; }
       const { rows: done } = await tx.query('SELECT COUNT(*)::int AS n FROM product_accounts WHERE product_slug = $1 AND order_id = $2', [slug, order._id]);
       const need = quantity - Number(done[0].n);
       if (need <= 0) continue;
@@ -101,7 +102,7 @@ async function assignToOrder(order) {
       }
       missing += need - picked.length;
     }
-    return missing;
+    return { missing, untracked };
   });
 }
 

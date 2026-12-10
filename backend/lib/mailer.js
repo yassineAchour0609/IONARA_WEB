@@ -56,4 +56,27 @@ function resetEmail({ locale, username, link }) {
   return { subject: t.subject, text, html };
 }
 
-module.exports = { enabled, send, resetEmail, setTestTransport };
+const DELIVERED_TEXT = {
+  fr: { subject: 'Votre commande IONARA est prête', hello: 'Bonjour', body: 'Bonne nouvelle : votre commande est livrée. Vos identifiants (compte, mot de passe ou code) vous attendent dans votre espace client. Pour votre sécurité, ils ne sont jamais envoyés par e-mail.', button: 'Voir mes comptes', ref: 'Référence' },
+  en: { subject: 'Your IONARA order is ready', hello: 'Hello', body: 'Good news: your order has been delivered. Your credentials (account, password or code) are waiting in your customer area. For your safety, they are never sent by email.', button: 'See my accounts', ref: 'Reference' },
+  ar: { subject: 'طلبك من IONARA جاهز', hello: 'مرحبًا', body: 'خبر سار: تم تسليم طلبك. بيانات الدخول (الحساب، كلمة المرور أو الرمز) في انتظارك في فضاء العميل. حفاظًا على أمانك، لا نرسلها أبدًا عبر البريد الإلكتروني.', button: 'عرض حساباتي', ref: 'المرجع' },
+};
+
+// Tells the customer the order is delivered and links to the order page. Credentials stay on the site.
+function deliveredEmail({ locale, username, link, orderNumber }) {
+  const t = DELIVERED_TEXT[locale] || DELIVERED_TEXT.fr;
+  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  const text = `${t.hello} ${username},\n\n${t.body}\n\n${t.ref}: ${orderNumber}\n${link}\n\nIONARA Tunisia`;
+  const html = `<!doctype html><html dir="${dir}"><body style="margin:0;background:#07080f;font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#f6f4fb">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#10131d;border:1px solid #2a2d3d;border-radius:18px;padding:32px" dir="${dir}">
+<tr><td style="font-size:22px;font-weight:800;letter-spacing:-.5px;padding-bottom:20px">IONARA<span style="color:#dca2f2">.</span></td></tr>
+<tr><td style="font-size:16px;font-weight:700;padding-bottom:10px">${escape(t.hello)} ${escape(username)},</td></tr>
+<tr><td style="font-size:14px;line-height:1.7;color:#c3c5d3;padding-bottom:16px">${escape(t.body)}</td></tr>
+<tr><td style="font-size:12px;color:#8a8fa3;padding-bottom:24px">${escape(t.ref)}: <span dir="ltr">${escape(orderNumber)}</span></td></tr>
+<tr><td style="padding-bottom:8px"><a href="${escape(link)}" style="display:inline-block;background:#d39cf3;color:#1d0d2a;font-weight:700;font-size:14px;text-decoration:none;padding:13px 22px;border-radius:10px">${escape(t.button)}</a></td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: t.subject, text, html };
+}
+
+module.exports = { enabled, send, resetEmail, deliveredEmail, setTestTransport };

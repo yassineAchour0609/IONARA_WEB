@@ -2,6 +2,7 @@ const Order = require('../../models/Order');
 const { ApiError } = require('../errors');
 const { awardOrderPoints } = require('../loyalty');
 const { getProvider, publicUrl } = require('./index');
+const { fulfillOrder } = require('../fulfillment');
 
 const LIFESPAN_MINUTES = 20;
 
@@ -75,7 +76,7 @@ async function syncPayment(provider, reference) {
     if (!updated) return Order.findById(order._id);
     const points = await awardOrderPoints(updated);
     if (points) await Order.updateById(updated._id, { pointsAwarded: points });
-    return Order.findById(order._id);
+    return (await fulfillOrder(await Order.findById(order._id))).order;
   }
   if (result.status === 'failed' && order.onlinePayment.status === 'pending') {
     await Order.updateWhere('id = $1 AND online_reference = $2', [order._id, reference], { onlineStatus: 'failed' });

@@ -33,6 +33,8 @@ export async function redirectToPayment(orderNumber: string) {
   window.location.assign(payUrl);
 }
 
+export const payLabelKey = (method?: string): MessageKey => (method && PAY_LABEL_KEYS[method]) || 'payD17';
+
 export function playerFieldKeyFor(accountField?: string): MessageKey {
   const key = 'playerField_' + (accountField || 'steamOffline');
   if (['playerField_riotId', 'playerField_microsoftEmail', 'playerField_consoleId', 'playerField_eaId', 'playerField_steamOffline', 'playerField_giftRecipient'].includes(key)) {
@@ -41,7 +43,7 @@ export function playerFieldKeyFor(accountField?: string): MessageKey {
   return 'playerFieldLabel';
 }
 
-function DeliveryTrackerSteps({ order }: { order: Order }) {
+export function DeliveryTrackerSteps({ order }: { order: Order }) {
   const s = useShop();
   const isPaid = order.paymentStatus === 'paid' || order.status === 'processing' || order.status === 'delivered';
   const isProcessing = order.status === 'processing' || order.status === 'delivered';
@@ -67,7 +69,7 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
   const [order, setOrder] = useState(initialOrder);
   const [proof, setProof] = useState(initialOrder.paymentProof || '');
   const [savingProof, setSavingProof] = useState(false);
-  const payLabel = order.paymentMethod && PAY_LABEL_KEYS[order.paymentMethod] ? s.t(PAY_LABEL_KEYS[order.paymentMethod]) : s.t('payD17');
+  const payLabel = s.t(payLabelKey(order.paymentMethod));
   const message = [
     'IONARA TUNISIA — ' + s.t('reference') + ': ' + order.orderNumber,
     ...order.items.map(i => '• ' + i.title + ' × ' + i.quantity),
@@ -130,6 +132,8 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
       </div>)}
       <p className="muted">{s.t('deliveredAccountsHint')}</p>
     </div>}
+    {!!order.hiddenAccounts && <p className="notice"><KeyRound size={16} className="accent" /> {s.t('accountsHiddenTrack')}</p>}
+    {!guestPhone && <Link className="button primary" href={'/mes-commandes/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Receipt size={17} />{s.t(order.deliveredAccounts?.length ? 'viewMyAccounts' : 'viewOrder')}</Link>}
     {order.cryptoPayment && !guestPhone && (order.paymentStatus === 'paid'
       ? <p className="notice crypto-paid"><CheckCircle2 size={16} className="accent" /> {s.t('trc20Paid')}</p>
       : <Link className="button primary" href={'/paiement/usdt/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Coins size={17} />{s.t('usdtOpenPage')}</Link>)}
@@ -186,11 +190,12 @@ function Account() {
       </div>
       <p className="muted">{s.t('loyaltyHint')}</p>
     </div>
-    {s.user?.role === 'admin' && <Link href="/admin" className="button primary full-width" onClick={s.close}>{s.t('adminNav')}</Link>}
+    <Link href="/mes-commandes" className="button primary full-width" onClick={s.close}><Receipt size={17} />{s.t('myOrdersTitle')}</Link>
+    {s.user?.role === 'admin' && <Link href="/admin" className="button secondary full-width" onClick={s.close}>{s.t('adminNav')}</Link>}
     <form className="form-stack" onSubmit={find}><label>{s.t('orderNumber')}<input name="reference" required dir="ltr" placeholder="ION-…" /></label><button className="button secondary" disabled={busy}>{s.t(busy ? 'working' : 'track')}</button></form>
     {error && <p className="error" role="alert">{error}</p>}
     {order && <SavedOrder order={order} />}
-    {recent.length > 0 && !order && <div className="plan-selector"><h3>{s.t('myOrders')}</h3><div className="form-stack">{recent.slice(0, 5).map(o => <button type="button" key={o.orderNumber} className="plan-chip" onClick={() => setOrder(o)}><span dir="ltr">{o.orderNumber}</span><strong>{s.formatPrice(o.total, o.currency)} · {s.t(('status_' + o.status) as MessageKey)}{o.paymentProof ? ' · ✓ Reçu' : ''}</strong></button>)}</div></div>}
+    {recent.length > 0 && !order && <div className="plan-selector"><h3>{s.t('myOrders')}</h3><div className="form-stack">{recent.slice(0, 5).map(o => <Link key={o.orderNumber} className="plan-chip" href={'/mes-commandes/' + encodeURIComponent(o.orderNumber)} onClick={s.close}><span dir="ltr">{o.orderNumber}</span><strong>{s.formatPrice(o.total, o.currency)} · {s.t(('status_' + o.status) as MessageKey)}{o.deliveredAccounts?.length ? ' · 🔑 ' + o.deliveredAccounts.length : ''}</strong></Link>)}</div></div>}
     <button className="text-link" onClick={s.logout}>{s.t('logout')}</button>
   </Dialog>;
 }

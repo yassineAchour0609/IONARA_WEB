@@ -6,6 +6,7 @@ const Order = require('../../models/Order');
 const { awardOrderPoints } = require('../loyalty');
 const settings = require('../settings');
 const trc20 = require('./trc20');
+const { fulfillOrder } = require('../fulfillment');
 
 const MATCH_WINDOW_MS = 48 * 60 * 60 * 1000; // unpaid orders are watched (and their amount reserved) for 48 hours
 const PAYMENT_WINDOW_MS = 30 * 60 * 1000; // countdown shown to the customer
@@ -55,6 +56,7 @@ async function markPaid(order, txHash) {
   const points = await awardOrderPoints(paid);
   if (points) await Order.updateById(paid._id, { pointsAwarded: points });
   console.log(`[payments] USDT received for ${order.orderNumber} (tx ${txHash})`);
+  await fulfillOrder(await Order.findById(paid._id));
   return true;
 }
 
