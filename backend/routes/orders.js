@@ -89,6 +89,12 @@ router.post('/', asyncRoute(async (req, res) => {
     order = await Order.findByUserRequest(req.user._id, requestId);
     if (!order) throw error;
   }
+  // Nothing to pay: a free order is confirmed at once and gets its accounts like any paid order.
+  if (order.total === 0 && order.paymentStatus !== 'paid') {
+    const paid = await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { paymentStatus: 'paid', paymentMethod: 'manual', status: 'processing' });
+    if (paid) order = (await fulfillOrder(paid)).order;
+    return res.status(201).json({ order });
+  }
   if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment) {
     const cryptoAmount = await trc20Watcher.uniqueAmount(order.total);
     order = await Order.updateById(order._id, { onlineProvider: 'usdt_trc20', onlineStatus: 'awaiting', cryptoAddress: trc20Address, cryptoAmount, onlineStartedAt: new Date() });

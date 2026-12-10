@@ -11,7 +11,8 @@
     "test": "npm --prefix backend test",
     "test:browser": "playwright test",
     "test:i18n": "node --test tests/i18n.test.cjs",
-    "make-admin": "npm --prefix backend run make-admin --"
+    "make-admin": "npm --prefix backend run make-admin --",
+    "add-test-game": "npm --prefix backend run add-test-game"
   },
   "engines": {
     "node": ">=20.19.0"

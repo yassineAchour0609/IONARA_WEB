@@ -8,7 +8,8 @@
     "dev": "node --watch server.js",
     "db:migrate": "node -e \"require('dotenv').config(); const db = require('./config/db'); db.connectDB().then(async () => { console.log('Schema OK'); await db.closeDB(); })\"",
     "test": "node --test tests/*.test.js",
-    "make-admin": "node scripts/make-admin.js"
+    "make-admin": "node scripts/make-admin.js",
+    "add-test-game": "node scripts/add-test-game.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

@@ -157,6 +157,19 @@ test('paid orders wait in processing when the stock runs out or the product is d
   assert.deepEqual(manualPaid.deliveredAccounts, []);
 });
 
+test('a free product is ordered without payment and its accounts are delivered at once', async () => {
+  await admin.post('/api/admin/products').send({ ...newProduct, slug: 'free-test-game', title: 'Free test game', prices: { TND: 0, EUR: 0, USD: 0 } }).expect(201);
+  await admin.post('/api/admin/accounts').send({ productSlug: 'free-test-game', accounts: [{ login: 'free1', secret: 'pw' }] }).expect(201);
+  const order = (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(), paymentMethod: 'd17',
+    items: [{ slug: 'free-test-game', quantity: 1 }],
+  }).expect(201)).body.order;
+  assert.equal(order.total, 0);
+  assert.equal(order.paymentStatus, 'paid');
+  assert.equal(order.status, 'delivered');
+  assert.equal(order.deliveredAccounts[0].login, 'free1');
+});
+
 test('the Google client ID can be set from the admin panel', async () => {
   assert.equal((await request(app).get('/api/config').expect(200)).body.googleClientId, '');
   await admin.put('/api/admin/settings').send({ googleClientId: 'not-a-client-id' }).expect(400);

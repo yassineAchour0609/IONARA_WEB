@@ -28,7 +28,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null; trc20: { enabled: boolean; address: string | null } }>({ enabled: false, provider: null, trc20: { enabled: false, address: null } });
   const t = (key: MessageKey): string => dictionaries[locale][key];
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
-  const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
+  const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : value === 0 ? t('freePrice') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
   const title = (p: Product) => p.slug === 'pack-1000-games' ? t('packTitle') : p.slug === 'xbox-game-pass-ultimate-1year' ? t('passYear') : p.slug === 'xbox-game-pass-ultimate-6months' ? t('passHalf') : p.slug === 'ionara-gift-card' ? t('giftCardTitle') : p.title;
   const description = (p: Product) => p.description || t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc', giftcards: 'giftcardsDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
   const refreshCatalog = useCallback(() => {
