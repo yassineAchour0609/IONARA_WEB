@@ -599,7 +599,8 @@
     "accountsHiddenTrack": "Vos comptes sont prêts. Connectez-vous puis ouvrez « Mes commandes » pour les voir.",
     "paidBadge": "Payée",
     "unpaidBadge": "Non payée",
-    "accountsDeliveredToast": "Vos comptes sont arrivés !"
+    "accountsDeliveredToast": "Vos comptes sont arrivés !",
+    "freePrice": "Gratuit"
   },
   "en": {
     "home": "Home",
@@ -1201,7 +1202,8 @@
     "accountsHiddenTrack": "Your accounts are ready. Sign in, then open “My orders” to see them.",
     "paidBadge": "Paid",
     "unpaidBadge": "Unpaid",
-    "accountsDeliveredToast": "Your accounts have arrived!"
+    "accountsDeliveredToast": "Your accounts have arrived!",
+    "freePrice": "Free"
   },
   "ar": {
     "home": "الرئيسية",
@@ -1803,6 +1805,7 @@
     "accountsHiddenTrack": "حساباتك جاهزة. سجّل الدخول ثم افتح «طلباتي» لعرضها.",
     "paidBadge": "مدفوع",
     "unpaidBadge": "غير مدفوع",
-    "accountsDeliveredToast": "وصلت حساباتك!"
+    "accountsDeliveredToast": "وصلت حساباتك!",
+    "freePrice": "مجاني"
   }
 }

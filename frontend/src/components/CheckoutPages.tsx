@@ -245,6 +245,8 @@ export function CheckoutPage() {
         router.push('/paiement/usdt/' + encodeURIComponent(result.order.orderNumber));
         return;
       }
+      // Free orders are confirmed at once: go straight to the order page where the accounts are.
+      if (result.order.paymentStatus === 'paid') { router.push('/mes-commandes/' + encodeURIComponent(result.order.orderNumber)); return; }
       setOrder(result.order);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }

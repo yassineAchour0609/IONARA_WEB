@@ -43,7 +43,8 @@ function quote(items, currency, promoCode = '', products = current) {
     if (!product || !product.inStock || seen.has(lineKey) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) throw new ApiError(400, 'INVALID_ORDER');
     seen.add(lineKey);
     const price = (plan ? plan.prices : product.prices)[currency];
-    if (!Number.isFinite(price) || price <= 0) throw new ApiError(409, 'PRICE_UNAVAILABLE');
+    // 0 is a free product (giveaways, test product); a missing price means "ask us".
+    if (!Number.isFinite(price) || price < 0) throw new ApiError(409, 'PRICE_UNAVAILABLE');
     return { productId: lineKey, title: product.title + (plan || region ? ` (${[plan?.label, region?.label].filter(Boolean).join(' · ')})` : ''), platform: product.platform, price, quantity: item.quantity };
   });
   const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
