@@ -121,6 +121,9 @@ export interface Order {
   createdAt?: string;
   items: { productId: string; title: string; quantity: number; price: number }[];
   deliveredAccounts?: DeliveredAccount[];
+  hiddenAccounts?: number;
+  discount?: number;
+  subtotal?: number;
 }
 
 export interface DeliveredAccount { productSlug: string; login: string; secret: string; notes: string }

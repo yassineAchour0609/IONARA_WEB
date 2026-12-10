@@ -3,7 +3,6 @@ const { randomUUID } = require('crypto');
 const Order = require('../models/Order');
 const { protect } = require('../middleware/auth');
 const { quoteOrder } = require('../lib/catalog');
-const Account = require('../models/Account');
 const { ApiError, asyncRoute } = require('../lib/errors');
 const { awardOrderPoints } = require('../lib/loyalty');
 const { getProvider } = require('../lib/payments');
@@ -11,6 +10,10 @@ const { startPayment, syncPayment, requireProvider } = require('../lib/payments/
 const trc20 = require('../lib/payments/trc20');
 const trc20Watcher = require('../lib/payments/trc20Watcher');
 const settings = require('../lib/settings');
+const { fulfillOrder } = require('../lib/fulfillment');
+
+// Credentials are only shown to the signed-in owner: the phone-based tracking gets how many are ready, not what they are.
+const withoutCredentials = order => order && ({ ...order, deliveredAccounts: [], hiddenAccounts: order.deliveredAccounts.length });
 
 function normalizeTunisiaPhone(raw) {
   if (typeof raw !== 'string') return '';
@@ -25,7 +28,7 @@ router.get('/track', asyncRoute(async (req, res) => {
   if (!orderNumber || !phone) throw new ApiError(400, 'INVALID_PHONE');
   const order = await Order.findByNumberAndPhone(orderNumber, phone);
   if (!order) throw new ApiError(404, 'NOT_FOUND');
-  res.json({ order });
+  res.json({ order: withoutCredentials(order) });
 }));
 
 router.post('/track/proof', asyncRoute(async (req, res) => {
@@ -36,7 +39,7 @@ router.post('/track/proof', asyncRoute(async (req, res) => {
   if (!paymentProof) throw new ApiError(400, 'INVALID_ORDER');
   const order = await Order.updateByNumberAndPhone(orderNumber, phone, { paymentProof });
   if (!order) throw new ApiError(404, 'NOT_FOUND');
-  res.json({ order });
+  res.json({ order: withoutCredentials(order) });
 }));
 
 router.use(protect);
@@ -195,6 +198,7 @@ router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {
   if (paid) {
     const points = await awardOrderPoints(paid);
     if (points) await Order.updateById(paid._id, { pointsAwarded: points });
+    await fulfillOrder(await Order.findById(paid._id));
   }
   res.json({ order: await Order.findById(order._id), verified: true });
 }));
@@ -229,13 +233,10 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
     const earnedPoints = await awardOrderPoints(existing);
     if (earnedPoints) updates.pointsAwarded = earnedPoints;
   }
-  let order = await Order.updateByNumber(req.params.orderNumber, updates);
-  // Delivering an order hands over the game accounts / codes in stock for its products.
-  let missingAccounts = 0;
-  if (order.status === 'delivered') {
-    missingAccounts = await Account.assignToOrder(order);
-    order = await Order.findByNumber(order.orderNumber);
-  }
+  const updated = await Order.updateByNumber(req.params.orderNumber, updates);
+  // A paid (or delivered) order gets the game accounts / codes in stock for its products. When the admin
+  // only confirms the payment and the stock covers everything, the order is delivered right away.
+  const { order, missingAccounts } = await fulfillOrder(updated, { autoDeliver: req.body.status === undefined });
   res.json({ order, missingAccounts });
 }));
 

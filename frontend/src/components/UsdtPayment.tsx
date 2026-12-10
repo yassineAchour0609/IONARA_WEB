@@ -123,7 +123,7 @@ export function UsdtPaymentPage({ orderNumber }: { orderNumber: string }) {
     <p className="muted">{s.t('reference')}: <span dir="ltr">{order.orderNumber}</span></p>
     {crypto.txHash && <a className="text-link" dir="ltr" href={'https://tronscan.org/#/transaction/' + crypto.txHash} target="_blank" rel="noopener noreferrer">TxID {crypto.txHash.slice(0, 10)}…{crypto.txHash.slice(-6)}</a>}
     <div className="button-row">
-      <button type="button" className="button primary" onClick={() => s.setModal('track')}>{s.t('trackOrderNav')}</button>
+      <Link className="button primary" href={'/mes-commandes/' + encodeURIComponent(order.orderNumber)}>{s.t(order.deliveredAccounts?.length ? 'viewMyAccounts' : 'viewOrder')}</Link>
       <Link className="button secondary" href="/catalogue">{s.t('continue')}</Link>
     </div>
   </div></div>;

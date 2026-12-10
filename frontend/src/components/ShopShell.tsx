@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingBag, Menu, X, Globe2, MessageCircle, Instagram, ChevronDown } from 'lucide-react';
+import { ShoppingBag, Menu, X, Globe2, MessageCircle, Instagram, ChevronDown, Package } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useShop } from '@/context/ShopContext';
 import type { Locale, MessageKey } from '@/i18n';
@@ -47,6 +47,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
           <label className="select-label"><Globe2 size={16} /><span className="sr-only">{s.t('language')}</span><select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">العربية</option></select></label>
           <label><span className="sr-only">{s.t('currency')}</span><select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}><option>TND</option><option>EUR</option><option>USD</option></select></label>
           <button className="account-button" onClick={() => s.user ? s.setModal('account') : s.openAuth()}>{s.user ? s.t('account') : s.t('login')}</button>
+          {s.user && <Link href="/mes-commandes" className="icon-button orders-button" aria-label={s.t('myOrdersNav')} title={s.t('myOrdersNav')} aria-current={path.startsWith('/mes-commandes') ? 'page' : undefined}><Package size={19} /></Link>}
           <Link href="/panier" className="cart-button icon-button" aria-label={s.t('cart')} aria-current={path === '/panier' ? 'page' : undefined}><ShoppingBag size={20} /><span key={cartCount} className="cart-count" aria-live="polite">{cartCount}</span></Link>
           <button className="mobile-menu icon-button" aria-label={s.t('menu')} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
@@ -64,6 +65,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
               {mobileCatalog && <CatalogMegaMenu id="catalog-mega-mobile" variant="mobile" onNavigate={() => { setOpen(false); setMobileCatalog(false); }} />}
             </div>
           : <Link href={href} key={href} onClick={() => setOpen(false)}>{s.t(key)}</Link>)}
+        {s.user && <Link href="/mes-commandes" onClick={() => setOpen(false)}>{s.t('myOrdersNav')}</Link>}
         <button type="button" className="text-link" onClick={() => { setOpen(false); s.setModal('track'); }}>{s.t('trackOrderNav')}</button>
       </nav>}
     </header>
