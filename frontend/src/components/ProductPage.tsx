@@ -8,9 +8,10 @@ import type { MessageKey } from '@/i18n';
 import type { ProductReview } from '@/types';
 import { ProductCard } from './ProductCard';
 import { trackPointer, resetPointer } from './Motion';
+import { paymentLogo } from '@/lib/paymentLogos';
 
 const PLAYER_FIELDS = ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'steamOffline', 'giftRecipient'];
-const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto', 'redotpay'] as const;
+const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
 
 function playerFieldKey(accountField?: string): MessageKey {
   return (PLAYER_FIELDS.includes(accountField || 'steamOffline') ? 'playerField_' + (accountField || 'steamOffline') : 'playerFieldLabel') as MessageKey;
@@ -133,7 +134,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
             <div className="pdp-price-row">
               <div><span className="muted">{s.t('priceLabel')}</span><strong key={planId + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
-              <div className="pdp-pay-logos" aria-label={s.t('acceptedPayments')}>{PAYMENT_LOGOS.filter(k => k !== 'visa' || s.onlinePayment.enabled).map(k => <img key={k} src={`/assets/payments/${k}.svg`} alt="" width="26" height="26" />)}</div>
+              <div className="pdp-pay-logos" aria-label={s.t('acceptedPayments')}>{PAYMENT_LOGOS.filter(k => k !== 'visa' || s.onlinePayment.enabled).map(k => <img key={k} src={paymentLogo(k)} alt="" width="26" height="26" />)}</div>
             </div>
             <div className="pdp-actions">
               <button type="button" className="button primary shine button-lg" disabled={!product.inStock} onClick={() => addToCart(true)}><Zap size={18} />{s.t('buyNow')}</button>

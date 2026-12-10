@@ -52,8 +52,9 @@ router.post('/', asyncRoute(async (req, res) => {
   if (!customer || typeof customer.name !== 'string' || customer.name.trim().length < 2 || customer.name.length > 100 || typeof customer.phone !== 'string') throw new ApiError(400, 'INVALID_CUSTOMER');
   const phone = normalizeTunisiaPhone(customer.phone);
   if (!phone) throw new ApiError(400, 'INVALID_PHONE');
+  // RedotPay is set aside for now: add 'redotpay' back to this list (and to the checkout) to accept it again.
   const paymentMethod = typeof req.body.paymentMethod === 'string' ? req.body.paymentMethod.trim().toLowerCase() : 'd17';
-  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'redotpay', 'online', 'usdt_trc20'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'online', 'usdt_trc20'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   if (paymentMethod === 'online' && (currency !== 'TND' || !await getCardProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   // USDT is pegged to the dollar, so TRC20 orders are priced in USD and paid 1 USD = 1 USDT.
   const trc20Address = paymentMethod === 'usdt_trc20' ? await settings.get('trc20Address') : '';
