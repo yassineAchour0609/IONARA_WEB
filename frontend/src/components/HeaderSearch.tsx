@@ -7,6 +7,7 @@ import type { MessageKey } from '@/i18n';
 import type { Product } from '@/types';
 import { fold, searchWords } from '@/lib/search';
 import { priceLabel } from './CatalogMegaMenu';
+import { coverSrc } from '@/lib/covers';
 
 type Result = { q: string; data: Product[]; total: number };
 
@@ -152,7 +153,7 @@ export default function HeaderSearch() {
         <p className="mega-label">{s.t('searchProducts')}</p>
         <ul id={listId} role="listbox" aria-label={s.t('searchProducts')} className={fresh ? '' : 'is-stale'}>
           {products.map((p, i) => <li key={p.slug} id={`${id}-opt-${i}`} role="option" aria-selected={active === i} className={active === i ? 'active' : ''} onPointerDown={e => e.preventDefault()} onClick={() => go(i)} onPointerMove={() => setActive(i)}>
-            <img src={p.image} alt="" width="44" height="44" loading="lazy" />
+            <img src={coverSrc(p.image)} alt="" width="36" height="45" loading="lazy" />
             <span className="search-result-text"><strong>{highlight(s.title(p), trimmed)}</strong><small>{s.t(p.category as MessageKey) || p.category} · {p.platform}</small></span>
             <span className="search-result-price">{priceLabel(s, p)}</span>
           </li>)}

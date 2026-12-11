@@ -6,7 +6,8 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "covers": "node scripts/make-covers.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.3",

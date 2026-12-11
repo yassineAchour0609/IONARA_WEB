@@ -1,0 +1,91 @@
+/* Back office: key figures, tables, product form and settings. */
+
+.admin-tabs { margin-bottom: 24px; }
+
+/* ---------- Key figures ---------- */
+.admin-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.admin-kpis .service-card { display: grid; gap: 6px; padding: 16px 18px; }
+.admin-kpis span { color: var(--muted); font: 500 0.875rem/1.3 var(--font-head); }
+.admin-kpis h2 { font-size: 1.625rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ---------- Orders ---------- */
+.admin-order-card { display: grid; gap: 12px; }
+.admin-order-card > .section-heading { flex-wrap: wrap; align-items: flex-start; margin: 0; }
+.admin-order-card .order-reference { font-size: 0.9375rem; }
+.admin-order-card .section-heading p { margin-top: 4px; font-size: 0.875rem; overflow-wrap: anywhere; }
+.admin-order-card > ul { margin: 0; padding-inline-start: 18px; color: var(--text-2); font-size: 0.9375rem; }
+.admin-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 16px; color: var(--text-2); font-size: 0.875rem; }
+.admin-meta-grid span { overflow-wrap: anywhere; }
+.admin-meta-grid strong { color: var(--text); font-weight: 600; }
+.admin-meta-grid svg { display: inline-block; vertical-align: -2px; }
+.admin-delivered { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: var(--r); background: var(--success-soft); color: var(--text-2); font-size: 0.875rem; overflow-wrap: anywhere; }
+.admin-delivered svg { color: var(--success); }
+.admin-delivered strong { color: var(--text); }
+
+/* ---------- Toolbars and tables ---------- */
+.admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.admin-toolbar .search-field { flex: 1 1 260px; }
+.admin-toolbar select { flex: 0 1 280px; width: auto; min-width: 200px; }
+.admin-toolbar > .button { margin-inline-start: auto; }
+.admin-stock-summary { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.admin-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.admin-table { width: 100%; font-size: 0.875rem; }
+.admin-table th { padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg-raised); color: var(--muted); font: 600 0.8125rem/1.3 var(--font-head); text-align: start; white-space: nowrap; }
+.admin-table td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table tbody tr:hover { background: rgb(255 255 255 / 0.02); }
+.admin-table tr.is-hidden .admin-product-cell { opacity: 0.55; }
+.admin-table small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.8125rem; }
+.admin-table code { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.admin-table select { width: auto; min-width: 140px; min-height: 36px; padding-block: 6px; }
+.admin-product-cell { display: flex; align-items: center; gap: 12px; min-width: 240px; }
+.admin-product-cell img { flex: none; width: 36px; height: 45px; border-radius: var(--r-xs); object-fit: cover; background: var(--surface-2); }
+.admin-product-cell strong { font: 600 0.9375rem/1.3 var(--font-head); }
+.admin-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-row-actions { display: flex; justify-content: flex-end; gap: 4px; }
+
+/* ---------- Forms ---------- */
+.admin-form { display: grid; gap: 16px; margin-bottom: 20px; }
+.admin-form > .section-heading { margin: 0; }
+.admin-form h2 { font-size: 1.125rem; }
+.admin-form h3 { font-size: 1rem; }
+.admin-form label > span { display: block; margin-bottom: 6px; color: var(--text-2); font: 600 0.875rem/1.3 var(--font-head); }
+.admin-form small { display: block; margin-top: 6px; color: var(--muted); font-size: 0.8125rem; }
+.admin-form > p.stock-pill, .admin-form > p.sold-pill { justify-self: start; }
+.admin-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.admin-form-grid > * { min-width: 0; }
+.admin-form-grid .span-2 { grid-column: span 2; }
+.admin-form-grid .span-3 { grid-column: 1 / -1; }
+.admin-image-field { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+.admin-image-field img { width: 80px; height: 100px; border-radius: var(--r); object-fit: cover; background: var(--surface-2); }
+.admin-image-field .grow { flex: 1 1 240px; }
+.admin-upload { cursor: pointer; }
+.admin-checks { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-checks .terms-check { flex: 1 1 200px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-raised); color: var(--text); }
+.admin-fieldset { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.admin-fieldset legend { padding: 0 6px; font: 600 0.9375rem var(--font-head); }
+.admin-fieldset > .button { justify-self: start; }
+.admin-subrow { display: grid; grid-template-columns: 1fr 1.6fr repeat(3, 0.9fr) auto; gap: 8px; align-items: center; }
+.admin-subrow.regions { grid-template-columns: 1fr 2fr 0.8fr auto; }
+.admin-more { padding-top: 14px; border-top: 1px solid var(--line); }
+.admin-more summary { width: fit-content; cursor: pointer; color: var(--text-2); font: 500 0.9375rem var(--font-head); }
+.admin-more summary:hover { color: var(--text); }
+.admin-more[open] summary { margin-bottom: 14px; }
+
+/* ---------- Settings ---------- */
+.admin-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
+.admin-settings .admin-form { margin: 0; }
+ol.admin-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style: decimal; color: var(--text-2); font-size: 0.9375rem; }
+.admin-steps .text-link { display: inline; font-size: inherit; overflow-wrap: anywhere; }
+.admin-steps code { padding: 2px 6px; border-radius: var(--r-xs); background: var(--surface-3); color: var(--text); overflow-wrap: anywhere; }
+
+@media (max-width: 899px) {
+  .admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-form-grid .span-2 { grid-column: auto; }
+  .admin-subrow, .admin-subrow.regions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .admin-toolbar select { flex: 1 1 100%; min-width: 0; }
+  .admin-toolbar > .button { margin-inline-start: 0; }
+}
