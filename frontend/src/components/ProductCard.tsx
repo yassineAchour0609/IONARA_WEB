@@ -5,14 +5,14 @@ import { useShop } from '@/context/ShopContext';
 import type { Product } from '@/types';
 import type { MessageKey } from '@/i18n';
 import type { CSSProperties } from 'react';
-import { trackPointer } from './Motion';
+import { trackPointer, resetPointer } from './Motion';
 export function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
   const s = useShop();
   const live = s.catalog.find(p => p.slug === product.slug) || product;
   const fav = s.favorites.includes(live.slug);
   const soldCount = live.soldCount ?? 50;
   const rating = live.rating ?? 4.9;
-  return <article className="product-card" data-reveal style={{ "--i": index } as CSSProperties} onPointerMove={trackPointer}>
+  return <article className="product-card" data-reveal style={{ "--i": index } as CSSProperties} onPointerMove={trackPointer} onPointerLeave={resetPointer}>
     <div className="product-media">
       <Link href={'/produit/' + live.slug} className="product-image" aria-label={s.t('details') + ': ' + s.title(live)}>
         <img src={live.image} alt={s.title(live)} width="600" height="600" loading="lazy" />
