@@ -48,7 +48,7 @@ function BundleBuilder() {
     <div className="bundle-builder" id="packs" data-reveal>
       <div className="section-heading">
         <div>
-          <p className="eyebrow accent"><PackagePlus size={14} /> FANATICAL / HUMBLE STYLE</p>
+          <p className="eyebrow accent"><PackagePlus size={14} /> IONARA PACKS</p>
           <h2>{s.t('bundleBuilderTitle')}</h2>
           <p className="muted">{s.t('bundleBuilderDesc')}</p>
         </div>
@@ -121,7 +121,7 @@ function CategoryBento() {
   const cats = [['steam', Layers3, '/assets/games/1000-games-pack.png'], ['nouveautes', Gamepad2, '/assets/games/gta-6.png'], ['passes', CreditCard, '/assets/games/xbox-game-pass-1year.png'], ['currencies', Coins, '/assets/games/valorant-points.png'], ['giftcards', Gift, '/assets/games/steam-gift-card.svg']] as const;
   return <section className="container section">
     <div className="section-heading" data-reveal><div><p className="eyebrow accent">IONARA / {s.t('categories')}</p><h2>{s.t('shopByCategory')}</h2></div></div>
-    <div className="bento" data-reveal="stagger">{cats.map(([key, Icon, img], i) => <Link key={key} href={'/catalogue?category=' + key} className={'bento-card bento-' + key} style={{ '--i': i } as CSSProperties} onPointerMove={trackPointer}>
+    <div className="bento" data-reveal="stagger">{cats.map(([key, Icon, img], i) => <Link key={key} href={'/catalogue?category=' + key} className={'bento-card bento-' + key} style={{ '--i': i } as CSSProperties} onPointerMove={trackPointer} onPointerLeave={resetPointer}>
       <img src={img} alt="" loading="lazy" width="400" height="400" />
       <span className="bento-icon"><Icon size={22} /></span>
       <span className="bento-label">{s.t(key)}</span>
@@ -138,7 +138,7 @@ function FinalCta() {
     <div className="cta-band" data-reveal>
       <div className="cta-glow" aria-hidden="true" />
       <div className="cta-copy"><p className="eyebrow accent"><Sparkles size={14} /> IONARA / {s.t('tunisia')}</p><h2>{s.t('ctaTitle')}</h2><p>{s.t('ctaText')}</p></div>
-      <div className="button-row"><Link href="/catalogue" className="button primary shine">{s.t('explore')}<ArrowUpRight size={19} /></Link><a className="button secondary" href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />{s.t('ctaWhatsapp')}</a></div>
+      <div className="button-row"><Link href="/catalogue" className="button primary">{s.t('explore')}<ArrowUpRight size={19} /></Link><a className="button secondary" href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />{s.t('ctaWhatsapp')}</a></div>
     </div>
   </section>;
 }
@@ -151,19 +151,20 @@ export function HomePage() {
         <p className="hero-kicker anim-in" style={{ '--d': 0 } as CSSProperties}><span className="status-dot" />{s.t('heroKicker')}</p>
         <h1 className="anim-in" style={{ '--d': 1 } as CSSProperties}>{s.t('heroTitle')} <span className="gradient-text">{s.t('heroHighlight')}</span></h1>
         <p className="hero-description anim-in" style={{ '--d': 2 } as CSSProperties}>{s.t('heroText')}</p>
-        <div className="button-row anim-in" style={{ '--d': 3 } as CSSProperties}><Link href="/catalogue" className="button primary shine button-lg">{s.t('explore')}<ArrowUpRight size={19} /></Link><button className="button secondary button-lg" onClick={() => s.setModal('library')}>{s.t('library')}</button></div>
+        <div className="button-row anim-in" style={{ '--d': 3 } as CSSProperties}><Link href="/catalogue" className="button primary button-lg">{s.t('explore')}<ArrowUpRight size={19} /></Link><button className="button secondary button-lg" onClick={() => s.setModal('library')}>{s.t('library')}</button></div>
         <ul className="hero-proof anim-in" style={{ '--d': 4 } as CSSProperties}>
           <li><Zap size={15} />{s.t('trustFast')}</li><li><ShieldCheck size={15} />{s.t('trustLocal')}</li><li><Headset size={15} />{s.t('trustSupport')}</li>
         </ul>
       </div>
       <div className="hero-art" onPointerMove={trackPointer} onPointerLeave={resetPointer}>
-        <div className="hero-glow" /><div className="hero-ring" />
         <div className="hero-stage">
-          <img className="hero-cover hero-cover-back" src="/assets/games/gta-6.png" alt="Grand Theft Auto VI" width="420" height="420" fetchPriority="high" />
-          <img className="hero-cover hero-cover-front" src="/assets/games/1000-games-pack.png" alt={s.t('packTitle')} width="420" height="420" fetchPriority="high" />
+          <span className="hero-platform" aria-hidden="true" />
+          <div className="deck-card deck-left" aria-hidden="true"><img src="/assets/games/black-myth-wukong.png" alt="" width="420" height="420" /></div>
+          <div className="deck-card deck-right"><img src="/assets/games/gta-6.png" alt="Grand Theft Auto VI" width="420" height="420" fetchPriority="high" /></div>
+          <div className="deck-card deck-front"><img src="/assets/games/1000-games-pack.png" alt={s.t('packTitle')} width="420" height="420" fetchPriority="high" /></div>
+          <div className="hero-art-label float-chip"><Gamepad2 /><span>IONARA COLLECTION<strong>{s.t('tunisia')} / 01</strong></span></div>
+          <div className="hero-pay-chip float-chip">{(['d17', 'flouci', 'wafacash', 'izi'] as const).map(k => <img key={k} src={paymentLogo(k)} alt="" width="26" height="26" />)}<span>{s.t('trustLocal')}</span></div>
         </div>
-        <div className="hero-art-label float-chip"><Gamepad2 /><span>IONARA COLLECTION<strong>{s.t('tunisia')} / 01</strong></span></div>
-        <div className="hero-pay-chip float-chip">{(['d17', 'flouci', 'wafacash', 'izi'] as const).map(k => <img key={k} src={paymentLogo(k)} alt="" width="26" height="26" />)}<span>{s.t('trustLocal')}</span></div>
       </div>
     </section>
     <PlatformMarquee />
