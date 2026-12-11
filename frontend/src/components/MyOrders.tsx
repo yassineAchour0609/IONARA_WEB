@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
 import { DeliveryTrackerSteps, payLabelKey, redirectToPayment } from './ShopDialogs';
+import { coverSrc } from '@/lib/covers';
 
 const REFRESH_MS = 15000;
 const orderHref = (orderNumber: string) => '/mes-commandes/' + encodeURIComponent(orderNumber);
@@ -43,7 +44,7 @@ function StatusPill({ order }: { order: Order }) {
 
 function ItemThumb({ product, title }: { product?: Product; title: string }) {
   return product?.image
-    ? <img src={product.image} alt="" width="56" height="70" loading="lazy" />
+    ? <img src={coverSrc(product.image)} alt="" width="56" height="70" loading="lazy" />
     : <span className="order-thumb-fallback" aria-hidden="true">{title.slice(0, 1)}</span>;
 }
 
@@ -72,7 +73,6 @@ export function MyOrdersPage() {
   const productFor = (productId: string) => s.catalog.find(p => p.slug === slugOf(productId));
   return <div className="container orders-page">
     <div className="page-heading orders-heading">
-      <span className="eyebrow accent">IONARA</span>
       <h1>{s.t('myOrdersTitle')}</h1>
       <p>{s.t('myOrdersIntro')}</p>
     </div>

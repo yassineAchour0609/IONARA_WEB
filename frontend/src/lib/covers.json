@@ -1,0 +1,138 @@
+{
+  "/assets/games/007-first-light.png": {
+    "src": "/assets/covers/007-first-light.webp",
+    "color": "#6f552a"
+  },
+  "/assets/games/1000-games-pack.png": {
+    "src": "/assets/covers/1000-games-pack.webp",
+    "color": "#6f2a42"
+  },
+  "/assets/games/assassins-creed-black-flag.png": {
+    "src": "/assets/covers/assassins-creed-black-flag.webp",
+    "color": "#2a536f"
+  },
+  "/assets/games/black-myth-wukong.png": {
+    "src": "/assets/covers/black-myth-wukong.webp",
+    "color": "#6f412a"
+  },
+  "/assets/games/cod-black-ops-7.png": {
+    "src": "/assets/covers/cod-black-ops-7.webp",
+    "color": "#6f3b2a"
+  },
+  "/assets/games/ea-fc-27.png": {
+    "src": "/assets/covers/ea-fc-27.webp",
+    "color": "#2a356f"
+  },
+  "/assets/games/eafc-26.png": {
+    "src": "/assets/covers/eafc-26.webp",
+    "color": "#6f2a60"
+  },
+  "/assets/games/forza-horizon-6.png": {
+    "src": "/assets/covers/forza-horizon-6.webp",
+    "color": "#6f2a33"
+  },
+  "/assets/games/google-play-gift-card.svg": {
+    "src": "/assets/covers/google-play-gift-card.webp",
+    "color": "#2a4f6f"
+  },
+  "/assets/games/gta-6.png": {
+    "src": "/assets/covers/gta-6.webp",
+    "color": "#6f2a44"
+  },
+  "/assets/games/nba-2k26.png": {
+    "src": "/assets/covers/nba-2k26.webp",
+    "color": "#642a6f"
+  },
+  "/assets/games/playstation-gift-card.svg": {
+    "src": "/assets/covers/playstation-gift-card.webp",
+    "color": "#2a3e6f"
+  },
+  "/assets/games/resident-evil-requiem.png": {
+    "src": "/assets/covers/resident-evil-requiem.webp",
+    "color": "#6f2a2a"
+  },
+  "/assets/games/roblox-gift-card.svg": {
+    "src": "/assets/covers/roblox-gift-card.webp",
+    "color": "#6f2a38"
+  },
+  "/assets/games/steam-gift-card.svg": {
+    "src": "/assets/covers/steam-gift-card.webp",
+    "color": "#2a456f"
+  },
+  "/assets/games/valorant-points.png": {
+    "src": "/assets/covers/valorant-points.webp",
+    "color": "#6f2a31"
+  },
+  "/assets/games/xbox-game-pass-1year.png": {
+    "src": "/assets/covers/xbox-game-pass-1year.webp",
+    "color": "#3d425c"
+  },
+  "/assets/games/xbox-game-pass-ultimate-6months.png": {
+    "src": "/assets/covers/xbox-game-pass-ultimate-6months.webp",
+    "color": "#3d425c"
+  },
+  "/assets/games/xbox-gift-card.svg": {
+    "src": "/assets/covers/xbox-gift-card.webp",
+    "color": "#2a6f42"
+  },
+  "/assets/games/007 First Light.png": {
+    "src": "/assets/covers/007-first-light.webp",
+    "color": "#6f552a"
+  },
+  "/assets/games/1000 game.png": {
+    "src": "/assets/covers/1000-games-pack.webp",
+    "color": "#6f2a42"
+  },
+  "/assets/games/Assassin’s Creed Black Flag Resynced.png": {
+    "src": "/assets/covers/assassins-creed-black-flag.webp",
+    "color": "#2a536f"
+  },
+  "/assets/games/Call of Duty Black Ops 7.png": {
+    "src": "/assets/covers/cod-black-ops-7.webp",
+    "color": "#6f3b2a"
+  },
+  "/assets/games/Capture d'écran 2026-08-03 193650.png": {
+    "src": "/assets/covers/capture-d-ecran-2026-08-03-193650.webp",
+    "color": "#6f472a"
+  },
+  "/assets/games/COD-MW4.png": {
+    "src": "/assets/covers/cod-mw4.webp",
+    "color": "#6f572a"
+  },
+  "/assets/games/EAFC26.png": {
+    "src": "/assets/covers/eafc-26.webp",
+    "color": "#6f2a60"
+  },
+  "/assets/games/FC 27.png": {
+    "src": "/assets/covers/ea-fc-27.webp",
+    "color": "#2a356f"
+  },
+  "/assets/games/Forza Horizon 6.png": {
+    "src": "/assets/covers/forza-horizon-6.webp",
+    "color": "#6f2a33"
+  },
+  "/assets/games/GTA6.png": {
+    "src": "/assets/covers/gta-6.webp",
+    "color": "#6f2a44"
+  },
+  "/assets/games/NBA2K26.png": {
+    "src": "/assets/covers/nba-2k26.webp",
+    "color": "#642a6f"
+  },
+  "/assets/games/Resident Evil Requiem.png": {
+    "src": "/assets/covers/resident-evil-requiem.webp",
+    "color": "#6f2a2a"
+  },
+  "/assets/games/Valorant points.png": {
+    "src": "/assets/covers/valorant-points.webp",
+    "color": "#6f2a31"
+  },
+  "/assets/games/xbox game pass ess 1year.png": {
+    "src": "/assets/covers/xbox-game-pass-1year.webp",
+    "color": "#3d425c"
+  },
+  "/assets/games/xbox game pass ultimate 6 months.png": {
+    "src": "/assets/covers/xbox-game-pass-ultimate-6months.webp",
+    "color": "#3d425c"
+  }
+}

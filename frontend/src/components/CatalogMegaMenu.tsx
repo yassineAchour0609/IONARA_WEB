@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { ArrowRight, Sparkles, Gamepad2, Layers3, Clock3, CreditCard, Coins, Gift, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BadgePercent, Gamepad2, Layers3, Clock3, CreditCard, Coins, Gift, type LucideIcon } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { MessageKey } from '@/i18n';
 import type { Product } from '@/types';
 import type { PointerEventHandler } from 'react';
+import { coverSrc } from '@/lib/covers';
 
 // Content of the "Catalogue" mega menu. Everything is derived from the live catalog
 // (PostgreSQL products loaded by ShopContext), so categories, platforms, top-ups and the
@@ -62,7 +63,7 @@ export default function CatalogMegaMenu({ id, onNavigate, variant = 'panel', onP
 
   return <div id={id} className={'mega-menu mega-' + variant} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
     <Link href="/#packs" className="mega-deal" onClick={onNavigate}>
-      <Sparkles size={17} />
+      <BadgePercent size={18} aria-hidden="true" />
       <span className="mega-deal-text"><strong>{s.t('megaDealsTitle')}</strong><small>{s.t('megaDealsText')}</small></span>
       <span className="mega-deal-badge">{s.t('megaDealsBadge')}</span>
     </Link>
@@ -74,7 +75,7 @@ export default function CatalogMegaMenu({ id, onNavigate, variant = 'panel', onP
           {columns.map((col, ci) => <div className="mega-column" key={ci}>
             {col.map(({ key, icon: Icon, count, platforms }) => <div className="mega-group" key={key}>
               <Link href={'/catalogue?category=' + key} className="mega-group-title" onClick={onNavigate}>
-                <Icon size={17} /><span>{s.t(key)}</span><span className="mega-count">{count}</span>
+                <Icon size={17} aria-hidden="true" /><span>{s.t(key)}</span><span className="mega-count">{count}</span>
               </Link>
               {platforms.length > 0 && <ul>
                 {platforms.map(pf => {
@@ -94,7 +95,7 @@ export default function CatalogMegaMenu({ id, onNavigate, variant = 'panel', onP
         <p className="mega-label"><Coins size={13} />{s.t('megaPopularTopups')}</p>
         <div className="mega-chips">
           {topUps.map(p => <Link key={p.slug} href={'/produit/' + p.slug} className="mega-chip" onClick={onNavigate}>
-            <img src={p.image} alt="" width="34" height="34" loading="lazy" />
+            <img src={coverSrc(p.image)} alt="" width="32" height="40" loading="lazy" />
             <span><strong>{s.title(p)}</strong><small>{price(p)}</small></span>
           </Link>)}
         </div>
@@ -105,7 +106,7 @@ export default function CatalogMegaMenu({ id, onNavigate, variant = 'panel', onP
       <div className="mega-section-head"><p className="mega-label">{s.t('megaPopularNow')}</p><Link href="/catalogue" className="mega-view-all" onClick={onNavigate}>{s.t('seeAll')}<ArrowRight size={14} className="flip-rtl" /></Link></div>
       <ul className="mega-cards">
         {popular.map(p => <li key={p.slug}><Link href={'/produit/' + p.slug} className="mega-card" onClick={onNavigate}>
-          <span className="mega-card-media"><img src={p.image} alt="" width="160" height="120" loading="lazy" /></span>
+          <span className="mega-card-media"><img src={coverSrc(p.image)} alt="" width="120" height="150" loading="lazy" /></span>
           <strong>{s.title(p)}</strong>
           <small>{price(p)}</small>
         </Link></li>)}

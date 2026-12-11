@@ -9,6 +9,7 @@ import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 import { SavedOrder, playerFieldKeyFor, redirectToPayment } from './ShopDialogs';
 import { paymentLogo } from '@/lib/paymentLogos';
+import { coverSrc } from '@/lib/covers';
 
 const PROMO_CODES = ['IONARA10', 'GAMER10', 'VIP20', 'PARRAIN5', 'COINS10', 'BUNDLE3', 'BUNDLE5'];
 
@@ -121,7 +122,7 @@ export function CartPage() {
         </div>
         <ul className="co-lines">
           {s.lines.map(line => <li className="co-line" key={line.key}>
-            <Link href={'/produit/' + line.slug} className="co-line-media"><img src={line.product.image} alt="" width="104" height="130" /></Link>
+            <Link href={'/produit/' + line.slug} className="co-line-media"><img src={coverSrc(line.product.image)} alt="" width="104" height="130" /></Link>
             <div className="co-line-body">
               <div className="co-line-top">
                 <div>
@@ -172,7 +173,7 @@ function PaymentLogos() {
 function SummaryLine({ line }: { line: ReturnType<typeof useShop>['lines'][number] }) {
   const s = useShop();
   return <li className="co-sum-line">
-    <img src={line.product.image} alt="" width="58" height="72" />
+    <img src={coverSrc(line.product.image)} alt="" width="58" height="72" />
     <div className="co-sum-body">
       <div className="co-sum-title"><h3>{line.displayTitle}</h3><span className="co-tag">{line.product.platform}</span></div>
       <div className="co-sum-row">

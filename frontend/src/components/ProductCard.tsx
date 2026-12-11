@@ -1,41 +1,50 @@
 'use client';
 import Link from 'next/link';
-import { Plus, ArrowUpRight, Heart, Star, Flame } from 'lucide-react';
+import { Plus, Heart, Star, ChevronRight } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { Product } from '@/types';
 import type { MessageKey } from '@/i18n';
-import type { CSSProperties } from 'react';
-import { trackPointer, resetPointer } from './Motion';
-export function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
+import { coverSrc } from '@/lib/covers';
+import { platformIcon, priceLabel } from './CatalogMegaMenu';
+
+// One badge at most per card, by priority.
+function badgeFor(p: Product): { key: MessageKey; tone: string } | null {
+  if (!p.inStock) return { key: 'outOfStock', tone: 'neutral' };
+  if (p.category === 'preorder') return { key: 'preorderBadge', tone: 'info' };
+  if (p.featured) return { key: 'popularBadge', tone: 'brand' };
+  return null;
+}
+
+export function ProductCard({ product, eager = false }: { product: Product; eager?: boolean }) {
   const s = useShop();
   const live = s.catalog.find(p => p.slug === product.slug) || product;
   const fav = s.favorites.includes(live.slug);
-  const soldCount = live.soldCount ?? 50;
-  const rating = live.rating ?? 4.9;
-  return <article className="product-card" data-reveal style={{ "--i": index } as CSSProperties} onPointerMove={trackPointer} onPointerLeave={resetPointer}>
+  const title = s.title(live);
+  const href = '/produit/' + live.slug;
+  const badge = badgeFor(live);
+  const icon = platformIcon(live.platform);
+  // Products sold in several options (amounts, durations) are chosen on their page.
+  const hasOptions = Boolean(live.plans?.length);
+  return <article className="product-card">
     <div className="product-media">
-      <Link href={'/produit/' + live.slug} className="product-image" aria-label={s.t('details') + ': ' + s.title(live)}>
-        <img src={live.image} alt={s.title(live)} width="600" height="600" loading="lazy" />
-        <span className="product-category">{s.t(live.category as MessageKey)}</span>
-        {live.featured && <span className="popular-badge"><Flame size={12} />{s.t("popularBadge")}</span>}
-        <span className="card-shine" aria-hidden="true" />
-        <span className="image-arrow"><ArrowUpRight size={20} /></span>
+      <Link href={href} className="product-image" tabIndex={-1} aria-hidden="true">
+        <img src={coverSrc(live.image)} alt="" width="480" height="600" loading={eager ? 'eager' : 'lazy'} />
       </Link>
-      <button type="button" className={fav ? 'fav-button active' : 'fav-button'} aria-label={s.t('favorites') + ': ' + s.title(live)} aria-pressed={fav} onClick={() => s.toggleFavorite(live.slug)}>
+      {badge && <span className={'product-badge ' + badge.tone}>{s.t(badge.key)}</span>}
+      <button type="button" className={fav ? 'fav-button active' : 'fav-button'} aria-label={s.t('favorites') + ': ' + title} aria-pressed={fav} onClick={() => s.toggleFavorite(live.slug)}>
         <Heart size={16} fill={fav ? 'currentColor' : 'none'} />
       </button>
     </div>
     <div className="product-info">
-      <div className="product-meta-row">
-        <span className="eyebrow">{live.platform}</span>
-        {live.inStock && <span className="stock-pill"><span className="stock-dot" />{s.t('inStockBadge')}</span>}
+      <p className="product-platform">{icon && <img src={icon} alt="" width="14" height="14" />}<span>{live.platform}</span></p>
+      <h3 className="product-title"><Link href={href}>{title}</Link></h3>
+      {typeof live.rating === 'number' && <p className="product-rating"><Star size={13} fill="currentColor" aria-hidden="true" /><span>{live.rating.toFixed(1)}</span>{typeof live.soldCount === 'number' && <span className="product-sold">· {live.soldCount} {s.t('soldBadge')}</span>}</p>}
+      <div className="product-bottom">
+        <span className="price">{priceLabel(s, live)}</span>
+        {hasOptions
+          ? <Link href={href} className="icon-button add-button" aria-label={s.t('chooseOption') + ': ' + title} title={s.t('chooseOption')}><ChevronRight size={19} className="flip-rtl" /></Link>
+          : <button type="button" className="icon-button add-button" aria-label={s.t('add') + ': ' + title} title={s.t('add')} disabled={!live.inStock} onClick={() => s.add(live)}><Plus size={19} /></button>}
       </div>
-      <div className="product-social-row">
-        <span className="rating-pill"><Star size={12} fill="currentColor" />{rating.toFixed(1)}</span>
-        <span className="sold-pill">{soldCount} {s.t('soldBadge')}</span>
-      </div>
-      <h3><Link href={'/produit/' + live.slug}>{s.title(live)}</Link></h3>
-      <div className="product-bottom"><strong className="price">{s.formatPrice(live.prices[s.currency])}</strong><button className="icon-button add-button" aria-label={s.t('add') + ': ' + s.title(live)} disabled={!live.inStock} onClick={() => s.add(live)}><Plus size={20} /></button></div>
     </div>
   </article>;
 }

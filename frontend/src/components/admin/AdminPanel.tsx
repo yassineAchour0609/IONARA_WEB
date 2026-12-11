@@ -5,6 +5,7 @@ import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
+import { coverSrc } from '@/lib/covers';
 
 type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings';
 const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings]];
@@ -18,9 +19,8 @@ export function AdminPage() {
   // Re-reads the session on arrival, so a role granted since sign-in (ADMIN_EMAILS, Clients tab) applies at once.
   const { refreshUser } = s;
   useEffect(() => { refreshUser(); }, [refreshUser]);
-  return <section className="container section info-page admin-page">
+  return <section className="container section admin-page">
     <div className="page-heading">
-      <p className="eyebrow accent">IONARA BACKOFFICE / {s.t('tunisia')}</p>
       <h1>{s.t('adminTitle')}</h1>
       <p>{s.t('adminDesc')}</p>
     </div>
@@ -195,7 +195,7 @@ function ProductsTab() {
     {products === null ? <p className="muted">{s.t('admLoading')}</p> : <div className="admin-table-wrap"><table className="admin-table">
       <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('admCategory')}</th><th>{s.t('admPriceTnd')}</th><th>{s.t('admStock')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
       <tbody>{visible.map(p => <tr key={p.slug} className={p.active === false ? 'is-hidden' : ''}>
-        <td><div className="admin-product-cell"><img src={p.image} alt="" width="44" height="44" /><div><strong>{p.title}</strong><small dir="ltr">{p.slug} · {p.platform}</small></div></div></td>
+        <td><div className="admin-product-cell"><img src={coverSrc(p.image)} alt="" width="36" height="45" /><div><strong>{p.title}</strong><small dir="ltr">{p.slug} · {p.platform}</small></div></div></td>
         <td>{s.t(p.category as MessageKey)}</td>
         <td>{p.plans?.length ? <small>{p.plans.length} {s.t('admPlansCount')}</small> : s.formatPrice(p.prices.TND, 'TND')}</td>
         <td>{p.accountStock && (p.accountStock.available + p.accountStock.delivered) > 0 ? <span className={p.accountStock.available ? 'stock-pill' : 'sold-pill'}>{p.accountStock.available} {s.t('admAvailableShort')}</span> : <small className="muted">—</small>}</td>
@@ -272,7 +272,7 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
       <label><span>{s.t('admAccountField')}</span><select value={f.accountField} onChange={e => set('accountField', e.target.value)}>{ACCOUNT_FIELDS.map(([v, k]) => <option key={v} value={v}>{s.t(k)}</option>)}</select></label>
 
       <div className="span-3 admin-image-field">
-        {f.image && <img src={f.image} alt="" width="96" height="96" />}
+        {f.image && <img src={coverSrc(f.image)} alt="" width="80" height="100" />}
         <label className="grow"><span>{s.t('admImage')}</span><input required dir="ltr" value={f.image} placeholder="/assets/games/… ou https://…" onChange={e => set('image', e.target.value)} /></label>
         <label className="button secondary admin-upload"><Upload size={16} />{uploading ? s.t('admUploading') : s.t('admUpload')}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></label>
       </div>

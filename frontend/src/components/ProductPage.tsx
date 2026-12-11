@@ -1,20 +1,25 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { ArrowLeft, ChevronRight, Cpu, Headset, Heart, PlayCircle, ShieldCheck, ShoppingBag, Star, Zap, PackageCheck, Gamepad2, Check } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ChevronRight, Cpu, Headset, Heart, PlayCircle, ShieldCheck, ShoppingCart, Star, Zap, PackageCheck, Gamepad2, Check, Library } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { ProductReview } from '@/types';
 import { ProductCard } from './ProductCard';
-import { trackPointer, resetPointer } from './Motion';
+import { platformIcon } from './CatalogMegaMenu';
 import { paymentLogo } from '@/lib/paymentLogos';
+import { coverSrc } from '@/lib/covers';
 
 const PLAYER_FIELDS = ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'steamOffline', 'giftRecipient'];
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
 
 function playerFieldKey(accountField?: string): MessageKey {
   return (PLAYER_FIELDS.includes(accountField || 'steamOffline') ? 'playerField_' + (accountField || 'steamOffline') : 'playerFieldLabel') as MessageKey;
+}
+
+function Stars({ value, size = 14 }: { value: number; size?: number }) {
+  return <span className="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <Star key={i} size={size} fill={i <= Math.round(value) ? 'currentColor' : 'none'} />)}</span>;
 }
 
 export function ProductPage({ slug }: { slug: string }) {
@@ -28,6 +33,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const [commentVal, setCommentVal] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [view, setView] = useState(0);
 
   useEffect(() => {
     api<{ reviews: ProductReview[] }>('/products/' + encodeURIComponent(slug) + '/reviews')
@@ -41,16 +47,23 @@ export function ProductPage({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [justAdded]);
 
-  if (!live) return <section className="container section empty-state"><Gamepad2 size={44} /><h1>404</h1><p>{s.t('NOT_FOUND')}</p><Link className="button primary" href="/catalogue">{s.t('backToCatalog')}</Link></section>;
+  if (!live) return <section className="container section empty-state"><Gamepad2 size={40} aria-hidden="true" /><h1>404</h1><p>{s.t('NOT_FOUND')}</p><Link className="button primary" href="/catalogue">{s.t('backToCatalog')}</Link></section>;
 
   const product = live;
+  const title = s.title(product);
   const activePlan = product.plans?.find(pl => pl.id === planId);
   const activePrice = (activePlan ? activePlan.prices : product.prices)[s.currency];
   const fieldLabel = s.t(playerFieldKey(product.accountField));
   const fav = s.favorites.includes(product.slug);
-  const rating = product.rating ?? 4.9;
-  const related = s.catalog.filter(p => p.slug !== product.slug && p.category === product.category).concat(s.catalog.filter(p => p.slug !== product.slug && p.category !== product.category && p.featured)).slice(0, 4);
+  const rating = product.rating;
+  const reviewCount = product.reviewCount ?? reviews.length;
+  const icon = platformIcon(product.platform);
+  const related = s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category === product.category)
+    .concat(s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category !== product.category && p.featured)).slice(0, 5);
   const showIncluded = product.keyGames.length > 0 && !product.plans?.length;
+  // The store cover first, then the original visual when it differs (the Instagram poster).
+  const images = [...new Set([coverSrc(product.image), product.image])];
+  const shown = images[Math.min(view, images.length - 1)];
 
   function addToCart(openCart: boolean) {
     s.add(product, activePlan?.id, playerAccount, region);
@@ -77,39 +90,34 @@ export function ProductPage({ slug }: { slug: string }) {
   }
 
   return <>
-    <div className="pdp-ambient" aria-hidden="true" style={{ '--pdp-image': `url("${encodeURI(product.image)}")` } as CSSProperties} />
     <section className="container pdp">
-      <nav className="breadcrumb anim-in" aria-label={s.t('breadcrumb')}>
-        <Link href="/">{s.t('home')}</Link><ChevronRight size={14} className="flip-rtl" aria-hidden="true" />
-        <Link href="/catalogue">{s.t('catalogue')}</Link><ChevronRight size={14} className="flip-rtl" aria-hidden="true" />
-        <Link href={'/catalogue?category=' + product.category}>{s.t(product.category as MessageKey)}</Link><ChevronRight size={14} className="flip-rtl" aria-hidden="true" />
-        <span aria-current="page">{s.title(product)}</span>
+      <nav className="breadcrumb" aria-label={s.t('breadcrumb')}>
+        <ol>
+          <li><Link href="/">{s.t('home')}</Link><ChevronRight size={14} className="flip-rtl" aria-hidden="true" /></li>
+          <li><Link href="/catalogue">{s.t('catalogue')}</Link><ChevronRight size={14} className="flip-rtl" aria-hidden="true" /></li>
+          <li><Link href={'/catalogue?category=' + product.category}>{s.t(product.category as MessageKey)}</Link><ChevronRight size={14} className="flip-rtl" aria-hidden="true" /></li>
+          <li><span aria-current="page">{title}</span></li>
+        </ol>
       </nav>
 
       <div className="pdp-grid">
-        <div className="pdp-media anim-in" style={{ '--d': 1 } as CSSProperties}>
-          <div className="pdp-frame" onPointerMove={trackPointer} onPointerLeave={resetPointer}>
-            <div className="pdp-frame-inner">
-              <img src={product.image} alt={s.title(product)} width="720" height="720" fetchPriority="high" />
-              <span className="card-shine" aria-hidden="true" />
-            </div>
-            <span className="product-category">{s.t(product.category as MessageKey)}</span>
-            <button type="button" className={fav ? 'fav-button active' : 'fav-button'} aria-label={s.t('favorites') + ': ' + s.title(product)} aria-pressed={fav} onClick={() => s.toggleFavorite(product.slug)}><Heart size={17} fill={fav ? 'currentColor' : 'none'} /></button>
+        <div className="pdp-gallery">
+          <div className="pdp-image">
+            <img src={shown} alt={title} width="600" height="750" fetchPriority="high" />
+            <button type="button" className={fav ? 'fav-button active' : 'fav-button'} aria-label={s.t('favorites') + ': ' + title} aria-pressed={fav} onClick={() => s.toggleFavorite(product.slug)}><Heart size={17} fill={fav ? 'currentColor' : 'none'} /></button>
           </div>
-          <ul className="pdp-perks">
-            <li><Zap size={18} /><div><strong>{s.t('trustFast')}</strong><span>{s.t('trustFastDesc')}</span></div></li>
-            <li><ShieldCheck size={18} /><div><strong>{s.t('trustLocal')}</strong><span>{s.t('trustLocalDesc')}</span></div></li>
-            <li><Headset size={18} /><div><strong>{s.t('trustSupport')}</strong><span>{s.t('trustSupportDesc')}</span></div></li>
-          </ul>
+          {images.length > 1 && <div className="pdp-thumbs">
+            {images.map((src, i) => <button key={src} type="button" className={src === shown ? 'active' : ''} aria-pressed={src === shown} aria-label={s.t('viewImage') + ' ' + (i + 1)} onClick={() => setView(i)}><img src={src} alt="" width="64" height="80" /></button>)}
+          </div>}
         </div>
 
-        <div className="pdp-info anim-in" style={{ '--d': 2 } as CSSProperties}>
-          <p className="eyebrow accent">{product.platform}</p>
-          <h1>{s.title(product)}</h1>
-          <div className="product-social-row pdp-badges">
-            <span className="rating-pill"><Star size={13} fill="currentColor" />{rating.toFixed(1)} ({product.reviewCount ?? reviews.length})</span>
-            <span className="sold-pill">{product.soldCount ?? 50} {s.t('soldBadge')}</span>
-            {product.inStock ? <span className="stock-pill"><span className="stock-dot" />{s.t('inStockBadge')}</span> : <span className="sold-pill">{s.t('outOfStock')}</span>}
+        <div className="pdp-info">
+          <p className="pdp-platform">{icon && <img src={icon} alt="" width="16" height="16" />}<span>{product.platform}</span><span aria-hidden="true">·</span><Link href={'/catalogue?category=' + product.category}>{s.t(product.category as MessageKey)}</Link></p>
+          <h1>{title}</h1>
+          <div className="pdp-badges">
+            {typeof rating === 'number' && <a href="#reviews" className="pdp-rating"><Stars value={rating} /><strong>{rating.toFixed(1)}</strong><span>({reviewCount})</span></a>}
+            {typeof product.soldCount === 'number' && <span className="pdp-sold">{product.soldCount} {s.t('soldBadge')}</span>}
+            {product.inStock ? <span className="stock-pill"><span className="status-dot" aria-hidden="true" />{s.t('inStockBadge')}</span> : <span className="stock-pill out">{s.t('outOfStock')}</span>}
           </div>
           <p className="pdp-lead">{s.description(product)}</p>
 
@@ -118,7 +126,7 @@ export function ProductPage({ slug }: { slug: string }) {
               <legend>{s.t('selectPlan')}</legend>
               <div className="option-grid">
                 {product.plans.map(pl => <button type="button" key={pl.id} className={pl.id === planId ? 'option-chip active' : 'option-chip'} aria-pressed={pl.id === planId} onClick={() => setPlanId(pl.id)}>
-                  <span>{pl.label}</span><strong>{s.formatPrice(pl.prices[s.currency])}</strong>{pl.id === planId && <Check size={15} className="option-check" aria-hidden="true" />}
+                  <span>{pl.label}</span><strong>{s.formatPrice(pl.prices[s.currency])}</strong>
                 </button>)}
               </div>
             </fieldset>}
@@ -126,76 +134,99 @@ export function ProductPage({ slug }: { slug: string }) {
               <legend>{s.t('selectRegion')}</legend>
               <div className="option-grid">
                 {product.regions.map(r => <button type="button" key={r.id} className={r.id === region ? 'option-chip active' : 'option-chip'} aria-pressed={r.id === region} onClick={() => setRegion(r.id)}>
-                  <span>{r.flag} {r.label}</span>{r.id === region && <Check size={15} className="option-check" aria-hidden="true" />}
+                  <span>{r.flag} {r.label}</span>
                 </button>)}
               </div>
             </fieldset>}
             <label className="pdp-field"><span>{fieldLabel}</span><input value={playerAccount} maxLength={160} onChange={e => setPlayerAccount(e.target.value)} placeholder={fieldLabel} /></label>
 
             <div className="pdp-price-row">
-              <div><span className="muted">{s.t('priceLabel')}</span><strong key={planId + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
-              <div className="pdp-pay-logos" aria-label={s.t('acceptedPayments')}>{PAYMENT_LOGOS.filter(k => k !== 'visa' || s.onlinePayment.enabled).map(k => <img key={k} src={paymentLogo(k)} alt="" width="26" height="26" />)}</div>
+              <span className="muted">{s.t('priceLabel')}</span>
+              <strong key={planId + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong>
             </div>
             <div className="pdp-actions">
-              <button type="button" className="button primary shine button-lg" disabled={!product.inStock} onClick={() => addToCart(true)}><Zap size={18} />{s.t('buyNow')}</button>
-              <button type="button" className={justAdded ? 'button secondary button-lg added' : 'button secondary button-lg'} disabled={!product.inStock} onClick={() => addToCart(false)}>{justAdded ? <Check size={18} /> : <ShoppingBag size={18} />}{justAdded ? s.t('added') : s.t('add')}</button>
+              <button type="button" className="button primary button-lg" disabled={!product.inStock} onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
+              <button type="button" className={justAdded ? 'button secondary button-lg added' : 'button secondary button-lg'} disabled={!product.inStock} onClick={() => addToCart(false)}>{justAdded ? <Check size={18} aria-hidden="true" /> : <ShoppingCart size={18} aria-hidden="true" />}{justAdded ? s.t('addedShort') : s.t('add')}</button>
             </div>
-            <p className="buy-note"><PackageCheck size={15} />{s.t('buyBoxNote')}</p>
-            {product.trailerUrl && <a className="text-link" href={product.trailerUrl} target="_blank" rel="noopener noreferrer"><PlayCircle size={18} />{s.t('watchTrailer')}</a>}
-            {product.slug === 'pack-1000-games' && <button type="button" className="text-link" onClick={() => s.setModal('library')}><Gamepad2 size={18} />{s.t('library')}</button>}
+            <p className="buy-note"><PackageCheck size={16} aria-hidden="true" />{s.t('buyBoxNote')}</p>
+            <div className="pdp-pay">
+              <span>{s.t('acceptedPayments')}</span>
+              <ul className="pay-logos">{PAYMENT_LOGOS.filter(k => k !== 'visa' || s.onlinePayment.enabled).map(k => <li key={k}><img src={paymentLogo(k)} alt={k} width="34" height="22" /></li>)}</ul>
+            </div>
           </div>
+
+          {(product.trailerUrl || product.slug === 'pack-1000-games') && <div className="pdp-links">
+            {product.trailerUrl && <a className="text-link" href={product.trailerUrl} target="_blank" rel="noopener noreferrer"><PlayCircle size={18} aria-hidden="true" />{s.t('watchTrailer')}</a>}
+            {product.slug === 'pack-1000-games' && <button type="button" className="text-link" onClick={() => s.setModal('library')}><Library size={18} aria-hidden="true" />{s.t('library')}</button>}
+          </div>}
+
+          <ul className="pdp-perks">
+            <li><Zap size={18} aria-hidden="true" /><div><strong>{s.t('trustFast')}</strong><span>{s.t('trustFastDesc')}</span></div></li>
+            <li><ShieldCheck size={18} aria-hidden="true" /><div><strong>{s.t('trustLocal')}</strong><span>{s.t('trustLocalDesc')}</span></div></li>
+            <li><Headset size={18} aria-hidden="true" /><div><strong>{s.t('trustSupport')}</strong><span>{s.t('trustSupportDesc')}</span></div></li>
+          </ul>
         </div>
       </div>
     </section>
 
     <section className="container pdp-details">
-      <div className="pdp-details-main">
-        {showIncluded && <article className="pdp-card" data-reveal>
-          <h2>{s.t('included')}</h2>
-          <ul className="included-list">{product.keyGames.map(g => <li key={g}><Check size={15} />{g}</li>)}</ul>
-        </article>}
-        {product.specs && <article className="pdp-card" data-reveal>
-          <h2><Cpu size={20} className="accent" /> {s.t('specsTitle')}</h2>
-          <div className="specs-grid">
-            {(['min', 'rec'] as const).map(tier => <div key={tier} className="specs-card">
-              <strong>{s.t(tier === 'min' ? 'specsMin' : 'specsRec')}</strong>
-              <dl>{(['os', 'cpu', 'ram', 'gpu', 'storage'] as const).map(k => <div key={k}><dt>{k === 'storage' ? 'SSD' : k.toUpperCase()}</dt><dd>{product.specs![tier][k]}</dd></div>)}</dl>
-            </div>)}
+      {showIncluded && <article className="pdp-card">
+        <h2>{s.t('included')}</h2>
+        <ul className="included-list">{product.keyGames.map(g => <li key={g}><Check size={15} aria-hidden="true" />{g}</li>)}</ul>
+      </article>}
+      {product.specs && <article className="pdp-card">
+        <h2><Cpu size={20} aria-hidden="true" />{s.t('specsTitle')}</h2>
+        <div className="specs-grid">
+          {(['min', 'rec'] as const).map(tier => <div key={tier} className="specs-card">
+            <h3>{s.t(tier === 'min' ? 'specsMin' : 'specsRec')}</h3>
+            <dl>{(['os', 'cpu', 'ram', 'gpu', 'storage'] as const).map(k => <div key={k}><dt>{k === 'storage' ? 'SSD' : k.toUpperCase()}</dt><dd>{product.specs![tier][k]}</dd></div>)}</dl>
+          </div>)}
+        </div>
+      </article>}
+      <article className="pdp-card" id="reviews">
+        <h2>{s.t('reviewsTitle')}</h2>
+        <div className="reviews-layout">
+          <div className="review-summary">
+            {typeof rating === 'number' && <><strong>{rating.toFixed(1)}</strong><Stars value={rating} size={16} /></>}
+            <span className="muted">{reviewCount} {s.t('reviewsCount')}</span>
           </div>
-        </article>}
-        <article className="pdp-card" data-reveal>
-          <h2>{s.t('reviewsTitle')} <span className="muted">({reviews.length})</span></h2>
-          <div className="review-summary"><strong>{rating.toFixed(1)}</strong><span className="stars" aria-hidden="true">{'★'.repeat(Math.round(rating))}</span><span className="muted">{product.reviewCount ?? reviews.length}</span></div>
-          {reviews.length > 0 && <div className="reviews-list">
-            {reviews.slice(0, 6).map(rev => <div key={rev.id} className="review-card">
-              <div className="review-head"><span className="review-avatar" aria-hidden="true">{rev.authorName.slice(0, 1).toUpperCase()}</span><strong>{rev.authorName}</strong>{rev.verifiedPurchase && <span className="stock-pill">✓ {s.t('verifiedBuyer')}</span>}<span className="rating-pill">{'★'.repeat(rev.rating)}</span></div>
-              <p>{rev.comment}</p>
-            </div>)}
-          </div>}
-          <form className="form-stack review-form" onSubmit={submitReview}>
-            <h3>{s.t('writeReview')}</h3>
-            <label>{s.t('yourRating')}
-              <select value={ratingVal} onChange={e => setRatingVal(Number(e.target.value))}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{'★'.repeat(n)} ({n}/5)</option>)}</select>
-            </label>
-            <label>{s.t('yourComment')}
-              <input value={commentVal} onChange={e => setCommentVal(e.target.value)} minLength={3} maxLength={500} placeholder={s.t('yourComment')} required />
-            </label>
-            <button className="button secondary" disabled={submittingReview}>{s.t('submitReview')}</button>
-          </form>
-        </article>
-      </div>
+          <div className="reviews-main">
+            {reviews.length > 0 && <ul className="reviews-list">
+              {reviews.slice(0, 6).map(rev => <li key={rev.id} className="review-card">
+                <div className="review-head">
+                  <span className="review-avatar" aria-hidden="true">{rev.authorName.slice(0, 1).toUpperCase()}</span>
+                  <strong>{rev.authorName}</strong>
+                  {rev.verifiedPurchase && <span className="verified"><Check size={13} aria-hidden="true" />{s.t('verifiedBuyer')}</span>}
+                  <span className="review-stars" aria-label={rev.rating + '/5'}><Stars value={rev.rating} size={13} /></span>
+                </div>
+                <p>{rev.comment}</p>
+              </li>)}
+            </ul>}
+            <form className="review-form" onSubmit={submitReview}>
+              <h3>{s.t('writeReview')}</h3>
+              <div className="review-fields">
+                <label>{s.t('yourRating')}
+                  <select value={ratingVal} onChange={e => setRatingVal(Number(e.target.value))}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} / 5</option>)}</select>
+                </label>
+                <label className="grow">{s.t('yourComment')}
+                  <input value={commentVal} onChange={e => setCommentVal(e.target.value)} minLength={3} maxLength={500} placeholder={s.t('yourComment')} required />
+                </label>
+              </div>
+              <button className="button secondary" disabled={submittingReview}>{s.t('submitReview')}</button>
+            </form>
+          </div>
+        </div>
+      </article>
     </section>
 
-    {related.length > 0 && <section className="container section">
-      <div className="section-heading" data-reveal><div><p className="eyebrow accent">IONARA SELECT</p><h2>{s.t('relatedTitle')}</h2></div><Link className="text-link" href="/catalogue">{s.t('seeAll')}<ChevronRight size={17} className="flip-rtl" /></Link></div>
-      <div className="product-grid">{related.map((p, i) => <ProductCard key={p.slug} product={p} index={i} />)}</div>
+    {related.length > 0 && <section className="container section shelf">
+      <div className="section-heading"><h2>{s.t('relatedTitle')}</h2><Link className="text-link" href={'/catalogue?category=' + product.category}>{s.t('seeAll')}<ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link></div>
+      <div className="product-grid">{related.map(p => <ProductCard key={p.slug} product={p} />)}</div>
     </section>}
 
-    <div className={product.inStock ? 'mobile-buy-bar' : 'mobile-buy-bar hidden'}>
-      <div><span className="muted">{s.title(product)}</span><strong className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
-      <button type="button" className="button primary" disabled={!product.inStock} onClick={() => addToCart(true)}><Zap size={17} />{s.t('buyNow')}</button>
-    </div>
-
-    <div className="container pdp-back"><Link className="text-link" href="/catalogue"><ArrowLeft size={17} className="flip-rtl" />{s.t('backToCatalog')}</Link></div>
+    {product.inStock && <div className="mobile-buy-bar">
+      <div><span className="mobile-buy-title">{title}</span><strong className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
+      <button type="button" className="button primary" onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
+    </div>}
   </>;
 }
