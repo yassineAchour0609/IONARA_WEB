@@ -898,10 +898,7 @@ input:focus,select:focus{border-color:#d8a4f580}
 
 /* ---------- Header brand: icon + wordmark, never squeezed ---------- */
 .site-header .brand-mark{flex-shrink:0;display:inline-flex;align-items:center;gap:8px}
-.site-header .brand-mark img.brand-icon{height:40px;width:40px;flex-shrink:0;transition:transform .6s var(--ease-spring),height .3s var(--ease-out),width .3s var(--ease-out)}
-.site-header .brand-mark:hover img.brand-icon{transform:rotate(90deg)}
-.scrolled .site-header .brand-mark img.brand-icon{height:34px;width:34px}
-@media(max-width:760px){.site-header .brand-mark img.brand-icon,.scrolled .site-header .brand-mark img.brand-icon{height:30px;width:30px}.site-header .brand-mark img.brand-wordmark{height:28px}}
+@media(max-width:760px){.site-header .brand-mark img.brand-wordmark{height:28px}}
 /* Keep the whole header row on screen, even with the extra "Admin Dashboard" link:
    the logo never shrinks away, the search box gives up width first, then the wordmark
    folds down to the icon and the links tighten on narrower desktops. */
@@ -914,7 +911,6 @@ input:focus,select:focus{border-color:#d8a4f580}
   .header-controls .header-search{width:clamp(170px,calc(100vw - 1300px),300px)}
 }
 @media(min-width:1101px) and (max-width:1599px){
-  .site-header .brand-mark img.brand-wordmark{display:none}
   .desktop-nav a,.desktop-nav .nav-track-btn{padding-inline:12px}
 }
 @media(min-width:1101px) and (max-width:1439px){

@@ -12,6 +12,7 @@ import NavGlass from './NavGlass';
 import CatalogMegaMenu from './CatalogMegaMenu';
 import HeaderSearch from './HeaderSearch';
 const links: [string, MessageKey][] = [['/', 'home'], ['/catalogue', 'catalogue'], ['/services', 'services'], ['/a-propos', 'about'], ['/contact', 'contact']];
+const headerLinks = links.slice(0, 2);
 export default function ShopShell({ children }: { children: ReactNode }) {
   const s = useShop();
   const [open, setOpen] = useState(false);
@@ -31,9 +32,9 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     <div className="top-bar"><span><span className="status-dot" />IONARA / {s.t('tunisia')} · D17 · Flouci · Wafacash · izi Zitouna · Virement · Solde Ooredoo</span><span>FR · EN · العربية</span></div>
     <header className="site-header">
       <div className="header-row">
-        <Link href="/" className="brand brand-mark" aria-label="IONARA"><img className="brand-icon" src="/assets/logo/ionara-icon.png" alt="" width="40" height="40" /><img className="brand-wordmark" src="/assets/logo/ionara-mark.svg" alt="IONARA" width="111" height="46" /></Link>
+        <Link href="/" className="brand brand-mark" aria-label="IONARA"><img className="brand-wordmark" src="/assets/logo/ionara-mark.svg" alt="IONARA" width="111" height="46" /></Link>
         <NavGlass label={s.t('menu')} routeKey={path + '|' + s.locale + '|' + (s.user?.role || '')}>
-          {links.map(([href, key]) => href === '/catalogue'
+          {headerLinks.map(([href, key]) => href === '/catalogue'
             ? <span key={href} className="nav-mega-item" data-nav-item="" data-open={megaOpen ? '' : undefined} ref={megaTrigger} onPointerEnter={megaEnter} onPointerLeave={megaLeave} onKeyDown={megaTriggerKey}>
                 <Link href={href} aria-current={path === href ? 'page' : undefined}>{s.t(key)}</Link>
                 <button type="button" className="nav-mega-toggle" aria-expanded={megaOpen} aria-controls="catalog-mega" aria-label={s.t('megaToggle')} onClick={() => setMegaOpen(!megaOpen)}><ChevronDown size={15} /></button>
@@ -56,7 +57,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
         <CatalogMegaMenu id="catalog-mega" onNavigate={() => setMegaOpen(false)} onPointerEnter={megaEnter} onPointerLeave={megaLeave} />
       </div>
       {open && <nav className="mobile-nav" aria-label={s.t('menu')}>
-        {links.map(([href, key]) => href === '/catalogue'
+        {headerLinks.map(([href, key]) => href === '/catalogue'
           ? <div key={href} className="mobile-mega">
               <div className="mobile-mega-row">
                 <Link href={href} onClick={() => setOpen(false)}>{s.t(key)}</Link>
