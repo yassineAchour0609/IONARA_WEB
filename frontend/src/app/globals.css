@@ -5,13 +5,13 @@
   color-scheme: dark;
 
   /* Surfaces, from the page background up */
-  --bg: #0c0e13;
-  --bg-raised: #10131a;
-  --surface: #151922;
-  --surface-2: #1b2029;
-  --surface-3: #242a35;
-  --line: #252b37;
-  --line-strong: #343b4a;
+  --bg: #07070d;
+  --bg-raised: #0b0b14;
+  --surface: #12121d;
+  --surface-2: #191926;
+  --surface-3: #232333;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.15);
 
   /* Text */
   --text: #eef0f5;
@@ -19,13 +19,18 @@
   --muted: #8f97a9;
 
   /* Brand: the blue of the IONARA logo, deep enough for white text (5:1) */
-  --brand: #4f63f5;
-  --brand-hover: #4356e6;
-  --brand-press: #3b4dd6;
-  --brand-soft: rgb(79 99 245 / 0.14);
-  --brand-line: rgb(79 99 245 / 0.45);
-  --brand-text: #8f9cff;
-  --pink: #ff66c4;
+  --brand: #5b5cf6;
+  --brand-hover: #6d6ef8;
+  --brand-press: #4a4be0;
+  --brand-soft: rgb(91 92 246 / 0.16);
+  --brand-line: rgb(91 92 246 / 0.5);
+  --brand-text: #a5a8ff;
+  --pink: #ff5ec4;
+  --violet: #a855f7;
+  --cyan: #38e1ff;
+  --grad: linear-gradient(120deg, #5b5cf6 0%, #a855f7 50%, #ff5ec4 100%);
+  --grad-soft: linear-gradient(120deg, rgb(91 92 246 / 0.22), rgb(168 85 247 / 0.16) 50%, rgb(255 94 196 / 0.2));
+  --glass: rgb(20 20 34 / 0.62);
 
   /* Status */
   --success: #34c77b;
@@ -38,24 +43,26 @@
 
   /* Type */
   --font-head: var(--font-rubik), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-chakra), var(--font-rubik), "Segoe UI", system-ui, sans-serif;
   --font-body: var(--font-nunito), "Segoe UI", system-ui, sans-serif;
   --font-code: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Shape and motion */
   --r-xs: 4px;
   --r-sm: 6px;
-  --r: 8px;
-  --r-lg: 12px;
-  --r-xl: 16px;
+  --r: 10px;
+  --r-lg: 16px;
+  --r-xl: 22px;
   --r-pill: 999px;
   --shadow-pop: 0 16px 40px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.3);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --container: 1280px;
-  --gutter: clamp(16px, 3.5vw, 32px);
+  --container: 2200px;
+  --gutter: clamp(16px, 3.2vw, 64px);
   --header-offset: 132px;
 }
 
 [dir="rtl"] {
+  --font-display: var(--font-arabic), var(--font-rubik), "Segoe UI", system-ui, sans-serif;
   --font-head: var(--font-arabic), var(--font-rubik), "Segoe UI", system-ui, sans-serif;
   --font-body: var(--font-arabic), var(--font-nunito), "Segoe UI", system-ui, sans-serif;
 }

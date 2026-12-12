@@ -623,7 +623,11 @@
     "preorderBadge": "Précommande",
     "viewImage": "Afficher l'image",
     "addedShort": "Ajouté",
-    "reviewsCount": "avis"
+    "reviewsCount": "avis",
+    "railPrev": "Précédent",
+    "railNext": "Suivant",
+    "platformsAvailable": "Disponible sur",
+    "featuredNow": "À la une"
   },
   "en": {
     "home": "Home",
@@ -1249,7 +1253,11 @@
     "preorderBadge": "Pre-order",
     "viewImage": "Show image",
     "addedShort": "Added",
-    "reviewsCount": "reviews"
+    "reviewsCount": "reviews",
+    "railPrev": "Previous",
+    "railNext": "Next",
+    "platformsAvailable": "Available on",
+    "featuredNow": "Featured"
   },
   "ar": {
     "home": "الرئيسية",
@@ -1875,6 +1883,10 @@
     "preorderBadge": "طلب مسبق",
     "viewImage": "عرض الصورة",
     "addedShort": "تمت الإضافة",
-    "reviewsCount": "تقييمات"
+    "reviewsCount": "تقييمات",
+    "railPrev": "السابق",
+    "railNext": "التالي",
+    "platformsAvailable": "متوفر على",
+    "featuredNow": "مميّز الآن"
   }
 }

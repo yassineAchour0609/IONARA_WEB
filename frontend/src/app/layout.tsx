@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
-import { Rubik, Nunito_Sans, IBM_Plex_Sans_Arabic } from 'next/font/google';
+import { Rubik, Nunito_Sans, IBM_Plex_Sans_Arabic, Chakra_Petch } from 'next/font/google';
 import './globals.css';
 import '../styles/shell.css';
 import '../styles/store.css';
 import '../styles/checkout.css';
 import '../styles/account.css';
 import '../styles/admin.css';
+import '../styles/experience.css';
 import { ShopProvider } from '@/context/ShopContext';
 import ShopShell from '@/components/ShopShell';
 import SiteLoader, { INTRO_SCRIPT } from '@/components/SiteLoader';
@@ -17,9 +18,11 @@ import { fetchCatalog } from '@/lib/server-api';
 // Arabic pages use IBM Plex Sans Arabic for both.
 const heading = Rubik({ subsets: ['latin'], variable: '--font-rubik', display: 'swap' });
 const body = Nunito_Sans({ subsets: ['latin'], variable: '--font-nunito', display: 'swap' });
+// Chakra Petch is the angular display face of the big titles (Latin pages only).
+const display = Chakra_Petch({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-chakra', display: 'swap' });
 const arabic = IBM_Plex_Sans_Arabic({ subsets: ['arabic'], weight: ['400', '500', '600', '700'], variable: '--font-arabic', display: 'swap' });
 
-export const viewport: Viewport = { themeColor: '#0c0e13', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#07070d', colorScheme: 'dark' };
 export async function generateMetadata(): Promise<Metadata> {
   const locale = validLocale((await cookies()).get('ionara_locale')?.value);
   return { title: 'IONARA | ' + dictionaries[locale].brandTag, description: dictionaries[locale].heroText };
@@ -29,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const catalog = await fetchCatalog();
   // The intro script runs before the page paints and hides the opening screen after the first visit
   // of the session; it sets a class on <html>, hence suppressHydrationWarning there.
-  return <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-scroll-behavior="smooth" className={`${heading.variable} ${body.variable} ${arabic.variable}`} suppressHydrationWarning>
+  return <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-scroll-behavior="smooth" className={`${heading.variable} ${body.variable} ${display.variable} ${arabic.variable}`} suppressHydrationWarning>
     <head><script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} /></head>
     <body>
       <SiteLoader />

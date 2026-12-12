@@ -157,6 +157,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
         <small>© {new Date().getFullYear()} IONARA. {s.t('rights')}</small>
         <small>{s.t('trademarkDisclaimer')}</small>
       </div>
+      <div className="footer-wordmark" aria-hidden="true">IONARA</div>
     </footer>
 
     <aside className="support" aria-label={s.t('liveSupport')}>
