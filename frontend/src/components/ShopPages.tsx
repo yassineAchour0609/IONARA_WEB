@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins } from 'lucide-react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { ProductCard } from './ProductCard';
 import { platformIcon, priceLabel, useMegaMenuData } from './CatalogMegaMenu';
@@ -22,19 +22,52 @@ function useReducedMotion() {
   );
 }
 
-function SectionHeading({ title, href, id }: { title: string; href?: string; id?: string }) {
+function SectionHeading({ title, href, id, index, children }: { title: string; href?: string; id?: string; index?: number; children?: ReactNode }) {
   const s = useShop();
   return <div className="section-heading">
-    <h2 id={id}>{title}</h2>
-    {href && <Link className="text-link" href={href}>{s.t('seeAll')}<ArrowRight size={16} className="flip-rtl" aria-hidden="true" /></Link>}
+    <div className="section-title">
+      {index !== undefined && <span className="section-index" aria-hidden="true">{String(index).padStart(2, '0')}</span>}
+      <h2 id={id}>{title}</h2>
+    </div>
+    <div className="section-tools">
+      {children}
+      {href && <Link className="text-link" href={href}>{s.t('seeAll')}<ArrowRight size={16} className="flip-rtl" aria-hidden="true" /></Link>}
+    </div>
   </div>;
 }
 
-function Shelf({ title, href, products }: { title: string; href: string; products: Product[] }) {
+// A horizontal row of product cards that scrolls by whole cards (scroll snap), with previous/next buttons.
+function Shelf({ title, href, products, index }: { title: string; href: string; products: Product[]; index?: number }) {
+  const s = useShop();
+  const rail = useRef<HTMLDivElement>(null);
   if (!products.length) return null;
+  const move = (dir: 1 | -1) => {
+    const el = rail.current; if (!el) return;
+    const rtl = getComputedStyle(el).direction === 'rtl' ? -1 : 1;
+    el.scrollBy({ left: dir * rtl * el.clientWidth * 0.85, behavior: 'smooth' });
+  };
   return <section className="container section shelf">
-    <SectionHeading title={title} href={href} />
-    <div className="product-grid">{products.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+    <SectionHeading title={title} href={href} index={index}>
+      <span className="rail-buttons">
+        <button type="button" className="icon-button rail-button" aria-label={s.t('railPrev')} onClick={() => move(-1)}><ChevronLeft size={18} className="flip-rtl" /></button>
+        <button type="button" className="icon-button rail-button" aria-label={s.t('railNext')} onClick={() => move(1)}><ChevronRight size={18} className="flip-rtl" /></button>
+      </span>
+    </SectionHeading>
+    <div className="product-rail" ref={rail}>{products.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+  </section>;
+}
+
+// Endless band of the platforms the shop sells for. The list is doubled so the loop has no seam;
+// the copy is hidden from assistive technology.
+const PLATFORMS = [['steam', 'Steam'], ['playstation', 'PlayStation'], ['xbox', 'Xbox'], ['epic', 'Epic Games'], ['rockstar', 'Rockstar'], ['ea', 'EA'], ['riot', 'Riot Games'], ['roblox', 'Roblox'], ['google-play', 'Google Play']] as const;
+function PlatformMarquee() {
+  const s = useShop();
+  const row = (hidden: boolean) => <ul className="marquee-row" aria-hidden={hidden || undefined}>
+    {PLATFORMS.map(([icon, name]) => <li key={icon}><img src={`/assets/platforms/${icon}.svg`} alt="" width="22" height="22" /><span>{name}</span></li>)}
+  </ul>;
+  return <section className="platform-marquee" aria-label={s.t('platformsAvailable')}>
+    <p className="marquee-label">{s.t('platformsAvailable')}</p>
+    <div className="marquee-track">{row(false)}{row(true)}</div>
   </section>;
 }
 
@@ -53,9 +86,12 @@ function Spotlight({ products }: { products: Product[] }) {
   const href = '/produit/' + product.slug;
   const fav = s.favorites.includes(product.slug);
   const icon = platformIcon(product.platform);
+  const behind = count > 1 ? [products[(index + 1) % count], products[(index + 2) % count]].filter(p => p.slug !== product.slug) : [];
   return <section className={'spotlight' + (paused ? ' is-paused' : '')} aria-roledescription="carousel" aria-label={s.t('heroSlides')} style={{ '--tint': coverColor(product.image) || '#2a3350' } as CSSProperties}>
+    <div className="spotlight-backdrop" aria-hidden="true"><img key={product.slug} src={coverSrc(product.image)} alt="" width="480" height="600" /></div>
     <div className="spotlight-slide" key={product.slug} aria-live={auto && !paused ? 'off' : 'polite'}>
       <div className="spotlight-copy">
+        <p className="spotlight-flag"><Sparkles size={14} aria-hidden="true" />{s.t('featuredNow')}</p>
         <p className="spotlight-meta">{icon && <img src={icon} alt="" width="16" height="16" />}<span>{product.platform}</span><span aria-hidden="true">·</span><span>{s.t(product.category as MessageKey)}</span></p>
         <h2 className="spotlight-title"><Link href={href}>{title}</Link></h2>
         <p className="spotlight-desc">{s.description(product)}</p>
@@ -65,9 +101,12 @@ function Spotlight({ products }: { products: Product[] }) {
           <button type="button" className={'button secondary button-lg fav-toggle' + (fav ? ' active' : '')} aria-pressed={fav} onClick={() => s.toggleFavorite(product.slug)}><Heart size={18} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />{s.t('favorites')}</button>
         </div>
       </div>
-      <Link href={href} className="spotlight-cover" tabIndex={-1} aria-hidden="true">
-        <img src={coverSrc(product.image)} alt="" width="480" height="600" fetchPriority="high" />
-      </Link>
+      <div className="spotlight-stage" aria-hidden="true">
+        {behind.map((p, i) => <img key={p.slug} className={'spotlight-ghost ghost-' + (i + 1)} src={coverSrc(p.image)} alt="" width="480" height="600" />)}
+        <Link href={href} className="spotlight-cover" tabIndex={-1}>
+          <img src={coverSrc(product.image)} alt="" width="480" height="600" fetchPriority="high" />
+        </Link>
+      </div>
     </div>
     {count > 1 && <div className="spotlight-nav">
       <div className="spotlight-thumbs">
@@ -115,14 +154,14 @@ function TrustStrip() {
   </section>;
 }
 
-function CategoryTiles() {
+function CategoryTiles({ index }: { index?: number }) {
   const s = useShop();
   const { categories: cats } = useMegaMenuData();
   if (!cats.length) return null;
   return <section className="container section">
-    <SectionHeading title={s.t('shopByCategory')} href="/catalogue" />
+    <SectionHeading title={s.t('shopByCategory')} href="/catalogue" index={index} />
     <ul className="category-tiles">{cats.map(({ key, icon: Icon, count }) => <li key={key}>
-      <Link href={'/catalogue?category=' + key} className="category-tile">
+      <Link href={'/catalogue?category=' + key} className="category-tile" data-cat={key}>
         <span className="category-icon"><Icon size={22} aria-hidden="true" /></span>
         <span className="category-text"><strong>{s.t(key)}</strong><small>{count} {s.t('productsLabel')}</small></span>
         <ArrowRight size={16} className="category-arrow flip-rtl" aria-hidden="true" />
@@ -186,13 +225,13 @@ function BundleBuilder() {
   </section>;
 }
 
-function HowItWorks() {
+function HowItWorks({ index }: { index?: number }) {
   const s = useShop();
   return <section className="container section">
-    <SectionHeading title={s.t('howItWorks')} />
+    <SectionHeading title={s.t('howItWorks')} index={index} />
     <ol className="steps">
       {([['step1Title', 'step1Desc', Gamepad2], ['step2Title', 'step2Desc', CreditCard], ['step3Title', 'step3Desc', MessageCircle]] as const).map(([titleKey, descKey, Icon]) => (
-        <li className="step-card" key={titleKey}><span className="step-icon"><Icon size={20} aria-hidden="true" /></span><h3>{s.t(titleKey)}</h3><p>{s.t(descKey)}</p></li>
+        <li className="step-card" key={titleKey}><span className="step-number" aria-hidden="true">{titleKey.slice(4, 5)}</span><span className="step-icon"><Icon size={20} aria-hidden="true" /></span><h3>{s.t(titleKey)}</h3><p>{s.t(descKey)}</p></li>
       ))}
     </ol>
   </section>;
@@ -222,22 +261,23 @@ export function HomePage() {
   const games = visible.filter(p => !topUpCategories.includes(p.category));
   const featured = games.filter(p => p.featured && p.inStock);
   const spotlight = (featured.length ? featured : games).slice(0, 5);
-  const bestSellers = [...games].sort((a, b) => sold(b) - sold(a)).slice(0, 5);
-  const fresh = visible.filter(p => p.category === 'nouveautes' || p.category === 'preorder').sort((a, b) => Number(b.category === 'preorder') - Number(a.category === 'preorder')).slice(0, 5);
-  const topUps = visible.filter(p => topUpCategories.includes(p.category)).sort((a, b) => sold(b) - sold(a)).slice(0, 5);
+  const bestSellers = [...games].sort((a, b) => sold(b) - sold(a)).slice(0, 12);
+  const fresh = visible.filter(p => p.category === 'nouveautes' || p.category === 'preorder').sort((a, b) => Number(b.category === 'preorder') - Number(a.category === 'preorder')).slice(0, 12);
+  const topUps = visible.filter(p => topUpCategories.includes(p.category)).sort((a, b) => sold(b) - sold(a)).slice(0, 12);
   return <>
     <h1 className="sr-only">{s.t('heroTitle')} {s.t('heroHighlight')}</h1>
     <section className="container home-hero">
       {spotlight.length > 0 && <Spotlight products={spotlight} />}
       <PromoTiles />
     </section>
+    <PlatformMarquee />
     <TrustStrip />
-    <Shelf title={s.t('bestSellers')} href="/catalogue" products={bestSellers} />
-    <CategoryTiles />
-    <Shelf title={s.t('newAndPreorders')} href="/catalogue?category=nouveautes" products={fresh} />
+    <Shelf index={1} title={s.t('bestSellers')} href="/catalogue" products={bestSellers} />
+    <CategoryTiles index={2} />
+    <Shelf index={3} title={s.t('newAndPreorders')} href="/catalogue?category=nouveautes" products={fresh} />
     <BundleBuilder />
-    <Shelf title={s.t('giftCardsAndCredits')} href="/catalogue?category=giftcards" products={topUps} />
-    <HowItWorks />
+    <Shelf index={4} title={s.t('giftCardsAndCredits')} href="/catalogue?category=giftcards" products={topUps} />
+    <HowItWorks index={5} />
     <FAQ />
   </>;
 }

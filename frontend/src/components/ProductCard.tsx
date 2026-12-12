@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Plus, Heart, Star, ChevronRight } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { Product } from '@/types';
@@ -25,7 +26,14 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
   const icon = platformIcon(live.platform);
   // Products sold in several options (amounts, durations) are chosen on their page.
   const hasOptions = Boolean(live.plans?.length);
-  return <article className="product-card">
+  // The light under the pointer follows it across the card (CSS variables, no re-render).
+  const glow = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+    e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+  };
+  return <article className="product-card" onPointerMove={glow}>
     <div className="product-media">
       <Link href={href} className="product-image" tabIndex={-1} aria-hidden="true">
         <img src={coverSrc(live.image)} alt="" width="480" height="600" loading={eager ? 'eager' : 'lazy'} />
