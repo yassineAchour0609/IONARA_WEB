@@ -306,10 +306,14 @@ html.scrolled .site-header { box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
 /* ---------- Responsive ---------- */
 @media (max-width: 1399px) { .category-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1023px) {
+  .header-row { gap: 12px; }
   .home-hero { grid-template-columns: 1fr; }
   .trust-strip li + li, .trust-strip li:nth-child(n + 3) { border: 1px solid var(--line); }
 }
 @media (max-width: 767px) {
+  /* Keeps the signed-in header (menu, logo, search, account, orders, cart) inside a 360px screen. */
+  .header-row { height: 60px; gap: 2px; }
+  .brand img { height: 32px; }
   .spotlight { border-radius: 22px; }
   .spotlight-slide { padding: 20px 18px 14px; }
   .spotlight-stage { grid-area: cover; width: 112px; perspective: none; }

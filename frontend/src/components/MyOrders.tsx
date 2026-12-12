@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, ChevronRight, Clock, Coins, Copy, CreditCard, Eye, EyeOff, Gift, KeyRound, MessageCircle, PackageOpen, ShoppingBag, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, CheckCircle2, Clock, Coins, Copy, CreditCard, Eye, EyeOff, Gift, KeyRound, MessageCircle, PackageOpen, Search, ShoppingBag, XCircle } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
 import { DeliveryTrackerSteps, payLabelKey, redirectToPayment } from './ShopDialogs';
 import { coverSrc } from '@/lib/covers';
+import { platformIcon } from './CatalogMegaMenu';
 
 const REFRESH_MS = 15000;
 const orderHref = (orderNumber: string) => '/mes-commandes/' + encodeURIComponent(orderNumber);
@@ -58,52 +59,146 @@ function LoginNeeded() {
 }
 
 /* ---------------- List: /mes-commandes ---------------- */
+type SortKey = 'newest' | 'oldest' | 'totalDesc' | 'totalAsc';
+const PHASES: Phase[] = ['unpaid', 'preparing', 'delivered', 'cancelled'];
+const phaseLabel = (phase: Phase): MessageKey => phase === 'unpaid' ? 'orderAwaitingPayTitle' : phase === 'preparing' ? 'status_processing' : ('status_' + phase) as MessageKey;
+const dayStart = (value: string) => value ? new Date(value + 'T00:00:00').getTime() : -Infinity;
+const dayEnd = (value: string) => value ? new Date(value + 'T23:59:59.999').getTime() : Infinity;
+const timeOf = (order: Order) => order.createdAt ? new Date(order.createdAt).getTime() : 0;
+
+function OrderStatusChip({ order }: { order: Order }) {
+  const s = useShop();
+  const phase = phaseOf(order);
+  return <span className={'oh-status ' + phase}><span className="oh-dot" aria-hidden="true" />{s.t(phaseLabel(phase))}</span>;
+}
+
+function OrderItemLine({ item, product }: { item: Order['items'][number]; product?: Product }) {
+  const s = useShop();
+  const [, , regionId] = String(item.productId || '').split(':');
+  const region = product?.regions?.find(r => r.id === regionId);
+  const icon = product ? platformIcon(product.platform) : null;
+  const meta = [product?.platform, region ? region.label : regionId ? regionId.toUpperCase() : (product?.regions?.length ? '' : 'GLOBAL'), product ? s.t(product.category as MessageKey) : ''].filter(Boolean);
+  return <div className="oh-item">
+    <span className="oh-cover">{product?.image ? <img src={coverSrc(product.image)} alt="" width="142" height="188" loading="lazy" /> : <span className="order-thumb-fallback" aria-hidden="true">{item.title.slice(0, 1)}</span>}</span>
+    <span className="oh-item-text">
+      <strong className="oh-title" dir="auto">{item.title}</strong>
+      {meta.length > 0 && <span className="oh-meta">{icon && <img src={icon} alt="" width="16" height="16" />}{meta.map((m, i) => <span key={i}>{m}</span>)}</span>}
+    </span>
+  </div>;
+}
+
 export function MyOrdersPage() {
   const s = useShop();
-  const formatDate = useFormatDate();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [status, setStatus] = useState<'all' | Phase>('all');
+  const [sort, setSort] = useState<SortKey>('newest');
   const loggedIn = Boolean(s.user);
   useEffect(() => {
     if (!loggedIn) return;
     api<{ orders: Order[] }>('/orders').then(d => setOrders(d.orders || [])).catch(err => setError(s.errorText(err)));
   }, [loggedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const visible = useMemo(() => {
+    if (!orders) return [];
+    const q = query.trim().toLocaleLowerCase();
+    const min = dayStart(from), max = dayEnd(to);
+    const list = orders.filter(order => {
+      if (status !== 'all' && phaseOf(order) !== status) return false;
+      const time = timeOf(order);
+      if ((from || to) && (time < min || time > max)) return false;
+      if (q && !order.items.some(i => i.title.toLocaleLowerCase().includes(q)) && !order.orderNumber.toLocaleLowerCase().includes(q)) return false;
+      return true;
+    });
+    const by: Record<SortKey, (a: Order, b: Order) => number> = {
+      newest: (a, b) => timeOf(b) - timeOf(a),
+      oldest: (a, b) => timeOf(a) - timeOf(b),
+      totalDesc: (a, b) => b.total - a.total,
+      totalAsc: (a, b) => a.total - b.total,
+    };
+    return list.sort(by[sort]);
+  }, [orders, query, from, to, status, sort]);
+
   if (s.ready && !s.user) return <LoginNeeded />;
   const productFor = (productId: string) => s.catalog.find(p => p.slug === slugOf(productId));
+  const dateFmt = new Intl.DateTimeFormat(intlLocale[s.locale], { day: 'numeric', month: 'short', year: 'numeric' });
+  const timeFmt = new Intl.DateTimeFormat(intlLocale[s.locale], { hour: '2-digit', minute: '2-digit' });
+  const filtered = Boolean(query || from || to || status !== 'all');
+  const resetFilters = () => { setQuery(''); setFrom(''); setTo(''); setStatus('all'); };
+
   return <div className="container orders-page">
     <div className="page-heading orders-heading">
-      <h1>{s.t('myOrdersTitle')}</h1>
+      <h1>{s.t('orderHistoryTitle')}</h1>
       <p>{s.t('myOrdersIntro')}</p>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
+    {orders && orders.length > 0 && <form className="oh-filters" role="search" aria-label={s.t('orderFiltersLabel')} onSubmit={e => e.preventDefault()}>
+      <label className="oh-search">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={s.t('orderSearchItem')} aria-label={s.t('orderSearchItem')} />
+      </label>
+      <label className="oh-field"><span>{s.t('orderDateFrom')}</span><input type="date" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} /></label>
+      <label className="oh-field"><span>{s.t('orderDateTo')}</span><input type="date" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} /></label>
+      <label className="oh-field"><span>{s.t('orderStatusFilter')}</span>
+        <select value={status} onChange={e => setStatus(e.target.value as 'all' | Phase)}>
+          <option value="all">{s.t('orderStatusAll')}</option>
+          {PHASES.map(p => <option key={p} value={p}>{s.t(phaseLabel(p))}</option>)}
+        </select>
+      </label>
+      <label className="oh-field"><span>{s.t('sort')}</span>
+        <select value={sort} onChange={e => setSort(e.target.value as SortKey)}>
+          <option value="newest">{s.t('orderSortNewest')}</option>
+          <option value="oldest">{s.t('orderSortOldest')}</option>
+          <option value="totalDesc">{s.t('orderSortTotalDesc')}</option>
+          <option value="totalAsc">{s.t('orderSortTotalAsc')}</option>
+        </select>
+      </label>
+    </form>}
     {!orders && !error && <div className="orders-list">{[0, 1, 2].map(i => <div key={i} className="co-loading order-row-skeleton" aria-busy="true" />)}</div>}
     {orders && !orders.length && <div className="co-card orders-message">
       <PackageOpen size={36} className="accent" />
       <p>{s.t('myOrdersEmpty')}</p>
       <Link className="button primary" href="/catalogue"><ShoppingBag size={17} />{s.t('explore')}</Link>
     </div>}
-    {orders && orders.length > 0 && <ul className="orders-list">
-      {orders.map(order => {
+    {orders && orders.length > 0 && !visible.length && <div className="co-card orders-message">
+      <Search size={32} className="accent" />
+      <p>{s.t('orderNoMatch')}</p>
+      {filtered && <button type="button" className="button secondary" onClick={resetFilters}>{s.t('reset')}</button>}
+    </div>}
+    {visible.length > 0 && <ul className="orders-list oh-list">
+      {visible.map(order => {
         const accounts = order.deliveredAccounts?.length || 0;
-        const first = order.items[0];
-        const more = order.items.length - 1;
-        return <li key={order.orderNumber}>
-          <Link className="order-row" href={orderHref(order.orderNumber)}>
-            <span className="order-row-media">{order.items.slice(0, 3).map((item, i) => <ItemThumb key={i} product={productFor(item.productId)} title={item.title} />)}</span>
-            <span className="order-row-main">
-              <strong>{first?.title}{first && first.quantity > 1 ? ' × ' + first.quantity : ''}{more > 0 ? ` +${more}` : ''}</strong>
-              <small><span dir="ltr">#{shortRef(order.orderNumber)}</span> · {formatDate(order.createdAt)}</small>
-              <span className="order-row-tags">
-                <StatusPill order={order} />
-                {accounts > 0 && <span className="order-pill keys"><KeyRound size={13} />{s.t('accountsReadyBadge')} · {accounts}</span>}
-              </span>
-            </span>
-            <span className="order-row-end">
-              <strong>{s.formatPrice(order.total, order.currency)}</strong>
-              <ChevronRight size={18} className="order-row-chevron" />
-            </span>
-          </Link>
+        const quantity = order.items.reduce((n, i) => n + i.quantity, 0);
+        const shown = order.items.slice(0, 2);
+        const more = order.items.length - shown.length;
+        const date = order.createdAt ? new Date(order.createdAt) : null;
+        return <li key={order.orderNumber} className={'oh-card ' + phaseOf(order)}>
+          <header className="oh-head">
+            <p>
+              {date && <span className="oh-date"><strong>{dateFmt.format(date)}</strong> {timeFmt.format(date)}</span>}
+              <span className="oh-sep" aria-hidden="true">•</span>
+              <span><strong>{s.t('orderNumberLabel')}</strong> <span dir="ltr" className="oh-number">{order.orderNumber}</span></span>
+            </p>
+            <OrderStatusChip order={order} />
+          </header>
+          <div className="oh-body">
+            <div className="oh-items">
+              {shown.map((item, i) => <OrderItemLine key={i} item={item} product={productFor(item.productId)} />)}
+              {more > 0 && <p className="oh-more">{s.t('orderMoreItems').replace('{n}', String(more))}</p>}
+              <p className="oh-seller">{s.t('orderSoldBy')}: <span>IONARA</span></p>
+              {accounts > 0 && <span className="oh-badge"><KeyRound size={15} aria-hidden="true" />{s.t('accountsReadyBadge')} · {accounts}</span>}
+            </div>
+            <div className="oh-side">
+              <p className="oh-qty">{s.t('orderItemQty')}: <strong>{quantity}</strong></p>
+              <div className="oh-buy">
+                <p className="oh-total">{s.t('total')}: <strong dir="ltr">{s.formatPrice(order.total, order.currency)}</strong></p>
+                <Link className="button primary oh-cta" href={orderHref(order.orderNumber)}>{s.t('details')}<span className="oh-sr"> — {order.orderNumber}</span></Link>
+              </div>
+            </div>
+          </div>
         </li>;
       })}
     </ul>}
