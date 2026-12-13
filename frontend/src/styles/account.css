@@ -375,3 +375,83 @@ ol.usdt-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style:
   .order-banner { padding: 14px; }
   .cred-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Account dialog ---------- */
+@media (min-width: 600px) {
+  .account-dialog { width: min(520px, calc(100vw - 24px)); }
+}
+.account-dialog .dialog-inner { gap: 18px; }
+.acct-profile { display: flex; align-items: center; gap: 14px; }
+.acct-avatar {
+  flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--grad); color: #fff; font: 700 1.5rem/1 var(--font-display);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px rgb(168 85 247 / 0.5), 0 10px 26px rgb(168 85 247 / 0.35);
+}
+.acct-id { flex: 1; min-width: 0; }
+.acct-hello { font: 700 1.125rem/1.25 var(--font-head); color: var(--text); overflow-wrap: anywhere; }
+.acct-email { margin-top: 2px; color: var(--muted); font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[dir="rtl"] .acct-email { text-align: right; }
+.acct-role { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--brand-soft); color: var(--brand-text); font: 600 0.75rem/1.3 var(--font-head); }
+.acct-role.admin { background: var(--warning-soft); color: var(--warning); }
+
+.acct-coins {
+  position: relative; overflow: hidden; display: grid; gap: 12px; padding: 18px;
+  border: 1px solid transparent; border-radius: var(--r-lg);
+  background: linear-gradient(135deg, #1b1533, #141427 60%, #1d1430) padding-box, linear-gradient(135deg, rgb(245 184 61 / 0.6), rgb(168 85 247 / 0.45), rgb(255 94 196 / 0.35)) border-box;
+}
+.acct-coins::after { content: ""; position: absolute; inset: -60% -20% auto auto; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgb(245 184 61 / 0.22), transparent 65%); pointer-events: none; }
+[dir="rtl"] .acct-coins::after { inset: -60% auto auto -20%; }
+.acct-coins-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; }
+.acct-coins-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgb(245 184 61 / 0.15); color: var(--star); }
+.acct-coins-label { color: var(--text-2); font: 600 0.8125rem/1.3 var(--font-head); }
+.acct-coins-value { color: var(--text-2); font: 600 0.9375rem/1.2 var(--font-head); }
+.acct-coins-value strong { margin-inline-end: 4px; color: #fff; font: 800 1.75rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.acct-coins-hint { position: relative; z-index: 1; color: var(--text-2); font-size: 0.8125rem; line-height: 1.5; }
+.acct-referral { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px dashed rgb(255 255 255 / 0.2); border-radius: var(--r); background: rgb(0 0 0 / 0.25); }
+.acct-referral > div { display: grid; gap: 2px; min-width: 0; }
+.acct-referral small { color: var(--muted); font-size: 0.75rem; }
+.acct-referral code { color: #fff; font: 700 1rem/1.3 var(--font-code); letter-spacing: 0.06em; }
+
+.acct-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.acct-stats li { display: grid; justify-items: start; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-raised); }
+.acct-stats svg { color: var(--brand-text); }
+.acct-stats strong { margin-top: 4px; color: var(--text); font: 700 1.25rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.acct-stats span { color: var(--muted); font-size: 0.75rem; line-height: 1.3; }
+
+.acct-shortcuts { display: grid; gap: 8px; }
+.acct-shortcut {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); color: var(--text);
+  font: 600 0.9375rem var(--font-head); transition: background-color 150ms, border-color 150ms, transform 150ms;
+}
+.acct-shortcut span { flex: 1; }
+.acct-shortcut > svg:first-child { color: var(--brand-text); }
+.acct-shortcut > svg:last-child { color: var(--muted); transition: transform 150ms; }
+.acct-shortcut:hover { background: var(--surface-3); border-color: var(--line-strong); }
+.acct-shortcut:hover > svg:last-child { transform: translateX(3px); }
+[dir="rtl"] .acct-shortcut:hover > svg:last-child { transform: scaleX(-1) translateX(3px); }
+.acct-shortcut.primary { border-color: transparent; background: var(--brand); color: #fff; }
+.acct-shortcut.primary > svg { color: #fff !important; }
+.acct-shortcut.primary:hover { background: var(--brand-hover); }
+
+.acct-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.acct-recent h3, .acct-track h3 { font-size: 0.9375rem; }
+.acct-recent ul { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.acct-recent li + li { border-top: 1px solid var(--line); }
+.acct-order { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; background: var(--bg-raised); transition: background-color 150ms; }
+.acct-order:hover { background: var(--surface-2); }
+.acct-order-main { display: grid; gap: 2px; min-width: 0; }
+.acct-order-ref { color: var(--text); font: 600 0.8125rem/1.3 var(--font-code); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-order-main small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 0.75rem; }
+.acct-order-side { display: grid; justify-items: end; gap: 4px; flex: none; }
+.acct-order-side strong { color: var(--text); font: 700 0.875rem var(--font-head); font-variant-numeric: tabular-nums; }
+
+.acct-track { display: grid; gap: 8px; }
+.acct-track h3 { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.acct-track .error { margin: 0; }
+.acct-logout { justify-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--r-pill); color: var(--muted); font: 600 0.875rem var(--font-head); transition: background-color 150ms, color 150ms; }
+.acct-logout:hover { background: var(--danger-soft); color: var(--danger); }
+@media (max-width: 420px) {
+  .acct-role { display: none; }
+  .acct-stats li { padding: 10px; }
+}

@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard } from 'lucide-react';
+import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
-import type { MessageKey } from '@/i18n';
+import { intlLocale, type MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 import Dialog from './Dialog';
 import AuthDialog from './AuthDialog';
@@ -160,6 +160,22 @@ function Library() {
   return <Dialog title={s.t('library')} onClose={s.close}><p className="muted">{s.t('libraryText')}</p><label className="search-field"><Search size={18} /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => { setSearch(e.target.value); setLimit(60); }} /></label>{error ? <p role="alert" className="error">{s.t('SERVICE_UNAVAILABLE')}</p> : <><p className="muted">{filtered.length}</p><ul className="games-list">{filtered.slice(0, limit).map(g => <li key={g.id}>{g.title}</li>)}</ul>{!filtered.length && <p>{s.t(games.length ? 'noResults' : 'working')}</p>}{filtered.length > limit && <button className="button secondary" onClick={() => setLimit(limit + 60)}>{s.t('showMore')}</button>}</>}</Dialog>;
 }
 
+export type Phase = 'delivered' | 'preparing' | 'unpaid' | 'cancelled';
+export function phaseOf(order: Order): Phase {
+  if (order.status === 'cancelled') return 'cancelled';
+  if (order.status === 'delivered') return 'delivered';
+  if (order.paymentStatus === 'paid') return 'preparing';
+  return 'unpaid';
+}
+
+export function StatusPill({ order }: { order: Order }) {
+  const s = useShop();
+  const phase = phaseOf(order);
+  const label: MessageKey = phase === 'unpaid' ? 'orderAwaitingPayTitle' : ('status_' + order.status) as MessageKey;
+  const Icon = { delivered: CheckCircle2, preparing: Clock, unpaid: CreditCard, cancelled: XCircle }[phase];
+  return <span className={'order-pill ' + phase}><Icon size={13} />{s.t(label)}</span>;
+}
+
 function Account() {
   const s = useShop();
   const [order, setOrder] = useState<Order | null>(null), [recent, setRecent] = useState<Order[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -178,25 +194,61 @@ function Account() {
     try { navigator.clipboard?.writeText(s.user.referralCode); } catch {}
     s.setToast(s.t('referralCopied'));
   }
-  return <Dialog title={s.t('account')} onClose={s.close}>
-    <p>{s.user?.username} · {s.user?.email}</p>
-    <div className="loyalty-card">
-      <div className="loyalty-head">
-        <div>
-          <span className="eyebrow accent"><Coins size={14} /> {s.t('loyaltyTitle')}</span>
-          <h3>{s.user?.loyaltyPoints ?? 25} IONARA Coins</h3>
-        </div>
-        {s.user?.referralCode && <button type="button" className="button secondary" onClick={copyRefCode}><Copy size={15} />{s.user.referralCode}</button>}
+  const name = s.user?.username || '';
+  const isAdmin = s.user?.role === 'admin';
+  const delivered = recent.filter(o => o.status === 'delivered').length;
+  const keys = recent.reduce((sum, o) => sum + (o.deliveredAccounts?.length || 0), 0);
+  const formatDate = (value?: string) => value ? new Intl.DateTimeFormat(intlLocale[s.locale], { dateStyle: 'medium' }).format(new Date(value)) : '';
+  const stats = [['accountOrdersStat', recent.length, Receipt], ['accountDeliveredStat', delivered, CheckCircle2], ['accountKeysStat', keys, KeyRound]] as const;
+  return <Dialog title={s.t('account')} className="account-dialog" onClose={s.close}>
+    <div className="acct-profile">
+      <span className="acct-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase() || '?'}</span>
+      <div className="acct-id">
+        <p className="acct-hello">{s.t('accountHello').replace('{name}', name)}</p>
+        <p className="acct-email" dir="ltr">{s.user?.email}</p>
       </div>
-      <p className="muted">{s.t('loyaltyHint')}</p>
+      <span className={'acct-role' + (isAdmin ? ' admin' : '')}>{isAdmin ? <ShieldCheck size={13} aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}{s.t(isAdmin ? 'accountRoleAdmin' : 'accountRoleMember')}</span>
     </div>
-    <Link href="/mes-commandes" className="button primary full-width" onClick={s.close}><Receipt size={17} />{s.t('myOrdersTitle')}</Link>
-    {s.user?.role === 'admin' && <Link href="/admin" className="button secondary full-width" onClick={s.close}>{s.t('adminNav')}</Link>}
-    <form className="form-stack" onSubmit={find}><label>{s.t('orderNumber')}<input name="reference" required dir="ltr" placeholder="ION-…" /></label><button className="button secondary" disabled={busy}>{s.t(busy ? 'working' : 'track')}</button></form>
-    {error && <p className="error" role="alert">{error}</p>}
+
+    <div className="acct-coins">
+      <div className="acct-coins-top">
+        <span className="acct-coins-icon" aria-hidden="true"><Coins size={22} /></span>
+        <div>
+          <p className="acct-coins-label">{s.t('loyaltyCoins')}</p>
+          <p className="acct-coins-value"><strong>{s.user?.loyaltyPoints ?? 25}</strong> Coins</p>
+        </div>
+      </div>
+      <p className="acct-coins-hint">{s.t('loyaltyHint')}</p>
+      {s.user?.referralCode && <div className="acct-referral">
+        <div><small>{s.t('referralCodeLabel')}</small><code dir="ltr">{s.user.referralCode}</code></div>
+        <button type="button" className="button secondary small" onClick={copyRefCode}><Copy size={15} aria-hidden="true" />{s.t('copyValue')}</button>
+      </div>}
+    </div>
+
+    <ul className="acct-stats">{stats.map(([label, value, Icon]) => <li key={label}><Icon size={16} aria-hidden="true" /><strong>{value}</strong><span>{s.t(label)}</span></li>)}</ul>
+
+    <nav className="acct-shortcuts" aria-label={s.t('accountShortcuts')}>
+      <Link href="/mes-commandes" className="acct-shortcut primary" onClick={s.close}><Receipt size={18} aria-hidden="true" /><span>{s.t('myOrdersTitle')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>
+      <Link href="/catalogue?category=favorites" className="acct-shortcut" onClick={s.close}><Heart size={18} aria-hidden="true" /><span>{s.t('favorites')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>
+      {isAdmin && <Link href="/admin" className="acct-shortcut" onClick={s.close}><LayoutDashboard size={18} aria-hidden="true" /><span>{s.t('adminNav')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>}
+    </nav>
+
+    {recent.length > 0 && !order && <section className="acct-recent" aria-labelledby="acct-recent-title">
+      <div className="acct-section-head"><h3 id="acct-recent-title">{s.t('accountRecent')}</h3><Link href="/mes-commandes" className="auth-link" onClick={s.close}>{s.t('seeAll')}</Link></div>
+      <ul>{recent.slice(0, 4).map(o => <li key={o.orderNumber}><Link className="acct-order" href={'/mes-commandes/' + encodeURIComponent(o.orderNumber)} onClick={s.close}>
+        <span className="acct-order-main"><span className="acct-order-ref" dir="ltr">{o.orderNumber}</span><small>{formatDate(o.createdAt)}{o.deliveredAccounts?.length ? <> · <KeyRound size={12} aria-hidden="true" /> {o.deliveredAccounts.length}</> : null}</small></span>
+        <span className="acct-order-side"><strong>{s.formatPrice(o.total, o.currency)}</strong><StatusPill order={o} /></span>
+      </Link></li>)}</ul>
+    </section>}
+
+    <section className="acct-track" aria-labelledby="acct-track-title">
+      <h3 id="acct-track-title"><Search size={15} aria-hidden="true" />{s.t('track')}</h3>
+      <form className="promo-form" onSubmit={find}><input name="reference" aria-label={s.t('orderNumber')} required dir="ltr" placeholder="ION-…" /><button className="button secondary" disabled={busy}>{s.t(busy ? 'working' : 'find')}</button></form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
     {order && <SavedOrder order={order} />}
-    {recent.length > 0 && !order && <div className="plan-selector"><h3>{s.t('myOrders')}</h3><div className="form-stack">{recent.slice(0, 5).map(o => <Link key={o.orderNumber} className="plan-chip" href={'/mes-commandes/' + encodeURIComponent(o.orderNumber)} onClick={s.close}><span dir="ltr">{o.orderNumber}</span><strong>{s.formatPrice(o.total, o.currency)} · {s.t(('status_' + o.status) as MessageKey)}{o.deliveredAccounts?.length ? ' · 🔑 ' + o.deliveredAccounts.length : ''}</strong></Link>)}</div></div>}
-    <button className="text-link" onClick={s.logout}>{s.t('logout')}</button>
+
+    <button type="button" className="acct-logout" onClick={s.logout}><LogOut size={16} aria-hidden="true" />{s.t('logout')}</button>
   </Dialog>;
 }
 
