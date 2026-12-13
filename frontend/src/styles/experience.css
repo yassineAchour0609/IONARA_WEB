@@ -139,6 +139,25 @@ html.scrolled .site-header { box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
 [dir="rtl"] .promo-art { transform: rotate(-6deg); }
 .promo-kicker { color: #c4b5fd; letter-spacing: 0.04em; }
 
+/* Deals & bundles tile: gradient border, fanned covers and a discount badge. */
+.promo-deals { grid-template-columns: minmax(0, 1fr) 120px; border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, rgb(255 94 196 / 0.7), rgb(168 85 247 / 0.5) 45%, rgb(91 92 246 / 0.25)) border-box; }
+.promo-tile.promo-deals::before { inset: -50% auto auto -30%; background: radial-gradient(circle, rgb(255 94 196 / 0.28), transparent 65%); }
+.promo-deals .promo-kicker { color: #ff9ad8; text-transform: uppercase; letter-spacing: 0.1em; }
+[dir="rtl"] .promo-deals .promo-kicker { letter-spacing: 0; }
+.deal-art { position: relative; width: 120px; height: 112px; align-self: center; }
+.deal-cover { position: absolute; top: 6px; width: 62px; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 10px; border: 1px solid rgb(255 255 255 / 0.14); box-shadow: 0 10px 22px rgb(0 0 0 / 0.5); transition: transform 400ms var(--ease); }
+.deal-cover-1 { inset-inline-start: 0; transform: rotate(-10deg); z-index: 1; }
+.deal-cover-2 { inset-inline-start: 29px; top: 0; z-index: 3; }
+.deal-cover-3 { inset-inline-start: 58px; transform: rotate(10deg); z-index: 2; }
+.promo-deals:hover .deal-cover-1 { transform: rotate(-16deg) translateX(-6px); }
+.promo-deals:hover .deal-cover-3 { transform: rotate(16deg) translateX(6px); }
+.promo-deals:hover .deal-cover-2 { transform: translateY(-6px); }
+.deal-badge { position: absolute; z-index: 4; inset-inline-end: -4px; bottom: -2px; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--grad); color: #fff; font: 800 1rem/1 var(--font-display); box-shadow: 0 8px 22px rgb(255 94 196 / 0.45); transform: rotate(-8deg); align-content: center; gap: 2px; }
+.deal-badge small { font: 600 0.625rem/1 var(--font-head); opacity: 0.9; text-transform: uppercase; }
+.promo-deals .promo-action { gap: 6px; }
+.promo-deals p:not(.promo-kicker) { -webkit-line-clamp: 4; }
+#packs { scroll-margin-top: calc(var(--header-offset) + 12px); }
+
 /* ---------- Platform band ---------- */
 .platform-marquee { display: flex; align-items: center; gap: 24px; margin-top: 28px; padding: 14px var(--gutter); border-block: 1px solid var(--line); background: rgb(255 255 255 / 0.02); overflow: hidden; }
 .marquee-label { flex: none; color: var(--muted); font: 600 0.75rem var(--font-head); letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }

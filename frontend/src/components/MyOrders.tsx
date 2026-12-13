@@ -6,7 +6,7 @@ import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
-import { DeliveryTrackerSteps, payLabelKey, redirectToPayment } from './ShopDialogs';
+import { DeliveryTrackerSteps, payLabelKey, redirectToPayment, phaseOf, StatusPill, type Phase } from './ShopDialogs';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
 
@@ -14,14 +14,6 @@ const REFRESH_MS = 15000;
 const orderHref = (orderNumber: string) => '/mes-commandes/' + encodeURIComponent(orderNumber);
 const slugOf = (productId: string) => String(productId || '').split(':')[0];
 const shortRef = (orderNumber: string) => orderNumber.replace(/^ION-/, '').slice(0, 8).toUpperCase();
-
-type Phase = 'delivered' | 'preparing' | 'unpaid' | 'cancelled';
-function phaseOf(order: Order): Phase {
-  if (order.status === 'cancelled') return 'cancelled';
-  if (order.status === 'delivered') return 'delivered';
-  if (order.paymentStatus === 'paid') return 'preparing';
-  return 'unpaid';
-}
 
 function useCopy() {
   const s = useShop();
@@ -33,14 +25,6 @@ function useCopy() {
 function useFormatDate() {
   const s = useShop();
   return (value?: string) => value ? new Intl.DateTimeFormat(intlLocale[s.locale], { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '';
-}
-
-function StatusPill({ order }: { order: Order }) {
-  const s = useShop();
-  const phase = phaseOf(order);
-  const label: MessageKey = phase === 'unpaid' ? 'orderAwaitingPayTitle' : ('status_' + order.status) as MessageKey;
-  const Icon = { delivered: CheckCircle2, preparing: Clock, unpaid: CreditCard, cancelled: XCircle }[phase];
-  return <span className={'order-pill ' + phase}><Icon size={13} />{s.t(label)}</span>;
 }
 
 function ItemThumb({ product, title }: { product?: Product; title: string }) {

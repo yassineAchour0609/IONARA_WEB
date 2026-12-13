@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles, Percent } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { ProductCard } from './ProductCard';
 import { platformIcon, priceLabel, useMegaMenuData } from './CatalogMegaMenu';
@@ -123,7 +123,8 @@ function Spotlight({ products }: { products: Product[] }) {
 function PromoTiles() {
   const s = useShop();
   const pack = s.catalog.find(p => p.slug === 'pack-1000-games');
-  const giftCard = s.catalog.find(p => p.category === 'giftcards');
+  // Three covers of games that can go in a custom bundle, fanned out on the deals tile.
+  const dealCovers = s.catalog.filter(p => (p.category === 'steam' || p.category === 'nouveautes') && p.active !== false && p.slug !== 'pack-1000-games').slice(0, 3);
   return <div className="promo-tiles">
     <article className="promo-tile">
       <div className="promo-copy">
@@ -134,14 +135,17 @@ function PromoTiles() {
       {pack && <img className="promo-art" src={coverSrc(pack.image)} alt="" width="84" height="105" />}
       <button type="button" className="button secondary small promo-action" onClick={() => s.setModal('library')}>{s.t('library')}</button>
     </article>
-    <article className="promo-tile">
+    <article className="promo-tile promo-deals">
       <div className="promo-copy">
-        <p className="promo-kicker"><Gift size={15} aria-hidden="true" />{s.t('giftcards')}</p>
-        <h2>{s.t('giftCardsAndCredits')}</h2>
-        <p>{s.t('giftcardsDesc')}</p>
+        <p className="promo-kicker"><Percent size={15} aria-hidden="true" />{s.t('megaDealsBadge')}</p>
+        <h2>{s.t('megaDealsTitle')}</h2>
+        <p>{s.t('dealsTileText')}</p>
       </div>
-      {giftCard && <img className="promo-art" src={coverSrc(giftCard.image)} alt="" width="84" height="105" />}
-      <Link className="button secondary small promo-action" href="/catalogue?category=giftcards">{s.t('browseGiftCards')}</Link>
+      <div className="deal-art" aria-hidden="true">
+        {dealCovers.map((p, i) => <img key={p.slug} className={'deal-cover deal-cover-' + (i + 1)} src={coverSrc(p.image)} alt="" width="64" height="80" />)}
+        <span className="deal-badge"><small>{s.t('dealsUpTo')}</small><bdi dir="ltr">−25 %</bdi></span>
+      </div>
+      <a className="button primary small promo-action" href="#packs"><PackagePlus size={16} aria-hidden="true" />{s.t('dealsTileCta')}</a>
     </article>
   </div>;
 }

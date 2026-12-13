@@ -643,7 +643,20 @@
     "orderSoldBy": "Vendeur",
     "orderNoMatch": "Aucune commande ne correspond à ces filtres.",
     "orderMoreItems": "+ {n} autre(s) article(s)",
-    "orderFiltersLabel": "Filtrer les commandes"
+    "orderFiltersLabel": "Filtrer les commandes",
+    "dealsTileText": "Pack 3 jeux à −15 % ou 5 jeux à −25 % : choisissez vos jeux et ajoutez le pack au panier en un clic.",
+    "dealsTileCta": "Composer mon pack",
+    "dealsUpTo": "jusqu’à",
+    "accountHello": "Bonjour, {name}",
+    "accountRoleAdmin": "Administrateur",
+    "accountRoleMember": "Membre IONARA",
+    "accountOrdersStat": "Commandes",
+    "accountDeliveredStat": "Livrées",
+    "accountKeysStat": "Comptes reçus",
+    "accountRecent": "Commandes récentes",
+    "accountShortcuts": "Raccourcis",
+    "accountCoinsBalance": "Solde",
+    "accountReferralShare": "Partagez votre code : votre ami gagne −5 % et vous des Coins."
   },
   "en": {
     "home": "Home",
@@ -1289,7 +1302,20 @@
     "orderSoldBy": "Seller",
     "orderNoMatch": "No order matches these filters.",
     "orderMoreItems": "+ {n} more item(s)",
-    "orderFiltersLabel": "Filter orders"
+    "orderFiltersLabel": "Filter orders",
+    "dealsTileText": "3 games at −15% or 5 games at −25%: pick your games and add the bundle to your cart in one click.",
+    "dealsTileCta": "Build my bundle",
+    "dealsUpTo": "up to",
+    "accountHello": "Hi, {name}",
+    "accountRoleAdmin": "Administrator",
+    "accountRoleMember": "IONARA member",
+    "accountOrdersStat": "Orders",
+    "accountDeliveredStat": "Delivered",
+    "accountKeysStat": "Accounts received",
+    "accountRecent": "Recent orders",
+    "accountShortcuts": "Shortcuts",
+    "accountCoinsBalance": "Balance",
+    "accountReferralShare": "Share your code: your friend gets −5% and you earn Coins."
   },
   "ar": {
     "home": "الرئيسية",
@@ -1935,6 +1961,19 @@
     "orderSoldBy": "البائع",
     "orderNoMatch": "لا يوجد طلب يطابق هذه الفلاتر.",
     "orderMoreItems": "+ {n} منتج(ات) أخرى",
-    "orderFiltersLabel": "تصفية الطلبات"
+    "orderFiltersLabel": "تصفية الطلبات",
+    "dealsTileText": "حزمة 3 ألعاب بخصم 15% أو 5 ألعاب بخصم 25%: اختر ألعابك وأضف الحزمة إلى السلة بنقرة واحدة.",
+    "dealsTileCta": "كوّن حزمتي",
+    "dealsUpTo": "حتى",
+    "accountHello": "مرحبًا، {name}",
+    "accountRoleAdmin": "مسؤول",
+    "accountRoleMember": "عضو IONARA",
+    "accountOrdersStat": "الطلبات",
+    "accountDeliveredStat": "المُسلّمة",
+    "accountKeysStat": "الحسابات المستلمة",
+    "accountRecent": "أحدث الطلبات",
+    "accountShortcuts": "اختصارات",
+    "accountCoinsBalance": "الرصيد",
+    "accountReferralShare": "شارك رمزك: يحصل صديقك على خصم 5% وتربح أنت Coins."
   }
 }
