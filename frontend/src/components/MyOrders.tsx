@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, Coins, Copy, CreditCard, Eye, EyeOff, Gift, KeyRound, MessageCircle, PackageOpen, Search, ShoppingBag, XCircle } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ClipboardList, Clock, Coins, Copy, CopyCheck, CreditCard, Eye, EyeOff, Gift, KeyRound, LifeBuoy, Mail, MessageCircle, PackageOpen, Search, ShieldCheck, ShoppingBag, Wallet, XCircle } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
-import { DeliveryTrackerSteps, payLabelKey, redirectToPayment, phaseOf, StatusPill, type Phase } from './ShopDialogs';
+import { payLabelKey, redirectToPayment, phaseOf, StatusPill, type Phase } from './ShopDialogs';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
 
@@ -190,35 +190,76 @@ export function MyOrdersPage() {
 }
 
 /* ---------------- Detail: /mes-commandes/[order] ---------------- */
+function CopyButton({ value, label, className = 'icon-button' }: { value: string; label: string; className?: string }) {
+  const copy = useCopy();
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (!done) return; const t = window.setTimeout(() => setDone(false), 1600); return () => window.clearTimeout(t); }, [done]);
+  return <button type="button" className={className + (done ? ' is-copied' : '')} onClick={() => { copy(value); setDone(true); }} aria-label={label} title={label}>
+    {done ? <Check size={16} /> : <Copy size={16} />}
+  </button>;
+}
+
 function SecretField({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const s = useShop();
-  const copy = useCopy();
   const [shown, setShown] = useState(!secret);
   return <div className="cred-field">
     <small>{label}</small>
     <div className="cred-value">
-      <code dir="ltr">{shown ? value : '•'.repeat(Math.min(14, Math.max(8, value.length)))}</code>
+      <code dir="ltr" className={shown ? '' : 'masked'}>{shown ? value : '•'.repeat(Math.min(14, Math.max(8, value.length)))}</code>
       {secret && <button type="button" className="icon-button" onClick={() => setShown(!shown)} aria-label={s.t(shown ? 'hideSecret' : 'showSecret') + ' ' + label} title={s.t(shown ? 'hideSecret' : 'showSecret')}>{shown ? <EyeOff size={16} /> : <Eye size={16} />}</button>}
-      <button type="button" className="icon-button" onClick={() => copy(value)} aria-label={s.t('copyValue') + ' ' + label} title={s.t('copyValue')}><Copy size={16} /></button>
+      <CopyButton value={value} label={s.t('copyValue') + ' ' + label} />
     </div>
   </div>;
 }
 
 function AccountCard({ account, index, product }: { account: DeliveredAccount; index: number; product?: Product }) {
   const s = useShop();
+  const copy = useCopy();
+  const title = product ? s.title(product) : account.productSlug;
+  const icon = product ? platformIcon(product.platform) : null;
+  const all = [account.login, account.secret].filter(Boolean).join('\n');
   return <article className="cred-card">
     <header className="cred-head">
-      <ItemThumb product={product} title={product ? s.title(product) : account.productSlug} />
+      <ItemThumb product={product} title={title} />
       <div>
-        <span className="eyebrow accent">{s.t('accountNumber')} {index + 1}</span>
-        <strong>{product ? s.title(product) : account.productSlug}</strong>
-        {product?.platform && <small>{product.platform}</small>}
+        <span className="cred-index">{s.t('accountNumber')} {index + 1}</span>
+        <strong><bdi>{title}</bdi></strong>
+        {product?.platform && <small>{icon && <img src={icon} alt="" width="14" height="14" />}{product.platform}</small>}
       </div>
+      <button type="button" className="button secondary cred-copy-all" onClick={() => copy(all)}><CopyCheck size={16} />{s.t('copyAll')}</button>
     </header>
-    <SecretField label={s.t('accountLogin')} value={account.login} />
-    {account.secret && <SecretField label={s.t('accountSecret')} value={account.secret} secret />}
-    {account.notes && <p className="cred-notes"><strong>{s.t('accountNotes')}</strong>{account.notes}</p>}
+    <div className="cred-fields">
+      <SecretField label={s.t('accountLogin')} value={account.login} />
+      {account.secret && <SecretField label={s.t('accountSecret')} value={account.secret} secret />}
+    </div>
+    {account.notes && <p className="cred-notes"><strong>{s.t('accountNotes')}</strong><span dir="auto">{account.notes}</span></p>}
   </article>;
+}
+
+const stepLabel = (text: string) => text.replace(/^\s*\d+\.\s*/, '');
+
+function OrderProgress({ order, phase }: { order: Order; phase: Phase }) {
+  const s = useShop();
+  const isPaid = order.paymentStatus === 'paid' || order.status === 'processing' || order.status === 'delivered';
+  const isProcessing = order.status === 'processing' || order.status === 'delivered';
+  const isDelivered = order.status === 'delivered';
+  const steps: { key: MessageKey; done: boolean; icon: typeof Clock }[] = [
+    { key: 'stepOrderPlaced', done: true, icon: ClipboardList },
+    { key: 'stepPaymentVerified', done: isPaid, icon: Wallet },
+    { key: 'stepProcessing', done: isProcessing, icon: PackageOpen },
+    { key: 'stepDelivered', done: isDelivered, icon: KeyRound },
+  ];
+  const current = phase === 'cancelled' ? -1 : steps.findIndex(step => !step.done);
+  return <ol className={'op-steps' + (phase === 'cancelled' ? ' cancelled' : '')} aria-label={s.t('trackOrderTitle')}>
+    {steps.map((step, i) => {
+      const Icon = step.icon;
+      const state = step.done ? 'done' : i === current ? 'current' : 'todo';
+      return <li key={step.key} className={'op-step ' + state} aria-current={state === 'current' ? 'step' : undefined}>
+        <span className="op-dot">{step.done ? <Check size={16} strokeWidth={3} /> : <Icon size={16} />}</span>
+        <span className="op-label">{stepLabel(s.t(step.key))}</span>
+      </li>;
+    })}
+  </ol>;
 }
 
 function PaymentActions({ order, onUpdate }: { order: Order; onUpdate: (order: Order) => void }) {
@@ -298,82 +339,126 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
   const payLabel = s.t(payLabelKey(order.paymentMethod));
   const waHref = (s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/') + '?text=' + encodeURIComponent('IONARA — ' + s.t('reference') + ': ' + order.orderNumber);
   const banner = {
-    delivered: { icon: CheckCircle2, title: 'orderDeliveredTitle', text: accounts.length ? 'deliveredAccountsHint' : 'orderDeliveredNoAccounts' },
+    delivered: { icon: CheckCircle2, title: 'orderDeliveredTitle', text: accounts.length ? 'orderDeliveredReady' : 'orderDeliveredNoAccounts' },
     preparing: { icon: Clock, title: 'orderPreparingTitle', text: 'orderPreparingText' },
     unpaid: { icon: CreditCard, title: 'orderAwaitingPayTitle', text: 'orderAwaitingPayText' },
     cancelled: { icon: XCircle, title: 'status_cancelled', text: 'orderCancelledText' },
   }[phase] as { icon: typeof Clock; title: MessageKey; text: MessageKey };
   const BannerIcon = banner.icon;
+  const itemCount = order.items.reduce((n, item) => n + item.quantity, 0);
+  const subtotal = order.subtotal ?? order.items.reduce((n, item) => n + item.price * item.quantity, 0);
 
-  return <div className="container orders-page">
+  return <div className="container orders-page order-detail">
     <Link href="/mes-commandes" className="text-link orders-back"><ArrowLeft size={16} className="flip-rtl" />{s.t('allMyOrders')}</Link>
-    <div className="order-head">
-      <div>
-        <h1>{s.t('reference')} <span dir="ltr">#{shortRef(order.orderNumber)}</span></h1>
-        <p className="muted">{s.t('orderPlacedOn')} {formatDate(order.createdAt)} · <span dir="ltr" className="order-reference">{order.orderNumber}</span></p>
+
+    <section className={'od-hero ' + phase}>
+      <div className="od-hero-top">
+        <div className="od-hero-title">
+          <div className="od-ref-line">
+            <h1>{s.t('reference')} <span dir="ltr">#{shortRef(order.orderNumber)}</span></h1>
+            <StatusPill order={order} />
+          </div>
+          <p className="od-meta">
+            <span>{s.t('orderPlacedOn')} {formatDate(order.createdAt)}</span>
+            <span className="od-fullref"><code dir="ltr">{order.orderNumber}</code><CopyButton value={order.orderNumber} label={s.t('copyReference')} /></span>
+          </p>
+        </div>
+        <div className="od-hero-total">
+          <small>{s.t('total')}</small>
+          <strong dir="ltr">{s.formatPrice(order.total, order.currency)}</strong>
+        </div>
       </div>
-      <StatusPill order={order} />
-    </div>
+      <div className="od-status" role="status" aria-live="polite">
+        <span className="od-status-icon">{phase === 'preparing' ? <span className="usdt-pulse" /> : <BannerIcon size={22} />}</span>
+        <div>
+          <strong>{s.t(banner.title)}</strong>
+          <p>{s.t(banner.text)}</p>
+        </div>
+        {waiting && <span className="od-live"><span className="od-live-dot" aria-hidden="true" />{s.t('orderUpdatedLive')}</span>}
+      </div>
+      <OrderProgress order={order} phase={phase} />
+    </section>
 
     <div className="order-grid">
       <section className="order-main">
-        <div className={'order-banner ' + phase} role="status" aria-live="polite">
-          <span className="order-banner-icon">{phase === 'preparing' ? <span className="usdt-pulse" /> : <BannerIcon size={22} />}</span>
-          <div><strong>{s.t(banner.title)}</strong><p>{s.t(banner.text)}</p></div>
-        </div>
-        <DeliveryTrackerSteps order={order} />
-
         {phase === 'unpaid' && <div className="co-card"><PaymentActions order={order} onUpdate={setOrder} /></div>}
 
         {accounts.length > 0 && <div className="co-card cred-section">
-          <h2><KeyRound size={20} className="accent" /> {s.t('deliveredAccountsTitle')}</h2>
-          <div className="cred-grid">
+          <div className="cred-section-head">
+            <span className="cred-section-icon"><KeyRound size={20} /></span>
+            <div>
+              <h2>{s.t('deliveredAccountsTitle')} <span className="cred-count">{accounts.length}</span></h2>
+              <p><ShieldCheck size={15} />{s.t('deliveredAccountsHint')}</p>
+            </div>
+          </div>
+          <div className="cred-list">
             {accounts.map((account, i) => <AccountCard key={i} account={account} index={i} product={productFor(account.productSlug)} />)}
           </div>
           <div className="cred-howto">
             <strong>{s.t('accountsHowTitle')}</strong>
             <ol className="cred-steps">
-              <li>{s.t('accountsHow1')}</li>
-              <li>{s.t('accountsHow2')}</li>
-              <li>{s.t('accountsHow3')}</li>
+              <li><span>1</span>{s.t('accountsHow1')}</li>
+              <li><span>2</span>{s.t('accountsHow2')}</li>
+              <li><span>3</span>{s.t('accountsHow3')}</li>
             </ol>
           </div>
         </div>}
 
-        <div className="co-card order-help">
-          <p>{s.t('accountProblem')}</p>
-          <a className="button secondary" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} />WhatsApp</a>
-        </div>
+        {accounts.length === 0 && phase !== 'unpaid' && <div className={'co-card cred-pending ' + phase}>
+          <div className="cred-section-head">
+            <span className="cred-section-icon"><KeyRound size={20} /></span>
+            <div>
+              <h2>{s.t('deliveredAccountsTitle')}</h2>
+              <p>{s.t(phase === 'preparing' ? 'accountsPendingText' : banner.text)}</p>
+            </div>
+          </div>
+          {phase === 'preparing' && <div className="cred-skeleton" aria-hidden="true">
+            {order.items.slice(0, 3).map((item, i) => <div key={i} className="cred-skeleton-row">
+              <ItemThumb product={productFor(item.productId)} title={item.title} />
+              <div><strong><bdi>{item.title}</bdi></strong><span /><span /></div>
+              <Clock size={18} />
+            </div>)}
+          </div>}
+        </div>}
       </section>
 
       <aside className="order-side">
-        <div className="co-card">
-          <h2>{s.t('orderItemsTitle')}</h2>
+        <div className="co-card od-summary">
+          <h2>{s.t('orderItemsTitle')} <span className="cred-count">{itemCount}</span></h2>
           <ul className="order-items">
             {order.items.map((item, i) => <li key={i}>
               <ItemThumb product={productFor(item.productId)} title={item.title} />
-              <span><strong>{item.title}</strong><small>× {item.quantity}</small></span>
+              <span><strong><bdi>{item.title}</bdi></strong><small>× {item.quantity}</small></span>
               <span dir="ltr">{s.formatPrice(item.price * item.quantity, order.currency)}</span>
             </li>)}
           </ul>
           <div className="totals">
-            {order.discount ? <div><span>{s.t('discount')}</span><span dir="ltr">−{s.formatPrice(order.discount, order.currency)}</span></div> : null}
+            <div><span>{s.t('subtotal')}</span><span dir="ltr">{s.formatPrice(subtotal, order.currency)}</span></div>
+            {order.discount ? <div className="od-discount"><span>{s.t('discount')}</span><span dir="ltr">−{s.formatPrice(order.discount, order.currency)}</span></div> : null}
             <div className="total"><span>{s.t('total')}</span><strong dir="ltr">{s.formatPrice(order.total, order.currency)}</strong></div>
           </div>
         </div>
         <div className="co-card">
           <h2>{s.t('orderDetailsTitle')}</h2>
           <dl className="order-facts">
-            <div><dt>{s.t('paymentMethod')}</dt><dd>{payLabel} · <span className={order.paymentStatus === 'paid' ? 'accent' : ''}>{s.t(order.paymentStatus === 'paid' ? 'paidBadge' : 'unpaidBadge')}</span></dd></div>
-            {order.playerAccount && <div><dt>{s.t('playerFieldLabel')}</dt><dd dir="ltr">{order.playerAccount}</dd></div>}
-            {order.customer?.email && <div><dt>{s.t('email')}</dt><dd dir="ltr">{order.customer.email}</dd></div>}
-            {!!order.pointsAwarded && <div><dt>{s.t('loyaltyTitle')}</dt><dd>+{order.pointsAwarded} IONARA Coins</dd></div>}
+            <div><dt><Wallet size={15} />{s.t('paymentMethod')}</dt><dd>{payLabel} <span className={'od-pay ' + (order.paymentStatus === 'paid' ? 'paid' : 'unpaid')}>{s.t(order.paymentStatus === 'paid' ? 'paidBadge' : 'unpaidBadge')}</span></dd></div>
+            {order.playerAccount && <div><dt><KeyRound size={15} />{s.t('playerFieldLabel')}</dt><dd dir="ltr">{order.playerAccount}</dd></div>}
+            {order.customer?.email && <div><dt><Mail size={15} />{s.t('email')}</dt><dd dir="ltr">{order.customer.email}</dd></div>}
+            {!!order.pointsAwarded && <div><dt><Coins size={15} />{s.t('loyaltyTitle')}</dt><dd className="od-coins">+{order.pointsAwarded} IONARA Coins</dd></div>}
           </dl>
           {order.isGift && <div className="gift-voucher">
             <div className="gift-voucher-head"><Gift size={18} className="accent" /><strong>{s.t('giftVoucherBadge')}</strong></div>
             {order.giftRecipientName && <p><strong>{s.t('giftRecipientLabel')}:</strong> {order.giftRecipientName}</p>}
             {order.giftMessage && <p>« {order.giftMessage} »</p>}
           </div>}
+        </div>
+        <div className="co-card od-help">
+          <span className="od-help-icon"><LifeBuoy size={22} /></span>
+          <div>
+            <strong>{s.t('supportTitle')}</strong>
+            <p>{s.t('accountProblem')}</p>
+          </div>
+          <a className="button primary od-wa" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} />WhatsApp</a>
         </div>
       </aside>
     </div>
