@@ -1,4 +1,5 @@
 'use client';
+import { LibraryBrowser, formatCount, useLibrary } from './GameLibrary';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut } from 'lucide-react';
@@ -153,11 +154,13 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
 
 function Library() {
   const s = useShop();
-  const [games, setGames] = useState<{ id: number; title: string }[]>([]);
-  const [search, setSearch] = useState(''), [limit, setLimit] = useState(60), [error, setError] = useState(false);
-  useEffect(() => { const controller = new AbortController(); fetch('/assets/games_list.json', { signal: controller.signal }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).then(setGames).catch(() => { if (!controller.signal.aborted) setError(true); }); return () => controller.abort(); }, []);
-  const filtered = games.filter(g => g.title.toLowerCase().includes(search.toLowerCase()));
-  return <Dialog title={s.t('library')} onClose={s.close}><p className="muted">{s.t('libraryText')}</p><label className="search-field"><Search size={18} /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => { setSearch(e.target.value); setLimit(60); }} /></label>{error ? <p role="alert" className="error">{s.t('SERVICE_UNAVAILABLE')}</p> : <><p className="muted">{filtered.length}</p><ul className="games-list">{filtered.slice(0, limit).map(g => <li key={g.id}>{g.title}</li>)}</ul>{!filtered.length && <p>{s.t(games.length ? 'noResults' : 'working')}</p>}{filtered.length > limit && <button className="button secondary" onClick={() => setLimit(limit + 60)}>{s.t('showMore')}</button>}</>}</Dialog>;
+  const product = s.catalog.find(p => p.slug === s.librarySlug);
+  const { games, error } = useLibrary(s.librarySlug);
+  const count = product?.libraryCount || games.length;
+  return <Dialog title={product ? s.title(product) : s.t('library')} onClose={s.close}>
+    <p className="muted">{s.t('libraryText').replace('{n}', formatCount(count, s.locale))}</p>
+    {error ? <p role="alert" className="error">{s.t('SERVICE_UNAVAILABLE')}</p> : <LibraryBrowser games={games} />}
+  </Dialog>;
 }
 
 export type Phase = 'delivered' | 'preparing' | 'unpaid' | 'cancelled';

@@ -1,3 +1,4 @@
+require('./setup');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -80,7 +81,7 @@ test('order ownership is enforced and records survive database reconnect', async
   assert.equal(updated.body.order.paymentStatus, 'paid');
   assert.ok(updated.body.order.pointsAwarded > 0);
   const afterProd = await request(app).get('/api/products/' + products[0].slug).expect(200);
-  assert.equal(afterProd.body.data.soldCount, beforeProd.body.data.soldCount + 2);
+  assert.equal(afterProd.body.data.soldCount, (beforeProd.body.data.soldCount || 0) + 2);
   const meAfterConfirm = await alice.get('/api/auth/me').expect(200);
   assert.ok(meAfterConfirm.body.user.loyaltyPoints > 25);
   assert.match(meAfterConfirm.body.user.referralCode, /^ION-/);

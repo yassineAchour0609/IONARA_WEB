@@ -18,8 +18,9 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 
 ## Tunisia configuration
 - TND is the default currency, formatted to three decimal places (`fr-TN`, `en-GB`, `ar-TN`).
-- **The catalog is dynamic.** Products live in the PostgreSQL `products` table and are managed from the admin panel at `/admin`: create, edit, hide, delete, prices (TND/EUR/USD), amounts/plans, regions, images (uploaded images are stored in the database). Changes show on the site immediately, without rebuilding. `shared/catalog.json` only seeds an empty database the first time, and is used as a read-only fallback while the database is unreachable.
+- **The catalog is dynamic.** Products live in the PostgreSQL `products` table and are managed from the admin panel at `/admin`: create, edit, hide, delete, prices (TND/EUR/USD), amounts/plans, regions, images (uploaded images are stored in the database). Changes show on the site immediately, without rebuilding. The shop starts with an empty catalog (`shared/catalog.json` is empty); the former demo products and sample reviews are removed once from existing databases. Ratings, review counts and sales shown on the site come only from real reviews and confirmed orders.
 - **Admin access:** set `ADMIN_EMAILS=you@example.com` (comma separated) in `backend/.env`, restart, then sign in with that email (password or Google). Or run `npm run make-admin -- you@example.com` for an existing account. Admins can promote other customers from the Clients tab.
+- **Import a product from a document:** in the Produits tab, "Importer un document" reads a Word (.docx), PDF, Excel (.xlsx/.ods), OpenDocument text, CSV, text, RTF, HTML or JSON file. It finds the title (`Titre :` line or the heading before the list), the price (`Prix : 30 DT / 9 €`), the platform and a description, keeps the game list, picks the best-known games as highlights and writes a sales description. The draft opens in the product form to be checked before saving. Without an image, the cover is drawn automatically (`/api/products/<slug>/cover.svg`). The product page then shows the number of games, the top games and a searchable A–Z list.
 - **Accounts in stock:** in the "Comptes en stock" tab, paste the game accounts or codes you sell (one per line: `login | password | note`, `login:password`, or a code alone). When an order is marked *Livrée*, one available account per purchased unit is assigned automatically and the customer sees it in their order. Products without accounts in stock keep the manual delivery flow.
 - Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and paste the client ID in the admin panel (Réglages tab), or set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving both blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
 - **Sign-in window:** Google and Discord buttons on top, then e-mail/password. Each option appears only once it is configured in the admin panel (Réglages tab) or in `backend/.env`:
@@ -48,7 +49,9 @@ The destructive public product-seed endpoint has been removed.
 ## API
 - GET /api/health — real database readiness
 - GET /api/config — public shop contact details only
-- GET /api/products and /api/products/:slug — visible products from the database
+- GET /api/products and /api/products/:slug — visible products from the database (game lists are summarised as `libraryCount`)
+- GET /api/products/:slug/library — full game list of a product; GET /api/products/:slug/cover.svg — generated cover
+- POST /api/admin/products/import — reads a document and returns a product draft (nothing is saved)
 - /api/admin/* (admin only): products CRUD, image upload, accounts in stock, customers and roles, settings
 - GET /api/images/:id — product images uploaded from the admin panel
 - POST /api/auth/register, /login, /logout; GET /api/auth/me
@@ -74,6 +77,6 @@ npm install
 npx playwright install chromium
 npm run test:browser
 ```
-API tests use a separate temporary in-memory PostgreSQL (PGlite); they never connect to the shop database.
+API tests use a separate temporary in-memory PostgreSQL (PGlite) seeded with the demo catalog in `backend/tests/fixtures/`; they never connect to the shop database.
 Browser tests use Playwright Chromium. They start isolated test servers and a temporary database, and exercise language switching, RTL, catalog/cart, auth failures and persisted orders.
 No production database migration is performed. Existing orders/users are not deleted; old guest orders lack verified ownership and are not exposed to new accounts.

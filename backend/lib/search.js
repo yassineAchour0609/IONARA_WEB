@@ -6,7 +6,7 @@ const words = query => fold(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean).slic
 
 function score(product, terms) {
   const title = fold(product.title);
-  const other = fold([product.platform, product.category, ...(product.keyGames || [])].join(' '));
+  const other = fold([product.platform, product.category, ...(product.keyGames || []), ...(product.library || [])].join(' '));
   let total = 0;
   for (const term of terms) {
     const index = title.indexOf(term);

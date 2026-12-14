@@ -9,6 +9,7 @@ import type { MessageKey } from '@/i18n';
 import type { Product } from '@/types';
 import { matchesSearch } from '@/lib/search';
 import { coverColor, coverSrc } from '@/lib/covers';
+import { formatCount } from './GameLibrary';
 
 const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
 const topUpCategories = ['giftcards', 'currencies'];
@@ -120,22 +121,27 @@ function Spotlight({ products }: { products: Product[] }) {
   </section>;
 }
 
+const bundleEligible = (p: Product) => (p.category === 'steam' || p.category === 'nouveautes') && p.active !== false && !p.plans?.length;
+
 function PromoTiles() {
   const s = useShop();
-  const pack = s.catalog.find(p => p.slug === 'pack-1000-games');
+  // The product with the biggest game list (shared account, pack) gets the library tile.
+  const pack = [...s.catalog].filter(p => p.active !== false && (p.libraryCount || 0) > 0).sort((a, b) => (b.libraryCount || 0) - (a.libraryCount || 0))[0];
   // Three covers of games that can go in a custom bundle, fanned out on the deals tile.
-  const dealCovers = s.catalog.filter(p => (p.category === 'steam' || p.category === 'nouveautes') && p.active !== false && p.slug !== 'pack-1000-games').slice(0, 3);
+  const eligible = s.catalog.filter(bundleEligible);
+  const dealCovers = eligible.filter(p => p.slug !== pack?.slug).slice(0, 3);
+  if (!pack && eligible.length < 3) return null;
   return <div className="promo-tiles">
-    <article className="promo-tile">
+    {pack && <article className="promo-tile">
       <div className="promo-copy">
-        <p className="promo-kicker"><Library size={15} aria-hidden="true" />Steam</p>
-        <h2>{s.t('packTitle')}</h2>
+        <p className="promo-kicker"><Library size={15} aria-hidden="true" />{pack.platform} · {s.t('libraryGamesCount').replace('{n}', formatCount(pack.libraryCount || 0, s.locale))}</p>
+        <h2><Link href={'/produit/' + pack.slug}>{s.title(pack)}</Link></h2>
         <p>{s.t('libraryTileText')}</p>
       </div>
-      {pack && <img className="promo-art" src={coverSrc(pack.image)} alt="" width="84" height="105" />}
-      <button type="button" className="button secondary small promo-action" onClick={() => s.setModal('library')}>{s.t('library')}</button>
-    </article>
-    <article className="promo-tile promo-deals">
+      <img className="promo-art" src={coverSrc(pack.image)} alt="" width="84" height="105" />
+      <button type="button" className="button secondary small promo-action" onClick={() => s.openLibrary(pack.slug)}>{s.t('library')}</button>
+    </article>}
+    {eligible.length >= 3 && <article className="promo-tile promo-deals">
       <div className="promo-copy">
         <p className="promo-kicker"><Percent size={15} aria-hidden="true" />{s.t('megaDealsBadge')}</p>
         <h2>{s.t('megaDealsTitle')}</h2>
@@ -146,7 +152,7 @@ function PromoTiles() {
         <span className="deal-badge"><small>{s.t('dealsUpTo')}</small><bdi dir="ltr">−25 %</bdi></span>
       </div>
       <a className="button primary small promo-action" href="#packs"><PackagePlus size={16} aria-hidden="true" />{s.t('dealsTileCta')}</a>
-    </article>
+    </article>}
   </div>;
 }
 
@@ -177,8 +183,8 @@ function CategoryTiles({ index }: { index?: number }) {
 function BundleBuilder() {
   const s = useShop();
   const [tier, setTier] = useState<3 | 5>(3);
-  const [selected, setSelected] = useState<string[]>(['pack-1000-games', 'eafc-26', 'nba-2k26']);
-  const eligible = s.catalog.filter(p => (p.category === 'steam' || p.category === 'nouveautes') && p.active !== false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const eligible = s.catalog.filter(bundleEligible);
   const rate = tier === 5 ? 0.25 : 0.15;
   const rawTotal = selected.reduce((sum, slug) => sum + (eligible.find(p => p.slug === slug)?.prices[s.currency] || 0), 0);
   const discountedTotal = Number((rawTotal * (1 - rate)).toFixed(s.currency === 'TND' ? 3 : 2));
@@ -192,6 +198,7 @@ function BundleBuilder() {
     });
   }
 
+  if (eligible.length < 3) return null;
   return <section className="container section" id="packs" aria-labelledby="packs-title">
     <div className="bundle-builder">
       <div className="bundle-head">
@@ -270,10 +277,10 @@ export function HomePage() {
   const topUps = visible.filter(p => topUpCategories.includes(p.category)).sort((a, b) => sold(b) - sold(a)).slice(0, 12);
   return <>
     <h1 className="sr-only">{s.t('heroTitle')} {s.t('heroHighlight')}</h1>
-    <section className="container home-hero">
+    {visible.length > 0 && <section className={'container home-hero' + (spotlight.length ? '' : ' no-spotlight')}>
       {spotlight.length > 0 && <Spotlight products={spotlight} />}
       <PromoTiles />
-    </section>
+    </section>}
     <PlatformMarquee />
     <TrustStrip />
     <Shelf index={1} title={s.t('bestSellers')} href="/catalogue" products={bestSellers} />

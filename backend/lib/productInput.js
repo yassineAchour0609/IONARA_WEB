@@ -31,12 +31,26 @@ function image(value) {
   if (!/^(\/[^\s]*|https:\/\/[^\s]+)$/.test(v)) throw bad('image');
   return v;
 }
-function count(value, field, max) {
-  if (value === undefined || value === null || value === '') return undefined;
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < 0 || n > max) throw bad(field);
-  return n;
+// Full list of the games on an account or in a pack (for example a shared Steam account), shown and
+// searchable on the product page. Blank lines and duplicates are dropped.
+const LIBRARY_MAX = 20000;
+function library(value) {
+  if (!Array.isArray(value)) return [];
+  if (value.length > LIBRARY_MAX) throw bad('library');
+  const seen = new Set();
+  const games = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string') throw bad('library');
+    const title = entry.trim().replace(/\s+/g, ' ');
+    if (!title) continue;
+    if (title.length > 150) throw bad('library');
+    const key = title.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); games.push(title); }
+  }
+  return games;
 }
+// Covers drawn by the API (GET /api/products/:slug/cover.svg) follow the product's slug.
+const AUTO_COVER = /^\/api\/products\/[a-z0-9-]+\/cover\.svg$/;
 
 // Validates and normalizes a product sent by the admin panel. Unknown fields are dropped.
 function parseProduct(body, { slug: fixedSlug } = {}) {
@@ -50,7 +64,7 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   const product = {
     slug,
     title: text(body.title, 'title', { min: 2, max: 160 }),
-    image: image(body.image),
+    image: AUTO_COVER.test(String(body.image || '').trim()) ? `/api/products/${slug}/cover.svg` : image(body.image),
     platform: text(body.platform, 'platform', { min: 1, max: 60 }),
     category,
     featured: Boolean(body.featured),
@@ -64,10 +78,9 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   if (accountField) product.accountField = accountField;
   const trailerUrl = text(body.trailerUrl, 'trailerUrl', { optional: true, max: 500 });
   if (trailerUrl) { if (!/^https:\/\/\S+$/.test(trailerUrl)) throw bad('trailerUrl'); product.trailerUrl = trailerUrl; }
-  for (const [key, max] of [['soldCount', 1e7], ['rating', 5], ['reviewCount', 1e6]]) {
-    const v = count(body[key], key, max);
-    if (v !== undefined) product[key] = key === 'rating' ? Math.round(v * 10) / 10 : Math.round(v);
-  }
+  // Sales, ratings and review counts are never typed in: they come from real orders and customer reviews.
+  const games = library(body.library);
+  if (games.length) product.library = games;
   if (body.position !== undefined) product.position = Math.max(0, Math.min(1e6, Math.round(Number(body.position) || 0)));
   if (Array.isArray(body.plans) && body.plans.length) {
     if (body.plans.length > 40) throw bad('plans');
@@ -96,4 +109,4 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   return product;
 }
 
-module.exports = { parseProduct, CATEGORIES, ACCOUNT_FIELDS };
+module.exports = { parseProduct, CATEGORIES, ACCOUNT_FIELDS, LIBRARY_MAX };

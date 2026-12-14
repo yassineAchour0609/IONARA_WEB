@@ -9,6 +9,8 @@ const settings = require('../lib/settings');
 const mailer = require('../lib/mailer');
 const { isTronAddress } = require('../lib/payments/trc20');
 const { parseProduct } = require('../lib/productInput');
+const { extractText, analyze } = require('../lib/documentImport');
+const { coverSvg } = require('../lib/cover');
 const { requireAdmin } = require('../middleware/auth');
 const { ApiError, asyncRoute } = require('../lib/errors');
 
@@ -32,6 +34,32 @@ router.post('/products', asyncRoute(async (req, res) => {
   const created = await Product.create(product);
   catalog.invalidate();
   res.status(201).json({ product: created });
+}));
+
+// Reads a document (Word, PDF, Excel, CSV, text, JSON…) and returns a product draft for the admin to review.
+// Nothing is saved here: the draft opens in the product form.
+router.post('/products/import', asyncRoute(async (req, res) => {
+  const fileName = typeof req.body.fileName === 'string' ? req.body.fileName.slice(0, 200) : '';
+  const data = typeof req.body.data === 'string' && /^[A-Za-z0-9+/=\s]+$/.test(req.body.data) ? Buffer.from(req.body.data, 'base64') : null;
+  if (!data || data.length < 2 || data.length > 12 * 1024 * 1024) throw new ApiError(400, 'INVALID_DOCUMENT');
+  let text;
+  try { text = await extractText(data, fileName); } catch { throw new ApiError(422, 'INVALID_DOCUMENT'); }
+  const { product, report } = analyze(text, fileName);
+  if (!report.games && !report.titleFound) throw new ApiError(422, 'EMPTY_DOCUMENT');
+  // A product with this address already exists: suggest a free one.
+  await catalog.ensureLoaded();
+  const base = product.slug;
+  for (let n = 2; await Product.find(product.slug) && n < 100; n++) product.slug = `${base}-${n}`.slice(0, 120);
+  if (product.image.endsWith('/cover.svg')) product.image = `/api/products/${product.slug}/cover.svg`;
+  res.json({ product, report });
+}));
+
+// Cover preview for a product that is not saved yet (imported draft).
+router.post('/products/cover-preview', asyncRoute(async (req, res) => {
+  const b = req.body || {};
+  const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+  const svg = coverSvg({ title: str(b.title, 160), platform: str(b.platform, 60), libraryCount: Math.max(0, Math.min(1e6, Number(b.count) || 0)), keyGames: Array.isArray(b.keyGames) ? b.keyGames.slice(0, 14).map(g => str(g, 150)) : [] });
+  res.json({ dataUrl: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64') });
 }));
 
 router.put('/products/:slug', asyncRoute(async (req, res) => {

@@ -29,6 +29,9 @@ export interface Product {
   featured: boolean; 
   inStock: boolean; 
   keyGames: string[];
+  /** Full game list (admin only; the shop gets libraryCount and loads the list on demand). */
+  library?: string[];
+  libraryCount?: number;
   prices: Record<CurrencyCode, number | null>;
   plans?: ProductPlan[];
   defaultPlan?: string;

@@ -52,6 +52,25 @@ async function remove(slug) {
   return rows.length > 0;
 }
 
+// Products of the original demo catalog. They are removed once from existing shops, together with the
+// demo reviews, so that only the real products added from the admin panel are sold. Stock accounts are kept.
+const DEMO_SLUGS = ['pack-1000-games', 'black-myth-wukong', 'gta-6', 'ea-fc-27', 'xbox-game-pass-ultimate-1year', 'cod-black-ops-7',
+  'forza-horizon-6', 'valorant-points', 'xbox-game-pass-ultimate-6months', 'resident-evil-requiem', 'eafc-26', 'cod-mw4',
+  'assassins-creed-black-flag', 'nba-2k26', '007-first-light', 'ionara-gift-card', 'steam-gift-card', 'playstation-gift-card',
+  'xbox-gift-card', 'roblox-gift-card', 'google-play-gift-card'];
+const DEMO_FLAG = 'demo_catalog_removed';
+
+async function removeDemoCatalog() {
+  const { rows } = await db.query('SELECT 1 FROM settings WHERE key = $1', [DEMO_FLAG]);
+  if (rows.length) return false;
+  await db.withTransaction(async tx => {
+    await tx.query('DELETE FROM products WHERE slug = ANY($1::varchar[])', [DEMO_SLUGS]);
+    await tx.query('DELETE FROM reviews');
+    await tx.query("INSERT INTO settings (key, value) VALUES ($1, '1') ON CONFLICT (key) DO NOTHING", [DEMO_FLAG]);
+  });
+  return true;
+}
+
 // Inserts the starter catalog the first time the shop runs with an empty products table.
 async function seedIfEmpty(seed) {
   if (await count()) return false;
@@ -67,4 +86,4 @@ async function seedIfEmpty(seed) {
   return true;
 }
 
-module.exports = { list, find, count, create, update, remove, seedIfEmpty };
+module.exports = { list, find, count, create, update, remove, seedIfEmpty, removeDemoCatalog, DEMO_SLUGS };

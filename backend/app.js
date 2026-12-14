@@ -29,8 +29,17 @@ app.disable('x-powered-by');
 app.use(cors({ origin: (requestOrigin, done) => done(null, !requestOrigin || origins.has(requestOrigin) ? requestOrigin || origin : false), credentials: true }));
 const smallJson = express.json({ limit: '32kb' });
 const imageJson = express.json({ limit: '6mb' });
-// Product images are uploaded as base64 from the admin panel; every other request stays small.
-app.use((req, res, next) => (req.method === 'POST' && req.path === '/api/admin/images' ? imageJson : smallJson)(req, res, next));
+const documentJson = express.json({ limit: '16mb' });
+const productJson = express.json({ limit: '4mb' });
+// Product images and documents are uploaded as base64 from the admin panel, and products can carry a long
+// game list; every other request stays small.
+function bodyParser(req) {
+  if (req.method === 'POST' && req.path === '/api/admin/images') return imageJson;
+  if (req.method === 'POST' && req.path === '/api/admin/products/import') return documentJson;
+  if (['POST', 'PUT'].includes(req.method) && /^\/api\/admin\/products(\/[^/]+)?$/.test(req.path)) return productJson;
+  return smallJson;
+}
+app.use((req, res, next) => bodyParser(req)(req, res, next));
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');

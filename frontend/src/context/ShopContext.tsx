@@ -18,6 +18,9 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [user, setUser] = useState<User | null>(null);
   const [modal, setModal] = useState<'auth' | 'library' | 'account' | 'legal' | 'track' | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
+  // Product whose game list the library window shows.
+  const [librarySlug, setLibrarySlug] = useState('');
+  const openLibrary = useCallback((slug: string) => { setLibrarySlug(slug); setModal('library'); }, []);
   const [toast, setToast] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -184,7 +187,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   async function logout() {
     try { await api('/auth/logout', {}); setUser(null); close(); } catch (error) { setToast(errorText(error)); }
   }
-  return { locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, openAuth, authView, setAuthView, resetToken, authError, setAuthError, openCart, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
+  return { librarySlug, openLibrary, locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, openAuth, authView, setAuthView, resetToken, authError, setAuthError, openCart, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
 }
 type Shop = ReturnType<typeof useStore>;
 const Context = createContext<Shop | null>(null);

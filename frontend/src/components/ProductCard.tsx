@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { Plus, Heart, Star, ChevronRight } from 'lucide-react';
+import { Plus, Heart, Star, ChevronRight, Gamepad2 } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { Product } from '@/types';
 import type { MessageKey } from '@/i18n';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon, priceLabel } from './CatalogMegaMenu';
+import { formatCount } from './GameLibrary';
 
 // One badge at most per card, by priority.
 function badgeFor(p: Product): { key: MessageKey; tone: string } | null {
@@ -39,6 +40,7 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
         <img src={coverSrc(live.image)} alt="" width="480" height="600" loading={eager ? 'eager' : 'lazy'} />
       </Link>
       {badge && <span className={'product-badge ' + badge.tone}>{s.t(badge.key)}</span>}
+      {!!live.libraryCount && <span className="product-games"><Gamepad2 size={13} aria-hidden="true" />{s.t('libraryGamesCount').replace('{n}', formatCount(live.libraryCount, s.locale))}</span>}
       <button type="button" className={fav ? 'fav-button active' : 'fav-button'} aria-label={s.t('favorites') + ': ' + title} aria-pressed={fav} onClick={() => s.toggleFavorite(live.slug)}>
         <Heart size={16} fill={fav ? 'currentColor' : 'none'} />
       </button>
@@ -46,7 +48,7 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
     <div className="product-info">
       <p className="product-platform">{icon && <img src={icon} alt="" width="14" height="14" />}<span>{live.platform}</span></p>
       <h3 className="product-title"><Link href={href}>{title}</Link></h3>
-      {typeof live.rating === 'number' && <p className="product-rating"><Star size={13} fill="currentColor" aria-hidden="true" /><span>{live.rating.toFixed(1)}</span>{typeof live.soldCount === 'number' && <span className="product-sold">· {live.soldCount} {s.t('soldBadge')}</span>}</p>}
+      {typeof live.rating === 'number' && !!live.reviewCount && <p className="product-rating"><Star size={13} fill="currentColor" aria-hidden="true" /><span>{live.rating.toFixed(1)}</span>{typeof live.soldCount === 'number' && <span className="product-sold">· {live.soldCount} {s.t('soldBadge')}</span>}</p>}
       <div className="product-bottom">
         <span className="price">{priceLabel(s, live)}</span>
         {hasOptions
