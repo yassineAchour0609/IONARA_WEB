@@ -209,3 +209,19 @@ test('uploaded product images are stored and served', async () => {
   assert.equal(res.headers['content-type'], 'image/png');
   assert.ok(Buffer.compare(res.body, png) === 0);
 });
+
+test('only admins can delete an order, and it disappears from every list', async () => {
+  const order = (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(),
+    items: [{ slug: newProduct.slug, quantity: 1 }],
+  }).expect(201)).body.order;
+  await customer.delete('/api/orders/' + order.orderNumber).expect(403);
+  await request(app).delete('/api/orders/' + order.orderNumber).expect(401);
+  await admin.delete('/api/orders/' + order.orderNumber).expect(200);
+  await admin.delete('/api/orders/' + order.orderNumber).expect(404);
+  await admin.get('/api/orders/' + order.orderNumber).expect(404);
+  const all = (await admin.get('/api/orders?scope=all').expect(200)).body.orders;
+  assert.ok(!all.some(o => o.orderNumber === order.orderNumber));
+  const mine = (await customer.get('/api/orders').expect(200)).body.orders;
+  assert.ok(!mine.some(o => o.orderNumber === order.orderNumber));
+});
