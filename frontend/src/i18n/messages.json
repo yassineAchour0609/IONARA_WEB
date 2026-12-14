@@ -656,7 +656,12 @@
     "accountRecent": "Commandes récentes",
     "accountShortcuts": "Raccourcis",
     "accountCoinsBalance": "Solde",
-    "accountReferralShare": "Partagez votre code : votre ami gagne −5 % et vous des Coins."
+    "accountReferralShare": "Partagez votre code : votre ami gagne −5 % et vous des Coins.",
+    "copyAll": "Tout copier",
+    "copyReference": "Copier la référence",
+    "orderUpdatedLive": "Mise à jour automatique",
+    "orderDeliveredReady": "Vos accès sont prêts : retrouvez-les juste en dessous.",
+    "accountsPendingText": "Vos identifiants s'afficheront ici automatiquement dès que la commande sera livrée."
   },
   "en": {
     "home": "Home",
@@ -1315,7 +1320,12 @@
     "accountRecent": "Recent orders",
     "accountShortcuts": "Shortcuts",
     "accountCoinsBalance": "Balance",
-    "accountReferralShare": "Share your code: your friend gets −5% and you earn Coins."
+    "accountReferralShare": "Share your code: your friend gets −5% and you earn Coins.",
+    "copyAll": "Copy all",
+    "copyReference": "Copy reference",
+    "orderUpdatedLive": "Updates automatically",
+    "orderDeliveredReady": "Your access details are ready, right below.",
+    "accountsPendingText": "Your login details will appear here automatically as soon as the order is delivered."
   },
   "ar": {
     "home": "الرئيسية",
@@ -1974,6 +1984,11 @@
     "accountRecent": "أحدث الطلبات",
     "accountShortcuts": "اختصارات",
     "accountCoinsBalance": "الرصيد",
-    "accountReferralShare": "شارك رمزك: يحصل صديقك على خصم 5% وتربح أنت Coins."
+    "accountReferralShare": "شارك رمزك: يحصل صديقك على خصم 5% وتربح أنت Coins.",
+    "copyAll": "نسخ الكل",
+    "copyReference": "نسخ المرجع",
+    "orderUpdatedLive": "تحديث تلقائي",
+    "orderDeliveredReady": "بيانات الدخول جاهزة، تجدها أدناه.",
+    "accountsPendingText": "ستظهر بيانات الدخول هنا تلقائيًا فور تسليم الطلب."
   }
 }
