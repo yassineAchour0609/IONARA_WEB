@@ -50,6 +50,7 @@ function OrdersTab() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [busyId, setBusyId] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState('');
   useEffect(() => { api<{ orders: Order[] }>('/orders?scope=all').then(d => setOrders(d.orders || [])).catch(err => s.setToast(s.errorText(err))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function updateOrder(orderNumber: string, patch: { status?: string; paymentStatus?: string }) {
@@ -59,6 +60,19 @@ function OrdersTab() {
       setOrders(old => old.map(o => o.orderNumber === orderNumber ? res.order : o));
       s.refreshCatalog();
       s.setToast(res.missingAccounts ? s.t('admMissingAccounts').replace('{n}', String(res.missingAccounts)) : s.t('admSaved'));
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setBusyId(''); }
+  }
+
+  async function removeOrder(orderNumber: string) {
+    if (confirmDelete !== orderNumber) { setConfirmDelete(orderNumber); return; }
+    setBusyId(orderNumber);
+    try {
+      await api('/orders/' + encodeURIComponent(orderNumber), undefined, 'DELETE');
+      setOrders(old => old.filter(o => o.orderNumber !== orderNumber));
+      setConfirmDelete('');
+      s.refreshCatalog();
+      s.setToast(s.t('admDeleted'));
     } catch (err) { s.setToast(s.errorText(err)); }
     finally { setBusyId(''); }
   }
@@ -108,6 +122,7 @@ function OrdersTab() {
             <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { status: 'processing' })}>{s.t('adminMarkProcessing')}</button>
             <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { status: 'cancelled' })}>{s.t('adminMarkCancelled')}</button>
             {clientWa && <a className="button secondary" href={clientWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} />WhatsApp</a>}
+            <button type="button" className={confirmDelete === ord.orderNumber ? 'button danger' : 'button secondary'} disabled={busy} onClick={() => removeOrder(ord.orderNumber)} onBlur={() => confirmDelete === ord.orderNumber && setConfirmDelete('')}><Trash2 size={16} />{confirmDelete === ord.orderNumber ? s.t('admConfirmDelete') : s.t('admDelete')}</button>
           </div>
         </article>;
       })}

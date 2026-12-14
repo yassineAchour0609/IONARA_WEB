@@ -178,9 +178,15 @@ async function userBoughtProduct(userId, slug) {
   return rows.length > 0;
 }
 
+// Deletes an order (its lines go with it; delivered stock accounts stay delivered but lose the link).
+async function removeByNumber(orderNumber) {
+  const { rowCount } = await db.query('DELETE FROM orders WHERE order_number = $1', [orderNumber]);
+  return rowCount > 0;
+}
+
 const isUniqueViolation = error => error?.code === '23505';
 
 module.exports = {
   findById, findByNumber, findByUserRequest, findByNumberAndPhone, findByOnlineReference, list, create,
-  updateById, updateByNumber, updateByNumberAndPhone, updateWhere, count, confirmedItems, userBoughtProduct, isUniqueViolation,
+  updateById, updateByNumber, updateByNumberAndPhone, updateWhere, count, confirmedItems, removeByNumber, userBoughtProduct, isUniqueViolation,
 };

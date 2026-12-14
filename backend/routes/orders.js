@@ -247,4 +247,10 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
   res.json({ order, missingAccounts });
 }));
 
+router.delete('/:orderNumber', asyncRoute(async (req, res) => {
+  if (req.user.role !== 'admin') throw new ApiError(403, 'FORBIDDEN');
+  if (!await Order.removeByNumber(req.params.orderNumber)) throw new ApiError(404, 'NOT_FOUND');
+  res.json({ deleted: true });
+}));
+
 module.exports = router;
