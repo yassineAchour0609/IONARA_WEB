@@ -7,13 +7,20 @@ const Review = require('../models/Review');
 const { protect } = require('../middleware/auth');
 const { ApiError, asyncRoute } = require('../lib/errors');
 
-const DEFAULT_REVIEWS = [
-  { id: 'seed-1', authorName: 'Yassine B. (Tunis)', rating: 5, comment: 'Livraison rapide en moins de 10 minutes après envoi du reçu D17 sur WhatsApp !', verifiedPurchase: true, createdAt: '2026-10-15T14:20:00.000Z' },
-  { id: 'seed-2', authorName: 'Amine K. (Sousse)', rating: 5, comment: 'Service sérieux en Tunisie, paiement Flouci validé directement et accompagnement au top.', verifiedPurchase: true, createdAt: '2026-10-22T18:05:00.000Z' },
-];
+const { coverSvg } = require('../lib/cover');
+const Product = require('../models/Product');
 
+// Public view of a product: the full game list is served on its own (GET /:slug/library) to keep the
+// catalog light, and only its size travels with the product.
+function publicView(p) {
+  const { library, ...rest } = p;
+  return Array.isArray(library) && library.length ? { ...rest, libraryCount: library.length } : rest;
+}
+
+// Sales, rating and review count come only from confirmed orders and real customer reviews.
 async function enrichProducts(list) {
-  if (!db.isConnected()) return list;
+  const plain = list.map(publicView);
+  if (!db.isConnected()) return plain;
   try {
     const [confirmedItems, dbReviews] = await Promise.all([Order.confirmedItems(), Review.allRatings()]);
     const soldMap = {};
@@ -22,29 +29,18 @@ async function enrichProducts(list) {
       soldMap[baseSlug] = (soldMap[baseSlug] || 0) + (item.quantity || 1);
     }
     const reviewMap = {};
-    for (const rev of dbReviews) {
-      if (!reviewMap[rev.productSlug]) reviewMap[rev.productSlug] = [];
-      reviewMap[rev.productSlug].push(rev.rating);
-    }
-    return list.map(p => {
-      const extraSold = soldMap[p.slug] || 0;
+    for (const rev of dbReviews) (reviewMap[rev.productSlug] ||= []).push(rev.rating);
+    return plain.map(p => {
+      const { soldCount, rating, reviewCount, ...rest } = p;
+      const sold = soldMap[p.slug] || 0;
       const ratings = reviewMap[p.slug] || [];
-      const baseCount = p.reviewCount || 2;
-      const baseRating = p.rating || 4.9;
-      const totalReviews = baseCount + ratings.length;
-      const avgRating = ratings.length
-        ? Number(((baseRating * baseCount + ratings.reduce((a, b) => a + b, 0)) / totalReviews).toFixed(1))
-        : baseRating;
-      return {
-        ...p,
-        soldCount: (p.soldCount || 0) + extraSold,
-        confirmedSold: extraSold,
-        rating: avgRating,
-        reviewCount: totalReviews,
-      };
+      const result = { ...rest, confirmedSold: sold, reviewCount: ratings.length };
+      if (sold) result.soldCount = sold;
+      if (ratings.length) result.rating = Number((ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1));
+      return result;
     });
   } catch {
-    return list;
+    return plain.map(({ soldCount, rating, reviewCount, ...rest }) => rest);
   }
 }
 
@@ -83,7 +79,7 @@ router.get('/:slug/reviews', asyncRoute(async (req, res) => {
     }));
   }
   res.json({
-    reviews: [...customReviews, ...DEFAULT_REVIEWS],
+    reviews: customReviews,
     rating: enriched.rating,
     reviewCount: enriched.reviewCount,
     soldCount: enriched.soldCount,
@@ -121,6 +117,24 @@ router.post('/:slug/reviews', protect, asyncRoute(async (req, res) => {
     reviewCount: enriched.reviewCount,
     soldCount: enriched.soldCount,
   });
+}));
+
+// Full list of the games included with a product (shared account, pack), sorted for display.
+router.get('/:slug/library', asyncRoute(async (req, res) => {
+  const product = await getProduct(req.params.slug);
+  if (!product) return res.status(404).json({ code: 'NOT_FOUND' });
+  const games = Array.isArray(product.library) ? product.library : [];
+  res.setHeader('Cache-Control', 'public, max-age=60');
+  res.json({ data: games.map((title, i) => ({ id: i + 1, title })), highlights: product.keyGames || [] });
+}));
+
+// Cover drawn from the product itself (title, platform, number of games), used by imported products.
+router.get('/:slug/cover.svg', asyncRoute(async (req, res) => {
+  const product = (db.isConnected() ? await Product.find(req.params.slug) : null) || await getProduct(req.params.slug);
+  if (!product) return res.status(404).json({ code: 'NOT_FOUND' });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+  res.type('image/svg+xml').send(coverSvg(product));
 }));
 
 router.get('/:slug', asyncRoute(async (req, res) => {

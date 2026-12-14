@@ -10,6 +10,7 @@ import { ProductCard } from './ProductCard';
 import { platformIcon } from './CatalogMegaMenu';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
+import { LibraryShowcase, formatCount } from './GameLibrary';
 
 const PLAYER_FIELDS = ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'steamOffline', 'giftRecipient'];
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
@@ -60,7 +61,8 @@ export function ProductPage({ slug }: { slug: string }) {
   const icon = platformIcon(product.platform);
   const related = s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category === product.category)
     .concat(s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category !== product.category && p.featured)).slice(0, 5);
-  const showIncluded = product.keyGames.length > 0 && !product.plans?.length;
+  const libraryCount = product.libraryCount || 0;
+  const showIncluded = !libraryCount && product.keyGames.length > 0 && !product.plans?.length;
   // The store cover first, then the original visual when it differs (the Instagram poster).
   const images = [...new Set([coverSrc(product.image), product.image])];
   const shown = images[Math.min(view, images.length - 1)];
@@ -115,7 +117,8 @@ export function ProductPage({ slug }: { slug: string }) {
           <p className="pdp-platform">{icon && <img src={icon} alt="" width="16" height="16" />}<span>{product.platform}</span><span aria-hidden="true">·</span><Link href={'/catalogue?category=' + product.category}>{s.t(product.category as MessageKey)}</Link></p>
           <h1>{title}</h1>
           <div className="pdp-badges">
-            {typeof rating === 'number' && <a href="#reviews" className="pdp-rating"><Stars value={rating} /><strong>{rating.toFixed(1)}</strong><span>({reviewCount})</span></a>}
+            {libraryCount > 0 && <a href="#library" className="games-pill"><Gamepad2 size={15} aria-hidden="true" />{s.t('libraryGamesCount').replace('{n}', formatCount(libraryCount, s.locale))}</a>}
+            {typeof rating === 'number' && reviewCount > 0 && <a href="#reviews" className="pdp-rating"><Stars value={rating} /><strong>{rating.toFixed(1)}</strong><span>({reviewCount})</span></a>}
             {typeof product.soldCount === 'number' && <span className="pdp-sold">{product.soldCount} {s.t('soldBadge')}</span>}
             {product.inStock ? <span className="stock-pill"><span className="status-dot" aria-hidden="true" />{s.t('inStockBadge')}</span> : <span className="stock-pill out">{s.t('outOfStock')}</span>}
           </div>
@@ -155,9 +158,9 @@ export function ProductPage({ slug }: { slug: string }) {
             </div>
           </div>
 
-          {(product.trailerUrl || product.slug === 'pack-1000-games') && <div className="pdp-links">
+          {(product.trailerUrl || libraryCount > 0) && <div className="pdp-links">
             {product.trailerUrl && <a className="text-link" href={product.trailerUrl} target="_blank" rel="noopener noreferrer"><PlayCircle size={18} aria-hidden="true" />{s.t('watchTrailer')}</a>}
-            {product.slug === 'pack-1000-games' && <button type="button" className="text-link" onClick={() => s.setModal('library')}><Library size={18} aria-hidden="true" />{s.t('library')}</button>}
+            {libraryCount > 0 && <a className="text-link" href="#library"><Library size={18} aria-hidden="true" />{s.t('library')}</a>}
           </div>}
 
           <ul className="pdp-perks">
@@ -170,6 +173,7 @@ export function ProductPage({ slug }: { slug: string }) {
     </section>
 
     <section className="container pdp-details">
+      {libraryCount > 0 && <LibraryShowcase product={product} />}
       {showIncluded && <article className="pdp-card">
         <h2>{s.t('included')}</h2>
         <ul className="included-list">{product.keyGames.map(g => <li key={g}><Check size={15} aria-hidden="true" />{g}</li>)}</ul>
@@ -187,8 +191,9 @@ export function ProductPage({ slug }: { slug: string }) {
         <h2>{s.t('reviewsTitle')}</h2>
         <div className="reviews-layout">
           <div className="review-summary">
-            {typeof rating === 'number' && <><strong>{rating.toFixed(1)}</strong><Stars value={rating} size={16} /></>}
-            <span className="muted">{reviewCount} {s.t('reviewsCount')}</span>
+            {typeof rating === 'number' && reviewCount > 0
+              ? <><strong>{rating.toFixed(1)}</strong><Stars value={rating} size={16} /><span className="muted">{reviewCount} {s.t('reviewsCount')}</span></>
+              : <p className="muted">{s.t('noReviewsYet')}</p>}
           </div>
           <div className="reviews-main">
             {reviews.length > 0 && <ul className="reviews-list">

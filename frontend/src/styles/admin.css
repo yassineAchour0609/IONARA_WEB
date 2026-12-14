@@ -89,3 +89,9 @@ ol.admin-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style
   .admin-toolbar select { flex: 1 1 100%; min-width: 0; }
   .admin-toolbar > .button { margin-inline-start: 0; }
 }
+.admin-import-hint { display: flex; align-items: center; gap: 6px; margin: -6px 0 14px; }
+.admin-import-hint svg { color: var(--brand-text); }
+.admin-upload.is-busy { opacity: 0.7; pointer-events: none; }
+.admin-import-report { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; padding: 14px 16px; border: 1px solid var(--brand-line); border-radius: var(--r-lg); background: var(--grad-soft); }
+.admin-import-report svg { flex: none; margin-top: 2px; color: var(--brand-text); }
+.admin-import-report p { margin-top: 2px; color: var(--text-2); font-size: 0.875rem; }

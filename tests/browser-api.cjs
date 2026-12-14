@@ -1,3 +1,5 @@
+// The demo catalog seeds the temporary database (the shop itself starts empty).
+process.env.CATALOG_SEED_FILE=require('path').join(__dirname,'..','backend','tests','fixtures','demo-catalog.json');
 const db = require('../backend/config/db');
 process.env.JWT_SECRET='isolated-browser-test-secret-at-least-32-characters';
 process.env.CLIENT_URL='http://127.0.0.1:3100';

@@ -1,0 +1,42 @@
+// Well-known PC games, most attractive first. When a document lists the games of an account, the ones found
+// here are shown as highlights on the product page and in the generated description. A name also matches
+// longer titles that start with it ("Elden Ring" matches "Elden Ring Nightreign").
+const POPULAR_GAMES = [
+  'Grand Theft Auto V', 'Red Dead Redemption 2', 'Elden Ring', 'Cyberpunk 2077', 'The Witcher 3: Wild Hunt', "Baldur's Gate 3",
+  'God of War', 'Hogwarts Legacy', 'Black Myth: Wukong', 'Call of Duty', 'EA Sports FC', 'FIFA 23', 'Forza Horizon 5', 'Forza Horizon 4',
+  'Resident Evil 4', 'Resident Evil Village', 'Resident Evil 2', 'Resident Evil 3', 'Spider-Man', "Marvel's Spider-Man Remastered",
+  "Marvel's Spider-Man 2", 'Spider-Man: Miles Morales', 'Ghost of Tsushima', 'Horizon Zero Dawn', 'Horizon Forbidden West', 'The Last of Us Part I',
+  'The Last of Us Part II', 'Days Gone', 'Death Stranding', 'Assassin\'s Creed Valhalla', "Assassin's Creed Odyssey", "Assassin's Creed Origins",
+  "Assassin's Creed Mirage", "Assassin's Creed Shadows", "Assassin's Creed IV Black Flag", 'Far Cry 6', 'Far Cry 5', 'Far Cry 3', 'Watch Dogs 2',
+  'Sekiro: Shadows Die Twice', 'Dark Souls III', 'Dark Souls Remastered', 'Monster Hunter Wilds', 'Monster Hunter: World', 'Monster Hunter Rise',
+  'Hades II', 'Hades', 'Hollow Knight', 'Stardew Valley', 'Terraria', 'Minecraft', 'Starfield', 'Fallout 4', 'Fallout 76', 'Fallout: New Vegas',
+  'The Elder Scrolls V: Skyrim', 'DOOM Eternal', 'DOOM: The Dark Ages', 'DOOM', 'Wolfenstein II', 'Batman: Arkham Knight', 'Batman: Arkham City',
+  'Batman: Arkham Asylum', 'Mortal Kombat 1', 'Mortal Kombat 11', 'Tekken 8', 'Tekken 7', 'Street Fighter 6', 'Dragon Ball: Sparking! Zero',
+  'Dragon Ball FighterZ', 'Dragon Ball Z: Kakarot', 'Naruto Shippuden: Ultimate Ninja Storm 4', 'Jujutsu Kaisen', 'One Piece Odyssey',
+  'Final Fantasy VII Remake', 'Final Fantasy VII Rebirth', 'Final Fantasy XVI', 'Final Fantasy XV', 'Persona 5 Royal', 'Persona 3 Reload',
+  'Metaphor: ReFantazio', 'Nier: Automata', 'Devil May Cry 5', 'Lies of P', 'Stellar Blade', 'Kingdom Come: Deliverance II',
+  'Kingdom Come: Deliverance', 'Mafia: Definitive Edition', 'Mafia II', 'Mafia III', 'Sleeping Dogs', 'Saints Row', 'Hitman 3',
+  'Hitman World of Assassination', 'Dishonored 2', 'Prey', 'BioShock Infinite', 'BioShock', 'Borderlands 3', 'Borderlands 2', 'Tiny Tina',
+  'Metro Exodus', 'Metro 2033', 'S.T.A.L.K.E.R. 2', 'Half-Life: Alyx', 'Half-Life 2', 'Portal 2', 'Left 4 Dead 2', 'Dying Light 2',
+  'Dying Light', 'Dead Island 2', 'Dead Space', 'The Callisto Protocol', 'Alan Wake 2', 'Control', 'Quantum Break', 'A Plague Tale: Requiem',
+  'A Plague Tale: Innocence', 'Hellblade', 'It Takes Two', 'Split Fiction', 'A Way Out', 'Detroit: Become Human', 'Heavy Rain', 'Life is Strange',
+  'Uncharted', 'Star Wars Jedi: Survivor', 'Star Wars Jedi: Fallen Order', 'Star Wars Outlaws', 'Star Wars Battlefront II', 'Battlefield 6',
+  'Battlefield 2042', 'Battlefield V', 'Battlefield 1', 'Titanfall 2', 'Need for Speed Unbound', 'Need for Speed Heat', 'Need for Speed',
+  'The Crew Motorfest', 'Assetto Corsa', 'F1 24', 'F1 25', 'WRC', 'EA Sports WRC', 'NBA 2K25', 'NBA 2K26', 'WWE 2K24', 'UFC', 'PES',
+  'eFootball', 'Football Manager', 'Rocket League', 'Sea of Thieves', 'Palworld', 'Valheim', 'Rust', 'ARK: Survival Evolved', 'The Forest',
+  'Sons of the Forest', 'Subnautica', 'No Man\'s Sky', 'Raft', 'Green Hell', 'Grounded', '7 Days to Die', 'DayZ', 'Phasmophobia',
+  'Lethal Company', 'Dead by Daylight', 'Euro Truck Simulator 2', 'American Truck Simulator', 'Farming Simulator 25', 'Farming Simulator 22',
+  'Cities: Skylines', 'Planet Coaster', 'Planet Zoo', 'The Sims 4', 'Civilization VI', 'Sid Meier\'s Civilization', 'Age of Empires IV',
+  'Age of Empires II', 'Total War: Warhammer III', 'Total War', 'Crusader Kings III', 'Stellaris', 'Hearts of Iron IV', 'XCOM 2',
+  'Frostpunk', 'Anno 1800', 'Manor Lords', 'RimWorld', 'Factorio', 'Satisfactory', 'Dyson Sphere Program', 'Kenshi', 'Mount & Blade II: Bannerlord',
+  'Warhammer 40,000: Space Marine 2', 'Helldivers 2', 'Deep Rock Galactic', 'Payday 2', 'Payday 3', 'Ready or Not', 'Rainbow Six Siege',
+  'Squad', 'Hell Let Loose', 'Arma 3', 'Insurgency: Sandstorm', 'Sniper Elite 5', 'Sniper Elite 4', 'Sniper Ghost Warrior', 'Ghost Recon Wildlands',
+  'Ghost Recon Breakpoint', 'The Division 2', 'Just Cause 4', 'Just Cause 3', 'Mad Max', 'Middle-earth: Shadow of War', 'Middle-earth: Shadow of Mordor',
+  'Lords of the Fallen', 'The Outer Worlds', 'Mass Effect Legendary Edition', 'Dragon Age: The Veilguard', 'Dragon\'s Dogma 2', 'Divinity: Original Sin 2',
+  'Pillars of Eternity', 'Pathfinder', 'Disco Elysium', 'Cuphead', 'Ori and the Will of the Wisps', 'Celeste', 'Dead Cells', 'Inside', 'Limbo',
+  'Little Nightmares', 'Outlast', 'Amnesia', 'Five Nights at Freddy\'s', 'Sifu', 'Ghostrunner', 'Hi-Fi Rush', 'Cult of the Lamb', 'Vampire Survivors',
+  'Slay the Spire', 'Balatro', 'Among Us', 'Fall Guys', 'Party Animals', 'Overcooked', 'Unravel', 'Brothers: A Tale of Two Sons', 'Tomb Raider',
+  'Shadow of the Tomb Raider', 'Rise of the Tomb Raider', 'Prince of Persia', 'Sonic Frontiers', 'Lego Star Wars', 'Hollow Knight: Silksong',
+];
+
+module.exports = { POPULAR_GAMES };

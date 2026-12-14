@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, FileUp, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -123,8 +123,8 @@ type RegionInput = { id: string; label: string; flag: string };
 type ProductInput = {
   slug: string; title: string; image: string; platform: string; category: string; description: string;
   featured: boolean; inStock: boolean; active: boolean; accountField: string; trailerUrl: string;
-  prices: PriceInput; keyGames: string; plans: PlanInput[]; regions: RegionInput[]; defaultPlan: string; defaultRegion: string;
-  soldCount: string; rating: string; reviewCount: string; position: string; specs?: Product['specs'];
+  prices: PriceInput; keyGames: string; library: string; plans: PlanInput[]; regions: RegionInput[]; defaultPlan: string; defaultRegion: string;
+  position: string; specs?: Product['specs'];
 };
 const priceText = (p?: Record<CurrencyCode, number | null>): PriceInput => ({ TND: p?.TND == null ? '' : String(p.TND), EUR: p?.EUR == null ? '' : String(p.EUR), USD: p?.USD == null ? '' : String(p.USD) });
 const priceValue = (p: PriceInput) => ({ TND: p.TND === '' ? null : Number(p.TND), EUR: p.EUR === '' ? null : Number(p.EUR), USD: p.USD === '' ? null : Number(p.USD) });
@@ -139,7 +139,7 @@ function toInput(p?: Product): ProductInput {
     plans: (p?.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: priceText(pl.prices) })),
     regions: (p?.regions || []).map(r => ({ id: r.id, label: r.label, flag: r.flag || '' })),
     defaultPlan: p?.defaultPlan || '', defaultRegion: p?.defaultRegion || '',
-    soldCount: p?.soldCount == null ? '' : String(p.soldCount), rating: p?.rating == null ? '' : String(p.rating), reviewCount: p?.reviewCount == null ? '' : String(p.reviewCount),
+    library: (p?.library || []).join('\n'),
     position: p?.position == null ? '' : String(p.position), specs: p?.specs,
   };
 }
@@ -151,7 +151,7 @@ function toPayload(f: ProductInput) {
     plans: f.plans.map(pl => ({ id: pl.id.trim(), label: pl.label.trim(), prices: priceValue(pl.prices) })),
     regions: f.regions.map(r => ({ id: r.id.trim(), label: r.label.trim(), flag: r.flag.trim() })),
     defaultPlan: f.defaultPlan, defaultRegion: f.defaultRegion,
-    soldCount: optionalNumber(f.soldCount), rating: optionalNumber(f.rating), reviewCount: optionalNumber(f.reviewCount), position: optionalNumber(f.position),
+    library: f.library.split('\n').map(v => v.trim()).filter(Boolean), position: optionalNumber(f.position),
     specs: f.specs,
   };
 }
@@ -160,6 +160,9 @@ function ProductsTab() {
   const s = useShop();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  // Product read from an imported document: opens in the form as a new product, with the analysis summary.
+  const [draft, setDraft] = useState<{ product: Product; report: ImportReport } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [confirmDelete, setConfirmDelete] = useState('');
@@ -180,6 +183,18 @@ function ProductsTab() {
     } catch (err) { s.setToast(s.errorText(err)); }
   }
 
+  async function importDocument(file?: File) {
+    if (!file) return;
+    setImporting(true);
+    try {
+      const data = await fileToBase64(file);
+      const res = await api<{ product: Product; report: ImportReport }>('/admin/products/import', { fileName: file.name, data });
+      setDraft(res);
+    } catch (err) { s.setToast(s.errorText(err)); }
+    finally { setImporting(false); }
+  }
+
+  if (draft) return <ProductForm draft={draft.product} report={draft.report} onClose={() => setDraft(null)} onSaved={() => { setDraft(null); load(); s.refreshCatalog(); }} />;
   if (editing) return <ProductForm product={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); s.refreshCatalog(); }} />;
   const q = search.trim().toLowerCase();
   const visible = (products || []).filter(p => (category === 'all' || p.category === category) && (p.title + ' ' + p.slug + ' ' + p.platform).toLowerCase().includes(q));
@@ -190,8 +205,13 @@ function ProductsTab() {
         <option value="all">{s.t('all')}</option>
         {CATEGORIES.map(c => <option key={c} value={c}>{s.t(c)}</option>)}
       </select>
+      <label className={'button secondary admin-upload' + (importing ? ' is-busy' : '')} title={s.t('admImportHint')}>
+        <FileUp size={17} />{importing ? s.t('admImporting') : s.t('admImportDoc')}
+        <input type="file" hidden disabled={importing} accept=".docx,.pdf,.xlsx,.ods,.odt,.csv,.tsv,.txt,.md,.json,.rtf,.html,.htm,text/*,application/pdf" onChange={e => { importDocument(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
       <button type="button" className="button primary" onClick={() => setEditing('new')}><Plus size={17} />{s.t('admNewProduct')}</button>
     </div>
+    <p className="muted small admin-import-hint"><Sparkles size={14} aria-hidden="true" /> {s.t('admImportHint')}</p>
     {products === null ? <p className="muted">{s.t('admLoading')}</p> : <div className="admin-table-wrap"><table className="admin-table">
       <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('admCategory')}</th><th>{s.t('admPriceTnd')}</th><th>{s.t('admStock')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
       <tbody>{visible.map(p => <tr key={p.slug} className={p.active === false ? 'is-hidden' : ''}>
@@ -213,6 +233,19 @@ function ProductsTab() {
   </>;
 }
 
+type ImportReport = { games: number; priceFound: boolean; titleFound: boolean; highlights: number; platform: string; autoCover: boolean };
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+const isAutoCover = (image: string) => /^\/api\/products\/[a-z0-9-]+\/cover\.svg$/.test(image);
+
 async function compressImage(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
@@ -230,10 +263,22 @@ function PriceFields({ value, onChange, prefix }: { value: PriceInput; onChange:
   return <>{CURRENCIES.map(c => <label key={c}><span>{prefix} {c}</span><input type="number" min="0" step="0.001" inputMode="decimal" value={value[c]} onChange={e => onChange({ ...value, [c]: e.target.value })} /></label>)}</>;
 }
 
-function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose: () => void; onSaved: () => void }) {
+function ProductForm({ product, draft, report, onClose, onSaved }: { product?: Product; draft?: Product; report?: ImportReport; onClose: () => void; onSaved: () => void }) {
   const s = useShop();
-  const [f, setF] = useState<ProductInput>(() => toInput(product));
-  const [slugTouched, setSlugTouched] = useState(Boolean(product));
+  const [f, setF] = useState<ProductInput>(() => toInput(product || draft));
+  const [slugTouched, setSlugTouched] = useState(Boolean(product || draft));
+  const libraryCount = f.library.split('\n').filter(l => l.trim()).length;
+  // Preview of the generated cover while the product is not saved yet.
+  const [coverPreview, setCoverPreview] = useState('');
+  const keyGamesList = f.keyGames;
+  useEffect(() => {
+    if (!isAutoCover(f.image)) return;
+    const timer = setTimeout(() => {
+      api<{ dataUrl: string }>('/admin/products/cover-preview', { title: f.title, platform: f.platform, count: libraryCount, keyGames: keyGamesList.split('\n').map(v => v.trim()).filter(Boolean).slice(0, 14) })
+        .then(d => setCoverPreview(d.dataUrl)).catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [f.image, f.title, f.platform, libraryCount, keyGamesList]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -264,6 +309,13 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
 
   return <form className="admin-form service-card" onSubmit={submit}>
     <div className="section-heading"><h2>{product ? s.t('admEditProduct') : s.t('admNewProduct')}</h2><button type="button" className="icon-button" aria-label={s.t('close')} onClick={onClose}><X size={20} /></button></div>
+    {report && <div className="admin-import-report" role="status">
+      <Sparkles size={18} aria-hidden="true" />
+      <div>
+        <strong>{s.t('admImportReport').replace('{games}', String(report.games))}</strong>
+        <p>{report.priceFound ? s.t('admImportCheck') : s.t('admImportNoPrice')}</p>
+      </div>
+    </div>}
     <div className="admin-form-grid">
       <label className="span-2"><span>{s.t('admTitle')}</span><input required minLength={2} maxLength={160} value={f.title} onChange={e => { set('title', e.target.value); if (!slugTouched) set('slug', slugify(e.target.value)); }} /></label>
       <label><span>{s.t('admSlug')}</span><input required dir="ltr" pattern="[a-z0-9]+(-[a-z0-9]+)*" disabled={Boolean(product)} value={f.slug} onChange={e => { setSlugTouched(true); set('slug', slugify(e.target.value)); }} /><small>{s.t('admSlugHint')}</small></label>
@@ -272,12 +324,13 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
       <label><span>{s.t('admAccountField')}</span><select value={f.accountField} onChange={e => set('accountField', e.target.value)}>{ACCOUNT_FIELDS.map(([v, k]) => <option key={v} value={v}>{s.t(k)}</option>)}</select></label>
 
       <div className="span-3 admin-image-field">
-        {f.image && <img src={coverSrc(f.image)} alt="" width="80" height="100" />}
+        {f.image && <img src={isAutoCover(f.image) ? coverPreview || coverSrc(f.image) : coverSrc(f.image)} alt="" width="80" height="100" />}
         <label className="grow"><span>{s.t('admImage')}</span><input required dir="ltr" value={f.image} placeholder="/assets/games/… ou https://…" onChange={e => set('image', e.target.value)} /></label>
         <label className="button secondary admin-upload"><Upload size={16} />{uploading ? s.t('admUploading') : s.t('admUpload')}<input type="file" accept="image/*" hidden onChange={e => upload(e.target.files?.[0])} /></label>
       </div>
 
-      <label className="span-3"><span>{s.t('admDescription')}</span><textarea rows={3} maxLength={2000} value={f.description} placeholder={s.t('admDescriptionHint')} onChange={e => set('description', e.target.value)} /></label>
+      {isAutoCover(f.image) && <p className="span-3 muted small">{s.t('admAutoCover')}</p>}
+      <label className="span-3"><span>{s.t('admDescription')}</span><textarea rows={5} maxLength={2000} value={f.description} placeholder={s.t('admDescriptionHint')} onChange={e => set('description', e.target.value)} /></label>
 
       {!f.plans.length && <PriceFields prefix={s.t('admPrice')} value={f.prices} onChange={v => set('prices', v)} />}
       <div className="span-3 admin-checks">
@@ -285,6 +338,8 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
         <label className="terms-check"><input type="checkbox" checked={f.inStock} onChange={e => set('inStock', e.target.checked)} />{s.t('admInStock')}</label>
         <label className="terms-check"><input type="checkbox" checked={f.featured} onChange={e => set('featured', e.target.checked)} />{s.t('admFeaturedLong')}</label>
       </div>
+
+      <label className="span-3"><span>{s.t('admLibrary')} · {s.t('admLibraryCount').replace('{n}', String(libraryCount))}</span><textarea rows={libraryCount ? 8 : 3} value={f.library} onChange={e => set('library', e.target.value)} /></label>
 
       <fieldset className="span-3 admin-fieldset">
         <legend>{s.t('admPlans')}</legend>
@@ -315,9 +370,6 @@ function ProductForm({ product, onClose, onSaved }: { product?: Product; onClose
           <label className="span-3"><span>{s.t('admKeyGames')}</span><textarea rows={4} value={f.keyGames} onChange={e => set('keyGames', e.target.value)} /></label>
           <label className="span-2"><span>{s.t('admTrailer')}</span><input type="url" dir="ltr" value={f.trailerUrl} placeholder="https://…" onChange={e => set('trailerUrl', e.target.value)} /></label>
           <label><span>{s.t('admPosition')}</span><input type="number" min="0" value={f.position} onChange={e => set('position', e.target.value)} /></label>
-          <label><span>{s.t('admSoldCount')}</span><input type="number" min="0" value={f.soldCount} onChange={e => set('soldCount', e.target.value)} /></label>
-          <label><span>{s.t('admRating')}</span><input type="number" min="0" max="5" step="0.1" value={f.rating} onChange={e => set('rating', e.target.value)} /></label>
-          <label><span>{s.t('admReviewCount')}</span><input type="number" min="0" value={f.reviewCount} onChange={e => set('reviewCount', e.target.value)} /></label>
         </div>
       </details>
     </div>

@@ -1,4 +1,4 @@
-const seed = require('../../shared/catalog.json');
+const path = require('path');
 const db = require('../config/db');
 const Product = require('../models/Product');
 const { ApiError } = require('./errors');
@@ -6,6 +6,9 @@ const discounts = { IONARA10: 0.1, GAMER10: 0.1, VIP20: 0.2, PARRAIN5: 0.05, COI
 
 // The catalog lives in the database and is edited from the admin panel. shared/catalog.json only seeds an
 // empty database and serves as the fallback while the database is unreachable (catalog-only mode).
+// It is empty: the shop sells only the products added from the admin panel. Tests point CATALOG_SEED_FILE
+// at a demo catalog.
+const seed = require(process.env.CATALOG_SEED_FILE ? path.resolve(process.env.CATALOG_SEED_FILE) : '../../shared/catalog.json');
 let current = seed;
 let loadedGeneration = -1;
 let loading = null;
@@ -15,6 +18,7 @@ async function ensureLoaded() {
   const generation = db.getGeneration();
   if (loadedGeneration === generation) return current;
   loading ||= (async () => {
+    await Product.removeDemoCatalog();
     await Product.seedIfEmpty(seed);
     current = await Product.list();
     loadedGeneration = generation;
