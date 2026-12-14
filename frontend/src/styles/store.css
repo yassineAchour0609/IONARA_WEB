@@ -216,7 +216,12 @@
 .verified { display: inline-flex; align-items: center; gap: 4px; color: var(--success); font-size: 0.75rem; font-weight: 700; }
 .review-stars { margin-inline-start: auto; }
 .review-form { display: grid; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
-.review-fields { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; }
+.review-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+.review-rating-field { display: grid; gap: 6px; align-content: start; color: var(--text-2); font: 600 0.875rem var(--font-head); }
+.star-picker { display: inline-flex; gap: 4px; color: var(--star); }
+.star-picker button { display: grid; place-items: center; padding: 2px; background: none; border: 0; border-radius: 6px; color: inherit; cursor: pointer; transition: transform .12s ease; }
+.star-picker button:hover { transform: scale(1.12); }
+.star-picker button:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
 .review-fields label { display: grid; gap: 6px; color: var(--text-2); font: 600 0.875rem var(--font-head); }
 .review-form .button { justify-self: start; }
 .mobile-buy-bar { display: none; }
