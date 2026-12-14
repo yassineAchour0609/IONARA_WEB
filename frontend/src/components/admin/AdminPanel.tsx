@@ -16,6 +16,8 @@ const CURRENCIES: CurrencyCode[] = ['TND', 'EUR', 'USD'];
 export function AdminPage() {
   const s = useShop();
   const [tab, setTab] = useState<Tab>('orders');
+  // Product picked from the Products tab ("Stock comptes" column): opens the stock tab on that product.
+  const [accountsFor, setAccountsFor] = useState('');
   // Re-reads the session on arrival, so a role granted since sign-in (ADMIN_EMAILS, Clients tab) applies at once.
   const { refreshUser } = s;
   useEffect(() => { refreshUser(); }, [refreshUser]);
@@ -33,11 +35,11 @@ export function AdminPage() {
       <p className="muted">{s.t('admForbiddenText')}</p>
     </div> : <>
       <div className="category-tabs admin-tabs" role="tablist">
-        {TABS.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}><Icon size={15} />{s.t(label)}</button>)}
+        {TABS.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setAccountsFor(''); setTab(key); }}><Icon size={15} />{s.t(label)}</button>)}
       </div>
       {tab === 'orders' && <OrdersTab />}
-      {tab === 'products' && <ProductsTab />}
-      {tab === 'accounts' && <AccountsTab />}
+      {tab === 'products' && <ProductsTab onManageAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
+      {tab === 'accounts' && <AccountsTab key={accountsFor} initialProduct={accountsFor} />}
       {tab === 'users' && <UsersTab />}
       {tab === 'settings' && <SettingsTab />}
     </>}
@@ -171,7 +173,7 @@ function toPayload(f: ProductInput) {
   };
 }
 
-function ProductsTab() {
+function ProductsTab({ onManageAccounts }: { onManageAccounts: (slug: string) => void }) {
   const s = useShop();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
@@ -233,7 +235,9 @@ function ProductsTab() {
         <td><div className="admin-product-cell"><img src={coverSrc(p.image)} alt="" width="36" height="45" /><div><strong>{p.title}</strong><small dir="ltr">{p.slug} · {p.platform}</small></div></div></td>
         <td>{s.t(p.category as MessageKey)}</td>
         <td>{p.plans?.length ? <small>{p.plans.length} {s.t('admPlansCount')}</small> : s.formatPrice(p.prices.TND, 'TND')}</td>
-        <td>{p.accountStock && (p.accountStock.available + p.accountStock.delivered) > 0 ? <span className={p.accountStock.available ? 'stock-pill' : 'sold-pill'}>{p.accountStock.available} {s.t('admAvailableShort')}</span> : <small className="muted">—</small>}</td>
+        <td>{p.accountStock && (p.accountStock.available + p.accountStock.delivered) > 0
+          ? <button type="button" className={p.accountStock.available ? 'stock-pill' : 'sold-pill'} title={s.t('admAddAccounts')} onClick={() => onManageAccounts(p.slug)}>{p.accountStock.available} {s.t('admAvailableShort')} <Plus size={12} /></button>
+          : <button type="button" className="sold-pill" title={s.t('admAddAccounts')} onClick={() => onManageAccounts(p.slug)}><Plus size={12} />{s.t('admAddStock')}</button>}</td>
         <td><div className="admin-pills">
           <button type="button" className={p.active === false ? 'sold-pill' : 'stock-pill'} onClick={() => quickUpdate(p, { active: p.active === false })}>{p.active === false ? <><EyeOff size={12} />{s.t('admHidden')}</> : <><Eye size={12} />{s.t('admVisible')}</>}</button>
           <button type="button" className={p.inStock ? 'stock-pill' : 'sold-pill'} onClick={() => quickUpdate(p, { inStock: !p.inStock })}>{p.inStock ? s.t('admInStock') : s.t('admOutOfStock')}</button>
@@ -404,10 +408,10 @@ function parseAccounts(text: string) {
   });
 }
 
-function AccountsTab() {
+function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
   const s = useShop();
   const [products, setProducts] = useState<Product[]>([]);
-  const [product, setProduct] = useState('');
+  const [product, setProduct] = useState(initialProduct);
   const [status, setStatus] = useState<'available' | 'delivered' | ''>('available');
   const [accounts, setAccounts] = useState<StockAccount[]>([]);
   const [stock, setStock] = useState<Record<string, { available: number; delivered: number }>>({});
@@ -457,11 +461,15 @@ function AccountsTab() {
       </select>
       {current && <span className="admin-stock-summary"><span className="stock-pill">{current.available} {s.t('admAvailableShort')}</span><span className="sold-pill">{current.delivered} {s.t('admDeliveredShort')}</span></span>}
     </div>
-    {product ? <form className="service-card admin-form" onSubmit={add}>
-      <h3>{s.t('admAddAccounts')} — {titleOf(product)}</h3>
+    <form className="service-card admin-form" onSubmit={add}>
+      <h3>{s.t('admAddAccounts')}{product && <> — {titleOf(product)}</>}</h3>
+      <label><span>{s.t('admLinkProduct')}</span><select required value={product} onChange={e => setProduct(e.target.value)}>
+        <option value="">{s.t('admChooseProduct')}</option>
+        {products.map(p => <option key={p.slug} value={p.slug}>{p.title} · {p.platform} ({stock[p.slug]?.available || 0} {s.t('admAvailableShort')})</option>)}
+      </select></label>
       <label><span>{s.t('admAccountsFormat')}</span><textarea rows={5} dir="ltr" value={bulk} placeholder={'login1 | motdepasse1 | note\nlogin2:motdepasse2\nCODE-XXXX-YYYY'} onChange={e => setBulk(e.target.value)} /></label>
-      <div className="button-row"><button className="button primary" disabled={busy || !parsed.length}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button></div>
-    </form> : <p className="muted">{s.t('admPickProduct')}</p>}
+      <div className="button-row"><button className="button primary" disabled={busy || !product || !parsed.length}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button>{!product && <small className="muted">{s.t('admPickProduct')}</small>}</div>
+    </form>
     <div className="admin-table-wrap"><table className="admin-table">
       <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('accountLogin')}</th><th>{s.t('accountSecret')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
       <tbody>{accounts.map(a => <tr key={a.id}>
