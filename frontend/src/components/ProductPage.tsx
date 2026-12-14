@@ -23,6 +23,17 @@ function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return <span className="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <Star key={i} size={size} fill={i <= Math.round(value) ? 'currentColor' : 'none'} />)}</span>;
 }
 
+function StarPicker({ value, onChange, labelledBy }: { value: number; onChange: (v: number) => void; labelledBy: string }) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+  return <div className="star-picker" role="radiogroup" aria-labelledby={labelledBy} onMouseLeave={() => setHover(0)}>
+    {[1, 2, 3, 4, 5].map(i => <button key={i} type="button" role="radio" aria-checked={value === i} aria-label={i + ' / 5'}
+      className={i <= shown ? 'on' : ''} onClick={() => onChange(i)} onMouseEnter={() => setHover(i)}>
+      <Star size={30} strokeWidth={2} fill={i <= shown ? 'currentColor' : 'none'} />
+    </button>)}
+  </div>;
+}
+
 export function ProductPage({ slug }: { slug: string }) {
   const s = useShop();
   const live = s.catalog.find(p => p.slug === slug);
@@ -210,9 +221,10 @@ export function ProductPage({ slug }: { slug: string }) {
             <form className="review-form" onSubmit={submitReview}>
               <h3>{s.t('writeReview')}</h3>
               <div className="review-fields">
-                <label>{s.t('yourRating')}
-                  <select value={ratingVal} onChange={e => setRatingVal(Number(e.target.value))}>{[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} / 5</option>)}</select>
-                </label>
+                <div className="review-rating-field">
+                  <span id="review-rating-label">{s.t('yourRating')}</span>
+                  <StarPicker value={ratingVal} onChange={setRatingVal} labelledBy="review-rating-label" />
+                </div>
                 <label className="grow">{s.t('yourComment')}
                   <input value={commentVal} onChange={e => setCommentVal(e.target.value)} minLength={3} maxLength={500} placeholder={s.t('yourComment')} required />
                 </label>
