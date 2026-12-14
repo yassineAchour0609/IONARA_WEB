@@ -408,6 +408,29 @@ function parseAccounts(text: string) {
   });
 }
 
+// Games shown as cover tiles, so an admin recognises the right one at a glance.
+function GamePicker({ products, stock, value, onChange }: { products: Product[]; stock: Record<string, { available: number }>; value: string; onChange: (slug: string) => void }) {
+  const s = useShop();
+  const [search, setSearch] = useState('');
+  const q = search.trim().toLowerCase();
+  const visible = products.filter(p => (p.title + ' ' + p.slug + ' ' + p.platform).toLowerCase().includes(q));
+  return <div className="admin-game-picker">
+    {products.length > 8 && <label className="search-field"><Search size={16} /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => setSearch(e.target.value)} /></label>}
+    <div className="admin-game-grid" role="radiogroup" aria-label={s.t('admLinkProduct')}>
+      {visible.map(p => {
+        const available = stock[p.slug]?.available || 0;
+        const selected = value === p.slug;
+        return <button key={p.slug} type="button" role="radio" aria-checked={selected} className={'admin-game-tile' + (selected ? ' is-selected' : '')} onClick={() => onChange(selected ? '' : p.slug)}>
+          <img src={coverSrc(p.image)} alt="" width="64" height="80" />
+          <span className="admin-game-info"><strong>{p.title}</strong><small>{p.platform}</small><span className={available ? 'stock-pill' : 'sold-pill'}>{available} {s.t('admAvailableShort')}</span></span>
+          {selected && <CheckCircle2 size={18} className="admin-game-check" aria-hidden="true" />}
+        </button>;
+      })}
+    </div>
+    {!visible.length && <p className="muted small">{s.t('noResults')}</p>}
+  </div>;
+}
+
 function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
   const s = useShop();
   const [products, setProducts] = useState<Product[]>([]);
@@ -463,10 +486,7 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
     </div>
     <form className="service-card admin-form" onSubmit={add}>
       <h3>{s.t('admAddAccounts')}{product && <> — {titleOf(product)}</>}</h3>
-      <label><span>{s.t('admLinkProduct')}</span><select required value={product} onChange={e => setProduct(e.target.value)}>
-        <option value="">{s.t('admChooseProduct')}</option>
-        {products.map(p => <option key={p.slug} value={p.slug}>{p.title} · {p.platform} ({stock[p.slug]?.available || 0} {s.t('admAvailableShort')})</option>)}
-      </select></label>
+      <div className="admin-field"><span>{s.t('admLinkProduct')}</span><GamePicker products={products} stock={stock} value={product} onChange={setProduct} /></div>
       <label><span>{s.t('admAccountsFormat')}</span><textarea rows={5} dir="ltr" value={bulk} placeholder={'login1 | motdepasse1 | note\nlogin2:motdepasse2\nCODE-XXXX-YYYY'} onChange={e => setBulk(e.target.value)} /></label>
       <div className="button-row"><button className="button primary" disabled={busy || !product || !parsed.length}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button>{!product && <small className="muted">{s.t('admPickProduct')}</small>}</div>
     </form>
