@@ -36,11 +36,14 @@ const AMOUNT_LOCK = 4253001;
 async function reserveAmount(orderId, total, address) {
   return db.withTransaction(async tx => {
     await tx.query('SELECT pg_advisory_xact_lock($1)', [AMOUNT_LOCK]);
+    // The same order sent twice at once (double click): the amount reserved first is kept, never replaced.
+    const { rows: current } = await tx.query('SELECT crypto_amount FROM orders WHERE id = $1', [orderId]);
+    if (current[0]?.crypto_amount != null) return Number(current[0].crypto_amount);
     const amount = await uniqueAmount(total, tx);
     if (amount === null) return null;
     await tx.query(
       `UPDATE orders SET online_provider = 'usdt_trc20', online_status = 'awaiting', crypto_address = $2, crypto_amount = $3,
-         online_started_at = NOW(), updated_at = NOW() WHERE id = $1`,
+         online_started_at = NOW(), updated_at = NOW() WHERE id = $1 AND crypto_amount IS NULL`,
       [orderId, address, amount],
     );
     return amount;
