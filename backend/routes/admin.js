@@ -94,9 +94,11 @@ router.post('/images', asyncRoute(async (req, res) => {
 function accountFields(body) {
   const login = typeof body?.login === 'string' ? body.login.trim() : '';
   const secret = typeof body?.secret === 'string' ? body.secret.trim() : '';
+  const email = typeof body?.email === 'string' ? body.email.trim() : '';
+  const emailPassword = typeof body?.emailPassword === 'string' ? body.emailPassword.trim() : '';
   const notes = typeof body?.notes === 'string' ? body.notes.trim() : '';
-  if (!login || login.length > 255 || secret.length > 500 || notes.length > 500) throw new ApiError(400, 'INVALID_ACCOUNT');
-  return { login, secret, notes };
+  if (!login || login.length > 255 || secret.length > 500 || email.length > 255 || emailPassword.length > 500 || notes.length > 500) throw new ApiError(400, 'INVALID_ACCOUNT');
+  return { login, secret, email, emailPassword, notes };
 }
 
 router.get('/accounts', asyncRoute(async (req, res) => {

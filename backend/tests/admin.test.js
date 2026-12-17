@@ -75,7 +75,7 @@ test('admins create, edit, hide and delete products and the shop follows immedia
 });
 
 test('accounts in stock are delivered to the customer when the order is delivered', async () => {
-  await admin.post('/api/admin/accounts').send({ productSlug: newProduct.slug, accounts: [{ login: 'user1', secret: 'pass1' }, { login: 'user2', secret: 'pass2', notes: 'Steam Guard off' }] }).expect(201);
+  await admin.post('/api/admin/accounts').send({ productSlug: newProduct.slug, accounts: [{ login: 'user1', secret: 'pass1', email: 'user1@mail.test', emailPassword: 'mailpass1' }, { login: 'user2', secret: 'pass2', notes: 'Steam Guard off' }] }).expect(201);
   await admin.post('/api/admin/accounts').send({ productSlug: 'missing-product', accounts: [{ login: 'x' }] }).expect(404);
   let stock = (await admin.get('/api/admin/accounts?product=' + newProduct.slug).expect(200)).body.stock[newProduct.slug];
   assert.deepEqual(stock, { available: 2, delivered: 0 });
@@ -98,12 +98,15 @@ test('accounts in stock are delivered to the customer when the order is delivere
   const mine = (await customer.get('/api/orders/' + order.orderNumber).expect(200)).body.order;
   assert.equal(mine.deliveredAccounts[0].login, 'user1');
   assert.equal(mine.deliveredAccounts[0].secret, 'pass1');
+  assert.equal(mine.deliveredAccounts[0].email, 'user1@mail.test');
+  assert.equal(mine.deliveredAccounts[0].emailPassword, 'mailpass1');
 
   const list = (await admin.get('/api/admin/accounts?status=delivered').expect(200)).body.accounts;
   assert.equal(list[0].orderNumber, order.orderNumber);
   await admin.delete('/api/admin/accounts/' + list[0].id).expect(404);
   const available = (await admin.get('/api/admin/accounts?status=available').expect(200)).body.accounts[0];
-  await admin.put('/api/admin/accounts/' + available.id).send({ login: 'user2b', secret: 'pass2b', notes: '' }).expect(200);
+  await admin.put('/api/admin/accounts/' + available.id).send({ login: 'user2b', secret: 'pass2b', email: 'b@mail.test', emailPassword: 'mb', notes: '' }).expect(200);
+  assert.equal((await admin.get('/api/admin/accounts?status=available').expect(200)).body.accounts[0].email, 'b@mail.test');
   await admin.delete('/api/admin/accounts/' + available.id).expect(200);
 });
 

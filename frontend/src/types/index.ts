@@ -129,13 +129,15 @@ export interface Order {
   subtotal?: number;
 }
 
-export interface DeliveredAccount { productSlug: string; login: string; secret: string; notes: string }
+export interface DeliveredAccount { productSlug: string; login: string; secret: string; email?: string; emailPassword?: string; notes: string }
 
 export interface StockAccount {
   id: string;
   productSlug: string;
   login: string;
   secret: string;
+  email: string;
+  emailPassword: string;
   notes: string;
   status: 'available' | 'delivered';
   orderNumber: string | null;

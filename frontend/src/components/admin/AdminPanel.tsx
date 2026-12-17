@@ -401,11 +401,21 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
 }
 
 /* ---------------- Game accounts in stock ---------------- */
-function parseAccounts(text: string) {
+type AccountDraft = { login: string; secret: string; email: string; emailPassword: string; notes: string };
+const emptyDraft = (): AccountDraft => ({ login: '', secret: '', email: '', emailPassword: '', notes: '' });
+
+// Bulk lines: identifiant | mot de passe | e-mail | mot de passe e-mail | note, or identifiant:mot de passe, or a code alone.
+// The older 3-column form (identifiant | mot de passe | note) still works when the third column is not an e-mail.
+function parseAccounts(text: string): AccountDraft[] {
   return text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
-    const parts = line.includes('|') ? line.split('|').map(p => p.trim()) : [line.slice(0, line.indexOf(':') < 0 ? line.length : line.indexOf(':')).trim(), line.indexOf(':') < 0 ? '' : line.slice(line.indexOf(':') + 1).trim()];
-    return { login: parts[0] || '', secret: parts[1] || '', notes: parts.slice(2).join(' | ') };
-  });
+    if (!line.includes('|')) {
+      const colon = line.indexOf(':');
+      return { ...emptyDraft(), login: (colon < 0 ? line : line.slice(0, colon)).trim(), secret: colon < 0 ? '' : line.slice(colon + 1).trim() };
+    }
+    const parts = line.split('|').map(p => p.trim());
+    if (parts.length === 3 && !parts[2].includes('@')) return { ...emptyDraft(), login: parts[0], secret: parts[1], notes: parts[2] };
+    return { login: parts[0] || '', secret: parts[1] || '', email: parts[2] || '', emailPassword: parts[3] || '', notes: parts.slice(4).join(' | ') };
+  }).filter(a => a.login);
 }
 
 // Games shown as cover tiles, so an admin recognises the right one at a glance.
@@ -438,6 +448,8 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
   const [status, setStatus] = useState<'available' | 'delivered' | ''>('available');
   const [accounts, setAccounts] = useState<StockAccount[]>([]);
   const [stock, setStock] = useState<Record<string, { available: number; delivered: number }>>({});
+  const [mode, setMode] = useState<'form' | 'bulk'>('form');
+  const [drafts, setDrafts] = useState<AccountDraft[]>([emptyDraft()]);
   const [bulk, setBulk] = useState('');
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<string[]>([]);
@@ -451,14 +463,17 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
   }, [product, status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
-  const parsed = parseAccounts(bulk);
+  const parsed = mode === 'bulk' ? parseAccounts(bulk) : drafts.map(d => ({ ...d, login: d.login.trim() })).filter(d => d.login);
+  const setDraft = (i: number, field: keyof AccountDraft, value: string) => setDrafts(old => old.map((d, j) => j === i ? { ...d, [field]: value } : d));
+  const toggleShown = (key: string) => setShown(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key]);
+  const hidden = (key: string, value: string) => value ? <button type="button" className="link-button" onClick={() => toggleShown(key)}>{shown.includes(key) ? <code>{value}</code> : '••••••'}</button> : '—';
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!product || !parsed.length) return;
     setBusy(true);
     try {
       const res = await api<{ added: number }>('/admin/accounts', { productSlug: product, accounts: parsed });
-      setBulk(''); load(); s.setToast(s.t('admAccountsAdded').replace('{n}', String(res.added)));
+      setBulk(''); setDrafts([emptyDraft()]); load(); s.setToast(s.t('admAccountsAdded').replace('{n}', String(res.added)));
     } catch (err) { s.setToast(s.errorText(err)); }
     finally { setBusy(false); }
   }
@@ -487,15 +502,33 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
     <form className="service-card admin-form" onSubmit={add}>
       <h3>{s.t('admAddAccounts')}{product && <> — {titleOf(product)}</>}</h3>
       <div className="admin-field"><span>{s.t('admLinkProduct')}</span><GamePicker products={products} stock={stock} value={product} onChange={setProduct} /></div>
-      <label><span>{s.t('admAccountsFormat')}</span><textarea rows={5} dir="ltr" value={bulk} placeholder={'login1 | motdepasse1 | note\nlogin2:motdepasse2\nCODE-XXXX-YYYY'} onChange={e => setBulk(e.target.value)} /></label>
+      <div className="segmented" role="tablist" aria-label={s.t('admAddAccounts')}>
+        <button type="button" role="tab" aria-selected={mode === 'form'} className={mode === 'form' ? 'active' : ''} onClick={() => setMode('form')}>{s.t('admAccountsModeForm')}</button>
+        <button type="button" role="tab" aria-selected={mode === 'bulk'} className={mode === 'bulk' ? 'active' : ''} onClick={() => setMode('bulk')}>{s.t('admAccountsModeBulk')}</button>
+      </div>
+      {mode === 'form' ? <div className="admin-account-drafts">
+        {drafts.map((d, i) => <fieldset className="admin-account-draft" key={i}>
+          <legend>{s.t('accountNumber')} {i + 1}</legend>
+          <div className="admin-account-fields" dir="ltr">
+            <label><span>{s.t('accountLogin')} *</span><input value={d.login} autoComplete="off" onChange={e => setDraft(i, 'login', e.target.value)} /></label>
+            <label><span>{s.t('accountSecret')}</span><input value={d.secret} autoComplete="off" onChange={e => setDraft(i, 'secret', e.target.value)} /></label>
+            <label><span>{s.t('accountEmail')}</span><input type="email" value={d.email} autoComplete="off" onChange={e => setDraft(i, 'email', e.target.value)} /></label>
+            <label><span>{s.t('accountEmailPassword')}</span><input value={d.emailPassword} autoComplete="off" onChange={e => setDraft(i, 'emailPassword', e.target.value)} /></label>
+            <label className="admin-account-note"><span>{s.t('accountNotes')}</span><input dir="auto" value={d.notes} autoComplete="off" onChange={e => setDraft(i, 'notes', e.target.value)} /></label>
+          </div>
+          {drafts.length > 1 && <button type="button" className="icon-button admin-account-remove" aria-label={s.t('admRemoveAccountRow')} onClick={() => setDrafts(old => old.filter((_, j) => j !== i))}><Trash2 size={15} /></button>}
+        </fieldset>)}
+        <button type="button" className="button secondary small" onClick={() => setDrafts(old => [...old, emptyDraft()])}><Plus size={15} />{s.t('admAddAccountRow')}</button>
+      </div> : <label><span>{s.t('admAccountsFormat')}</span><textarea rows={5} dir="ltr" value={bulk} placeholder={'login1 | motdepasse1 | mail1@gmail.com | motdepassemail1 | note\nlogin2:motdepasse2\nCODE-XXXX-YYYY'} onChange={e => setBulk(e.target.value)} /></label>}
       <div className="button-row"><button className="button primary" disabled={busy || !product || !parsed.length}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button>{!product && <small className="muted">{s.t('admPickProduct')}</small>}</div>
     </form>
     <div className="admin-table-wrap"><table className="admin-table">
-      <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('accountLogin')}</th><th>{s.t('accountSecret')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
+      <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('accountLogin')}</th><th>{s.t('accountSecret')}</th><th>{s.t('accountEmail')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
       <tbody>{accounts.map(a => <tr key={a.id}>
         <td>{titleOf(a.productSlug)}{a.notes && <small className="muted">{a.notes}</small>}</td>
         <td dir="ltr"><code>{a.login}</code></td>
-        <td dir="ltr">{a.secret ? <button type="button" className="link-button" onClick={() => setShown(old => old.includes(a.id) ? old.filter(x => x !== a.id) : [...old, a.id])}>{shown.includes(a.id) ? <code>{a.secret}</code> : '••••••'}</button> : '—'}</td>
+        <td dir="ltr">{hidden(a.id, a.secret)}</td>
+        <td dir="ltr">{a.email ? <><code>{a.email}</code>{a.emailPassword && <small className="muted">{hidden(a.id + ':mail', a.emailPassword)}</small>}</> : '—'}</td>
         <td>{a.status === 'available' ? <span className="stock-pill">{s.t('admAvailable')}</span> : <span className="sold-pill" dir="ltr">{a.orderNumber || s.t('admDeliveredStatus')}</span>}</td>
         <td>{a.status === 'available' && <button type="button" className={confirmDelete === a.id ? 'button danger small' : 'icon-button'} aria-label={s.t('admDelete')} onClick={() => remove(a.id)}>{confirmDelete === a.id ? s.t('admConfirmDelete') : <Trash2 size={15} />}</button>}</td>
       </tr>)}</tbody>
