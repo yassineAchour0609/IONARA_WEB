@@ -303,3 +303,38 @@ test('USDT TRC20: an order is refused when no unique amount is left for its pric
     assert.equal((await sami.get('/api/orders').expect(200)).body.orders.length, before, 'no order created');
   } finally { watcher.uniqueAmount = original; delete process.env.TRC20_ADDRESS; }
 });
+
+test('USDT TRC20: orders placed at the same moment never share a unique amount', async () => {
+  process.env.TRC20_ADDRESS = WALLET;
+  const random = Math.random;
+  Math.random = () => 0; // every order would pick the same "first free" amount without the lock
+  // Slows down the amount lookups made outside a transaction, so that concurrent orders really interleave.
+  const query = db.query;
+  db.query = async (sql, params) => {
+    const result = await query(sql, params);
+    if (/SELECT crypto_amount FROM orders/.test(sql)) await new Promise(r => setTimeout(r, 30));
+    return result;
+  };
+  try {
+    const orders = (await Promise.all(Array.from({ length: 8 }, (_, i) => (i % 2 ? sami : other).post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })))))
+      .map(res => { assert.equal(res.status, 201); return res.body.order; });
+    const amounts = orders.map(o => o.cryptoPayment.amount);
+    assert.equal(new Set(amounts).size, amounts.length, 'all amounts are different: ' + amounts.join(', '));
+  } finally { Math.random = random; db.query = query; delete process.env.TRC20_ADDRESS; }
+});
+
+test('USDT TRC20: a pasted transaction ID never pays an order whose amount another unpaid order also expects', async () => {
+  useProvider(null);
+  setHttpClient(fakeGateway);
+  process.env.TRC20_ADDRESS = WALLET;
+  try {
+    const a = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    const b = (await other.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    // Forced collision (as could exist in data saved by an older version).
+    await db.query('UPDATE orders SET crypto_amount = $1 WHERE order_number = $2', [a.cryptoPayment.amount, b.orderNumber]);
+    gateway.transfers = [{ transaction_id: hash('7'), to: WALLET, value: String(Math.round(a.cryptoPayment.amount * 1000) * 1000), block_timestamp: new Date(a.createdAt).getTime() + 1000, token_info: { address: USDT } }];
+    const res = await other.post(`/api/orders/${b.orderNumber}/crypto`).send({ txHash: hash('7') }).expect(200);
+    assert.equal(res.body.verified, false);
+    assert.equal(res.body.order.paymentStatus, 'unpaid');
+  } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
+});
