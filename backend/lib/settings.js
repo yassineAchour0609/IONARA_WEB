@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const vault = require('./vault');
 
 // Settings editable from the admin panel. Environment variables remain the fallback.
 const KEYS = {
@@ -30,7 +31,8 @@ async function load() {
   if (!db.isConnected()) return {};
   if (cache && cacheGeneration === db.getGeneration()) return cache;
   const { rows } = await db.query('SELECT key, value FROM settings');
-  cache = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  // Secret values (API keys, SMTP password) are stored encrypted, see lib/vault.js.
+  cache = Object.fromEntries(rows.map(r => [r.key, vault.decrypt(r.value, 'setting.' + r.key)]));
   cacheGeneration = db.getGeneration();
   return cache;
 }
@@ -49,9 +51,18 @@ async function set(name, value) {
   await db.query(
     `INSERT INTO settings (key, value) VALUES ($1, $2)
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-    [def.key, value],
+    [def.key, def.secret ? vault.encrypt(value, 'setting.' + def.key) : value],
   );
   cache = null;
+}
+
+// Secret settings saved before encryption was introduced are encrypted in place at startup.
+async function encryptLegacy() {
+  const secretKeys = Object.values(KEYS).filter(def => def.secret).map(def => def.key);
+  const { rows } = await db.query("SELECT key, value FROM settings WHERE key = ANY($1::text[]) AND value <> '' AND value NOT LIKE 'enc:v1:%'", [secretKeys]);
+  for (const row of rows) await db.query('UPDATE settings SET value = $2 WHERE key = $1', [row.key, vault.encrypt(row.value, 'setting.' + row.key)]);
+  if (rows.length) cache = null;
+  return rows.length;
 }
 
 // Admin view: plain values for public settings, only "is set" flags for secrets.
@@ -71,4 +82,4 @@ async function describe() {
   return result;
 }
 
-module.exports = { get, set, stored, describe, KEYS };
+module.exports = { get, set, stored, describe, encryptLegacy, KEYS };

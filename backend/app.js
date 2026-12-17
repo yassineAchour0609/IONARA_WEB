@@ -26,6 +26,12 @@ function allowedOrigins(list) {
 }
 const origins = allowedOrigins(process.env.CLIENT_URL || 'http://localhost:3000');
 app.disable('x-powered-by');
+// The API and the storefront listen on 127.0.0.1 only: every request comes through the storefront (and the
+// reverse proxy or tunnel in front of it), which add the visitor's address to X-Forwarded-For. Trusting the
+// loopback hops only gives each visitor their own rate limits, and a forged X-Forwarded-For is ignored.
+// TRUST_PROXY overrides this (Express "trust proxy" syntax) for another deployment layout.
+const trustProxy = (process.env.TRUST_PROXY || '').trim();
+app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy || 'loopback');
 app.use(cors({ origin: (requestOrigin, done) => done(null, !requestOrigin || origins.has(requestOrigin) ? requestOrigin || origin : false), credentials: true }));
 const smallJson = express.json({ limit: '32kb' });
 const imageJson = express.json({ limit: '6mb' });
@@ -40,10 +46,29 @@ function bodyParser(req) {
   return smallJson;
 }
 app.use((req, res, next) => bodyParser(req)(req, res, next));
+const production = process.env.NODE_ENV === 'production';
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin && !origins.has(req.headers.origin)) return res.status(403).json({ code: 'FORBIDDEN' });
+  // API answers are data, never pages: nothing in them may run, load or be framed.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  if (production) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+  next();
+});
+// Cross-site request forgery: a write must come from the shop itself. The session cookie is SameSite=Lax,
+// the Origin must be the shop's, a browser that says the request is cross-site is refused, and a body must
+// be JSON (an HTML form on another site cannot send JSON).
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+app.use('/api', (req, res, next) => {
+  if (SAFE_METHODS.includes(req.method)) return next();
+  if (req.headers.origin && !origins.has(req.headers.origin)) return res.status(403).json({ code: 'FORBIDDEN' });
+  if (req.headers['sec-fetch-site'] === 'cross-site') return res.status(403).json({ code: 'FORBIDDEN' });
+  const hasBody = Number(req.headers['content-length'] || 0) > 0 || req.headers['transfer-encoding'] !== undefined;
+  if (hasBody && !req.is('application/json')) return res.status(415).json({ code: 'INVALID_ORDER' });
   next();
 });
 app.get('/api/health', (req, res) => res.status(db.isConnected() ? 200 : 503).json({ status: db.isConnected() ? 'online' : 'unavailable', database: db.isConnected() ? 'connected' : 'disconnected', engine: db.getEngineName() }));

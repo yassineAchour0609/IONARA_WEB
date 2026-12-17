@@ -35,7 +35,7 @@ for (const directory of ['backend', 'frontend']) {
 const env = path.join(root, 'backend', '.env');
 if (!fs.existsSync(env)) {
   const template = fs.readFileSync(path.join(root, 'backend', '.env.example'), 'utf8');
-  fs.writeFileSync(env, template.replace('REPLACE_WITH_RANDOM_SECRET', randomBytes(48).toString('hex')), { mode: 0o600 });
+  fs.writeFileSync(env, template.replace('REPLACE_WITH_RANDOM_SECRET', randomBytes(48).toString('hex')).replace(/^DATA_ENCRYPTION_KEY=(?=\r?$)/m, 'DATA_ENCRYPTION_KEY=' + randomBytes(32).toString('hex')), { mode: 0o600 });
 } else {
   // Adds settings introduced by newer versions (empty) without touching existing values.
   const current = fs.readFileSync(env, 'utf8');

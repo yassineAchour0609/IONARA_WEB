@@ -13,6 +13,7 @@ const { extractText, analyze } = require('../lib/documentImport');
 const { coverSvg } = require('../lib/cover');
 const { requireAdmin } = require('../middleware/auth');
 const { ApiError, asyncRoute } = require('../lib/errors');
+const audit = require('../lib/audit');
 
 router.use(requireAdmin);
 
@@ -33,6 +34,7 @@ router.post('/products', asyncRoute(async (req, res) => {
   }
   const created = await Product.create(product);
   catalog.invalidate();
+  await audit.record(req, 'product.create', product.slug);
   res.status(201).json({ product: created });
 }));
 
@@ -69,12 +71,14 @@ router.put('/products/:slug', asyncRoute(async (req, res) => {
   if (product.position === undefined) product.position = existing.position;
   const updated = await Product.update(existing.slug, product);
   catalog.invalidate();
+  await audit.record(req, 'product.update', existing.slug);
   res.json({ product: updated });
 }));
 
 router.delete('/products/:slug', asyncRoute(async (req, res) => {
   if (!await Product.remove(req.params.slug)) throw new ApiError(404, 'NOT_FOUND');
   catalog.invalidate();
+  await audit.record(req, 'product.delete', req.params.slug);
   res.json({ success: true });
 }));
 
@@ -113,18 +117,30 @@ router.post('/accounts', asyncRoute(async (req, res) => {
   const entries = Array.isArray(req.body.accounts) ? req.body.accounts : [];
   if (!entries.length || entries.length > 500) throw new ApiError(400, 'INVALID_ACCOUNT');
   const added = await Account.addMany(productSlug, entries.map(accountFields));
+  await audit.record(req, 'accounts.add', productSlug, `${added} account(s)`);
   res.status(201).json({ added, stock: await Account.stock() });
+}));
+
+// Shows the passwords of one account. Every reveal is recorded in the audit log.
+router.post('/accounts/:id/reveal', asyncRoute(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new ApiError(404, 'NOT_FOUND');
+  const account = await Account.reveal(req.params.id);
+  if (!account) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'accounts.reveal', req.params.id, account.productSlug);
+  res.json({ secret: account.secret, emailPassword: account.emailPassword });
 }));
 
 router.put('/accounts/:id', asyncRoute(async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) throw new ApiError(404, 'NOT_FOUND');
   const account = await Account.update(req.params.id, accountFields(req.body));
   if (!account) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'accounts.update', req.params.id, account.productSlug);
   res.json({ account });
 }));
 
 router.delete('/accounts/:id', asyncRoute(async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || !await Account.remove(req.params.id)) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'accounts.delete', req.params.id);
   res.json({ success: true, stock: await Account.stock() });
 }));
 
@@ -139,6 +155,7 @@ router.patch('/users/:id', asyncRoute(async (req, res) => {
   if (req.params.id === String(req.user._id) && req.body.role !== 'admin') throw new ApiError(400, 'INVALID_ROLE');
   const user = await User.setRoleById(req.params.id, req.body.role);
   if (!user) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'user.role', user.email, req.body.role);
   res.json({ success: true });
 }));
 
@@ -172,6 +189,7 @@ router.put('/settings', asyncRoute(async (req, res) => {
     updates.push([name, value]);
   }
   for (const [name, value] of updates) await settings.set(name, value);
+  if (updates.length) await audit.record(req, 'settings.update', '', updates.map(([name]) => name).join(', '));
   res.json({ settings: await settings.describe() });
 }));
 
@@ -186,5 +204,8 @@ router.post('/settings/test-email', asyncRoute(async (req, res) => {
   }
   res.json({ success: true, to: req.user.email });
 }));
+
+// ---- Audit log ----
+router.get('/audit', asyncRoute(async (req, res) => res.json({ entries: await audit.list(300) })));
 
 module.exports = router;

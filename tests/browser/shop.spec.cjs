@@ -136,14 +136,31 @@ test('admin creates a product and stocks accounts, and the shop shows it without
   await expect(page.locator('.admin-table')).toContainText('Browser Test Game');
   await page.getByRole('tab',{name:'Accounts in stock'}).click();
   await page.getByRole('combobox',{name:'Product',exact:true}).selectOption('browser-test-game');
+  await page.locator('.admin-form').getByRole('tab').last().click();
   await page.locator('.admin-form textarea').fill('player1 | secret1\nplayer2:secret2');
   await page.getByRole('button',{name:'Add accounts (2)'}).click();
   await expect(page.locator('.admin-stock-summary')).toContainText('2 available');
+  // Passwords are not in the list: revealing one asks the server, and the reveal is in the audit log.
+  await expect(page.locator('.admin-table')).not.toContainText('secret1');
+  await page.locator('.admin-table').getByRole('button',{name:'••••••'}).last().click();
+  await expect(page.locator('.admin-table')).toContainText('secret1');
   await page.screenshot({path:'test-results/admin-accounts.png',fullPage:true});
+  await page.getByRole('tab',{name:'Security'}).click();
+  await expect(page.locator('.admin-table')).toContainText('accounts.reveal');
+  await expect(page.locator('.admin-table')).toContainText('accounts.add');
+  await page.screenshot({path:'test-results/admin-security.png',fullPage:true});
   await page.goto('/catalogue');
   await expect(page.getByRole('button',{name:'Add to cart: Browser Test Game',exact:true})).toBeVisible();
   await page.goto('/produit/browser-test-game');
   await expect(page.locator('h1').first()).toContainText('Browser Test Game');
+});
+test('pages are served with a Content Security Policy and anti-framing headers', async ({ page }) => {
+  const response = await page.goto('/');
+  const headers = response.headers();
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(headers['content-security-policy']).toContain("object-src 'none'");
+  expect(headers['x-frame-options']).toBe('DENY');
+  expect(headers['x-powered-by']).toBeUndefined();
 });
 test('catalogue mega menu opens on hover and keyboard, lists database categories and filters the catalog', async ({ page }) => {
   await page.goto('/');

@@ -688,7 +688,16 @@
     "admAccountsModeForm": "Formulaire",
     "admAccountsModeBulk": "Saisie en masse",
     "admAddAccountRow": "Ajouter un autre compte",
-    "admRemoveAccountRow": "Retirer ce compte"
+    "admRemoveAccountRow": "Retirer ce compte",
+    "admTabSecurity": "Sécurité",
+    "admAuditTitle": "Journal d'audit",
+    "admAuditEmpty": "Aucune action enregistrée pour l'instant.",
+    "admAuditWhen": "Date",
+    "admAuditWho": "Administrateur",
+    "admAuditAction": "Action",
+    "admAuditTarget": "Élément",
+    "admLogoutAll": "Déconnecter tous mes appareils",
+    "admLogoutAllHint": "Chaque mot de passe affiché, chaque modification du stock, des rôles, des réglages et des commandes est enregistré ici. En cas de doute, fermez toutes vos sessions."
   },
   "en": {
     "home": "Home",
@@ -1379,7 +1388,16 @@
     "admAccountsModeForm": "Form",
     "admAccountsModeBulk": "Bulk entry",
     "admAddAccountRow": "Add another account",
-    "admRemoveAccountRow": "Remove this account"
+    "admRemoveAccountRow": "Remove this account",
+    "admTabSecurity": "Security",
+    "admAuditTitle": "Audit log",
+    "admAuditEmpty": "No action recorded yet.",
+    "admAuditWhen": "Date",
+    "admAuditWho": "Administrator",
+    "admAuditAction": "Action",
+    "admAuditTarget": "Item",
+    "admLogoutAll": "Sign out all my devices",
+    "admLogoutAllHint": "Every password revealed and every change to stock, roles, settings and orders is recorded here. If in doubt, end all your sessions."
   },
   "ar": {
     "home": "الرئيسية",
@@ -2070,6 +2088,15 @@
     "admAccountsModeForm": "نموذج",
     "admAccountsModeBulk": "إدخال جماعي",
     "admAddAccountRow": "إضافة حساب آخر",
-    "admRemoveAccountRow": "إزالة هذا الحساب"
+    "admRemoveAccountRow": "إزالة هذا الحساب",
+    "admTabSecurity": "الأمان",
+    "admAuditTitle": "سجل التدقيق",
+    "admAuditEmpty": "لا توجد أي عملية مسجلة حتى الآن.",
+    "admAuditWhen": "التاريخ",
+    "admAuditWho": "المسؤول",
+    "admAuditAction": "العملية",
+    "admAuditTarget": "العنصر",
+    "admLogoutAll": "تسجيل الخروج من جميع أجهزتي",
+    "admLogoutAllHint": "يتم هنا تسجيل كل كلمة مرور معروضة وكل تعديل على المخزون والأدوار والإعدادات والطلبات. عند الشك، أغلق جميع جلساتك."
   }
 }

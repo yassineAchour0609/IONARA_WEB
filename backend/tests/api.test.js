@@ -175,7 +175,9 @@ test('Google sign-in creates, reuses and links accounts with a session cookie', 
     const bobUser = await User.findByEmail('bob@example.com');
     const linked = await request(app).post('/api/auth/google').send({ credential: 'bob' }).expect(200);
     assert.equal(linked.body.user.id, String(bobUser._id));
-    await request(app).post('/api/auth/login').send({ email: 'bob@example.com', password: 'password123' }).expect(200);
+    // Bob's address had never been proved: a password set by whoever created the account is removed when the
+    // real owner of the address signs in with Google (protects against accounts created in advance by an attacker).
+    await request(app).post('/api/auth/login').send({ email: 'bob@example.com', password: 'password123' }).expect(401);
     assert.equal(await User.count('gina@example.com'), 1);
   } finally { google.verifyGoogleCredential = original; }
 });

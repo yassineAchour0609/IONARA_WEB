@@ -22,6 +22,12 @@ const publicUser = user => ({
 });
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } });
 // Reset e-mails are expensive and can be abused for spam: few requests per address per hour.
+// Brute force on one account from many addresses: failed sign-ins are also counted per e-mail.
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-7', legacyHeaders: false,
+  keyGenerator: req => 'login:' + (typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 254) : ''),
+  message: { code: 'RATE_LIMITED' },
+});
 const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } });
 function passwordValue(value) {
   if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value) > 72) throw new ApiError(400, 'INVALID_CREDENTIALS');
@@ -63,21 +69,21 @@ router.post('/register', limiter, asyncRoute(async (req, res) => {
     }
   }
   const user = await User.create({ username, email, password, referredBy, loyaltyPoints: startPoints });
-  setSession(res, String(user._id));
+  setSession(res, user);
   res.status(201).json({ user: publicUser(await User.applyAdminList(user)) });
 }));
-router.post('/login', limiter, asyncRoute(async (req, res) => {
+router.post('/login', limiter, accountLimiter, asyncRoute(async (req, res) => {
   const { email, password } = credentials(req.body);
   await turnstile.verify(req);
   const user = await User.findByEmail(email);
   if (!user || !await User.matchPassword(user, password)) throw new ApiError(401, 'INVALID_CREDENTIALS');
-  setSession(res, String(user._id));
+  setSession(res, user);
   res.json({ user: publicUser(await User.applyAdminList(user)) });
 }));
 router.post('/google', limiter, asyncRoute(async (req, res) => {
   const { googleId, email, name } = await google.verifyGoogleCredential(req.body.credential);
   const { user, created } = await socialUser({ findById: User.findByGoogleId, link: User.setGoogleId, field: 'googleId', id: googleId, email, name });
-  setSession(res, String(user._id));
+  setSession(res, user);
   res.status(created ? 201 : 200).json({ user: publicUser(await User.applyAdminList(user)) });
 }));
 
@@ -108,7 +114,7 @@ router.get('/discord/callback', limiter, asyncRoute(async (req, res) => {
     const { discordId, email, name } = await discord.profileFromCode(req.query.code);
     const { user } = await socialUser({ findById: User.findByDiscordId, link: User.setDiscordId, field: 'discordId', id: discordId, email, name });
     await User.applyAdminList(user);
-    setSession(res, String(user._id));
+    setSession(res, user);
     backToShop(res, { auth: 'discord' }, returnTo);
   } catch (err) {
     backToShop(res, { auth_error: err instanceof ApiError ? err.code : 'DISCORD_AUTH_FAILED' }, returnTo);
@@ -139,12 +145,18 @@ router.post('/reset', limiter, asyncRoute(async (req, res) => {
   if (!token) throw new ApiError(400, 'RESET_INVALID');
   const { rows } = await db.query('UPDATE password_resets SET used_at = NOW() WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id', [hashToken(token)]);
   if (!rows[0]) throw new ApiError(400, 'RESET_INVALID');
-  const user = await User.setPassword(rows[0].user_id, password);
+  const user = await User.setPassword(rows[0].user_id, password, { verifiedEmail: true });
   if (!user) throw new ApiError(400, 'RESET_INVALID');
   await db.query('DELETE FROM password_resets WHERE user_id = $1', [user._id]);
-  setSession(res, String(user._id));
+  setSession(res, user);
   res.json({ user: publicUser(await User.applyAdminList(user)) });
 }));
 router.post('/logout', (req, res) => { res.clearCookie('ionara_session', { ...cookieOptions, maxAge: undefined }); res.json({ success: true }); });
+// Ends the sessions of this account on every device (lost phone, shared computer).
+router.post('/logout-all', protect, asyncRoute(async (req, res) => {
+  await User.endSessions(req.user._id);
+  res.clearCookie('ionara_session', { ...cookieOptions, maxAge: undefined });
+  res.json({ success: true });
+}));
 router.get('/me', protect, (req, res) => res.json({ user: publicUser(req.user) }));
 module.exports = router;

@@ -16,6 +16,7 @@ before(async () => {
   await db.connectDB('pglite://memory');
   admin = request.agent(app);
   await admin.post('/api/auth/register').send({ username: 'Boss', email: 'boss@example.com', password: 'password123' }).expect(201);
+  await require('./setup').proveEmail('boss@example.com');
 });
 after(() => db.closeDB());
 

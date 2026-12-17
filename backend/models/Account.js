@@ -1,20 +1,30 @@
 const { randomUUID } = require('crypto');
 const db = require('../config/db');
+const vault = require('../lib/vault');
+
+// Every credential field is encrypted at rest (AES-256-GCM, see lib/vault.js).
+const FIELDS = { login: 'login', secret: 'secret', email: 'email', emailPassword: 'email_password', notes: 'notes' };
+const seal = (field, value) => vault.encrypt(value || '', 'account.' + field);
+const open = (field, value) => vault.decrypt(value || '', 'account.' + field) || '';
+const decrypted = row => Object.fromEntries(Object.entries(FIELDS).map(([field, column]) => [field, open(field, row[column])]));
+const sealed = fields => Object.keys(FIELDS).map(field => seal(field, fields[field]));
 
 function fromRow(row) {
   return {
     id: row.id,
     productSlug: row.product_slug,
-    login: row.login,
-    secret: row.secret,
-    email: row.email || '',
-    emailPassword: row.email_password || '',
-    notes: row.notes,
+    ...decrypted(row),
     status: row.status,
     orderNumber: row.order_number || null,
     createdAt: row.created_at,
     deliveredAt: row.delivered_at || null,
   };
+}
+
+// Admin list: passwords are never sent in bulk. The admin reveals one account at a time (and it is logged).
+function masked(account) {
+  const { secret, emailPassword, ...rest } = account;
+  return { ...rest, secret: '', emailPassword: '', hasSecret: Boolean(secret), hasEmailPassword: Boolean(emailPassword) };
 }
 
 async function list({ productSlug, status } = {}) {
@@ -26,7 +36,13 @@ async function list({ productSlug, status } = {}) {
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY a.status, a.created_at DESC LIMIT 500`,
     params,
   );
-  return rows.map(fromRow);
+  return rows.map(row => masked(fromRow(row)));
+}
+
+// One account with its passwords in clear, for the admin who asked to see it.
+async function reveal(id) {
+  const { rows } = await db.query('SELECT a.*, o.order_number FROM product_accounts a LEFT JOIN orders o ON o.id = a.order_id WHERE a.id = $1', [id]);
+  return rows[0] ? fromRow(rows[0]) : null;
 }
 
 // Available / delivered counts per product.
@@ -43,7 +59,7 @@ async function addMany(productSlug, entries) {
     for (const e of entries) {
       await tx.query(
         'INSERT INTO product_accounts (id, product_slug, login, secret, email, email_password, notes) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-        [randomUUID(), productSlug, e.login, e.secret, e.email, e.emailPassword, e.notes],
+        [randomUUID(), productSlug, ...sealed(e)],
       );
     }
     return entries.length;
@@ -53,9 +69,9 @@ async function addMany(productSlug, entries) {
 async function update(id, fields) {
   const { rows } = await db.query(
     `UPDATE product_accounts SET login = $2, secret = $3, email = $4, email_password = $5, notes = $6 WHERE id = $1 AND status = 'available' RETURNING *`,
-    [id, fields.login, fields.secret, fields.email, fields.emailPassword, fields.notes],
+    [id, ...sealed(fields)],
   );
-  return rows[0] ? fromRow(rows[0]) : null;
+  return rows[0] ? masked(fromRow(rows[0])) : null;
 }
 
 async function remove(id) {
@@ -71,8 +87,18 @@ async function forOrders(orderIds) {
     [orderIds],
   );
   const map = {};
-  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, login: row.login, secret: row.secret, email: row.email || '', emailPassword: row.email_password || '', notes: row.notes });
+  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, ...decrypted(row) });
   return map;
+}
+
+// Accounts saved before encryption was introduced are encrypted in place at startup.
+async function encryptLegacy() {
+  const plainCheck = Object.values(FIELDS).map(c => `(${c} <> '' AND ${c} NOT LIKE 'enc:v1:%')`).join(' OR ');
+  const { rows } = await db.query(`SELECT * FROM product_accounts WHERE ${plainCheck}`);
+  for (const row of rows) {
+    await db.query('UPDATE product_accounts SET login = $2, secret = $3, email = $4, email_password = $5, notes = $6 WHERE id = $1', [row.id, ...sealed(decrypted(row))]);
+  }
+  return rows.length;
 }
 
 // Gives the order one available account per purchased unit, for products that have accounts in stock.
@@ -108,4 +134,4 @@ async function assignToOrder(order) {
   });
 }
 
-module.exports = { list, stock, addMany, update, remove, forOrders, assignToOrder };
+module.exports = { list, reveal, stock, addMany, update, remove, forOrders, assignToOrder, encryptLegacy };

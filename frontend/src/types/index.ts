@@ -138,6 +138,9 @@ export interface StockAccount {
   secret: string;
   email: string;
   emailPassword: string;
+  // The admin list never carries passwords: these say whether there is one to reveal.
+  hasSecret?: boolean;
+  hasEmailPassword?: boolean;
   notes: string;
   status: 'available' | 'delivered';
   orderNumber: string | null;

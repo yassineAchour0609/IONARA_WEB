@@ -68,6 +68,14 @@ The destructive public product-seed endpoint has been removed.
 Frontend calls use /api with a server-side proxy. Set API_URL in frontend/.env.local if the API runs elsewhere.
 Promo codes: IONARA10 and GAMER10 (10%), VIP20 (20%), validated again by the API.
 
+## Security
+
+- **Encryption at rest**: stock account logins, passwords, linked e-mails and their passwords, and secret settings (API keys, SMTP password) are stored encrypted with AES-256-GCM. The key is `DATA_ENCRYPTION_KEY` in `backend/.env`, created at first start. **Back up `backend/.env` together with `backend/data`**: without the key the encrypted data cannot be read. Values saved before this version are encrypted automatically at startup.
+- **Admin access**: `ADMIN_EMAILS` only promotes an address that has been proved (Google or Discord sign-in, or a password reset link). Existing admins keep their role. `npm run make-admin -- email` still works.
+- **Sessions**: a password reset, the removal of the admin role or "Sign out all my devices" (admin, Security tab) ends every open session of the account.
+- **Admin audit log**: every revealed password and every change to stock, roles, settings, products and orders is recorded (admin, Security tab). Passwords are never sent in the stock list: each one is revealed on demand.
+- **Requests**: per-visitor and per-account rate limits on sign-in, cross-site writes refused (Origin, Sec-Fetch-Site, JSON only), strict security headers (CSP, anti-framing, HSTS in production). `TRUST_PROXY` adjusts which proxies are trusted for the visitor address (default: loopback).
+
 ## Verification
 ```powershell
 npm test
