@@ -172,7 +172,7 @@ async function confirmedItems() {
 async function userBoughtProduct(userId, slug) {
   const { rows } = await db.query(
     `SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
-     WHERE o.user_id = $1 AND (oi.product_id = $2 OR oi.product_id LIKE $3) LIMIT 1`,
+     WHERE o.user_id = $1 AND (o.payment_status = 'paid' OR o.status = 'delivered') AND (oi.product_id = $2 OR oi.product_id LIKE $3) LIMIT 1`,
     [userId, slug, slug.replace(/[\\%_]/g, '\\$&') + ':%'],
   );
   return rows.length > 0;

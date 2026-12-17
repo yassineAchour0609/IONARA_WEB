@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Rubik, Nunito_Sans, IBM_Plex_Sans_Arabic, Chakra_Petch } from 'next/font/google';
 import './globals.css';
 import '../styles/shell.css';
@@ -30,10 +30,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = validLocale((await cookies()).get('ionara_locale')?.value);
   const catalog = await fetchCatalog();
+  // Nonce of the page's Content Security Policy (src/proxy.ts): without it the browser refuses this inline script.
+  const nonce = (await headers()).get('x-nonce') || undefined;
   // The intro script runs before the page paints and hides the opening screen after the first visit
   // of the session; it sets a class on <html>, hence suppressHydrationWarning there.
   return <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-scroll-behavior="smooth" className={`${heading.variable} ${body.variable} ${display.variable} ${arabic.variable}`} suppressHydrationWarning>
-    <head><script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} /></head>
+    <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} /></head>
     <body>
       <SiteLoader />
       <ShopProvider locale={locale} initialCatalog={catalog}><ShopShell>{children}</ShopShell></ShopProvider>

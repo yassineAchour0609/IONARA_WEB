@@ -43,3 +43,5 @@ playwright-report/
 
 # Local embedded PostgreSQL data
 backend/data/
+# Copies and corrupted copies of the database (backend/data_backup_*, backend/data_corrupted_*)
+backend/data*/

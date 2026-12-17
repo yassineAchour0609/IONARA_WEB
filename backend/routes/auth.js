@@ -59,15 +59,10 @@ router.post('/register', limiter, asyncRoute(async (req, res) => {
   const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   if (username.length < 3 || username.length > 60) throw new ApiError(400, 'INVALID_NAME');
   if (await User.findByEmail(email)) throw new ApiError(409, 'EMAIL_EXISTS');
-  const referredBy = typeof req.body.referredBy === 'string' ? req.body.referredBy.trim().toUpperCase().slice(0, 24) : '';
-  let startPoints = 25;
-  if (referredBy) {
-    const referrer = await User.findByReferralCode(referredBy);
-    if (referrer) {
-      startPoints = 50;
-      await User.addPoints(referrer._id, 30);
-    }
-  }
+  const code = typeof req.body.referredBy === 'string' ? req.body.referredBy.trim().toUpperCase().slice(0, 24) : '';
+  // Only an existing code is kept. The referrer is rewarded when this customer's first order is paid (lib/loyalty.js).
+  const referredBy = code && await User.findByReferralCode(code) ? code : '';
+  const startPoints = referredBy ? 50 : 25;
   const user = await User.create({ username, email, password, referredBy, loyaltyPoints: startPoints });
   setSession(res, user);
   res.status(201).json({ user: publicUser(await User.applyAdminList(user)) });

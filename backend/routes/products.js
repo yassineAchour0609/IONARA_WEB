@@ -8,6 +8,9 @@ const { protect } = require('../middleware/auth');
 const { ApiError, asyncRoute } = require('../lib/errors');
 
 const { coverSvg } = require('../lib/cover');
+const { rateLimit } = require('express-rate-limit');
+// Reviews: a few per hour per visitor (and one per account and product, see models/Review.js).
+const reviewLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } });
 const Product = require('../models/Product');
 
 // Public view of a product: the full game list is served on its own (GET /:slug/library) to keep the
@@ -86,7 +89,7 @@ router.get('/:slug/reviews', asyncRoute(async (req, res) => {
   });
 }));
 
-router.post('/:slug/reviews', protect, asyncRoute(async (req, res) => {
+router.post('/:slug/reviews', reviewLimiter, protect, asyncRoute(async (req, res) => {
   const product = await getProduct(req.params.slug);
   if (!product) throw new ApiError(404, 'NOT_FOUND');
   const rating = Number(req.body.rating);

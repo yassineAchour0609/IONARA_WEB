@@ -67,7 +67,7 @@ router.post('/', asyncRoute(async (req, res) => {
   const isGift = Boolean(req.body.isGift);
   const giftRecipientName = isGift && typeof req.body.giftRecipientName === 'string' ? req.body.giftRecipientName.trim().slice(0, 100) : '';
   const giftMessage = isGift && typeof req.body.giftMessage === 'string' ? req.body.giftMessage.trim().slice(0, 240) : '';
-  const pricing = await quoteOrder(items, currency, promoCode);
+  const pricing = await quoteOrder(items, currency, promoCode, req.user._id);
   const values = {
     ...pricing,
     orderNumber: 'ION-' + randomUUID(),
@@ -162,8 +162,11 @@ router.post('/:orderNumber/crypto/renew', asyncRoute(async (req, res) => {
 }));
 
 // USDT (TRC20) fallback: the customer submits the transaction hash and the API checks it on the TRON blockchain.
-// Paid only when a confirmed USDT transfer of at least the order total reached the shop's wallet
-// after the order was created, and the hash has not already paid another order.
+// TRON transfers are public, so a hash alone proves nothing about who paid. The order is paid only when a
+// confirmed USDT transfer of exactly its unique amount (total + a few thousandths, reserved for this order)
+// reached the shop's wallet at most 2 minutes before the order was created, and the hash has not paid another
+// order. Nothing is saved before that check passes, so pasting someone else's hash cannot block their order.
+const microUsdt = amount => BigInt(Math.round(Number(amount) * 1000)) * 1000n;
 router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {
   const order = await Order.findByNumber(...ownerFilter(req));
   if (!order) throw new ApiError(404, 'NOT_FOUND');
@@ -172,37 +175,40 @@ router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {
   if (order.status === 'cancelled') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const txHash = trc20.normalizeTxHash(req.body.txHash);
   if (!trc20.isTxHash(txHash)) throw new ApiError(400, 'INVALID_TX_HASH');
-  const { address } = order.cryptoPayment;
+  const { address, amount } = order.cryptoPayment;
   if (!trc20.isTronAddress(address)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
-  let saved;
-  try {
-    saved = await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { onlineReference: txHash, paymentProof: txHash, onlineStatus: 'submitted' });
-  } catch (error) {
-    if (Order.isUniqueViolation(error)) throw new ApiError(409, 'TX_ALREADY_USED');
-    throw error;
-  }
-  if (!saved) return res.json({ order: await Order.findById(order._id), verified: false });
+  const usedBy = await Order.findByOnlineReference('usdt_trc20', txHash);
+  if (usedBy && String(usedBy._id) !== String(order._id)) throw new ApiError(409, 'TX_ALREADY_USED');
   let transfer;
   try {
     transfer = await trc20.findUsdtTransfer({
       address, txHash, apiKey: await settings.get('trongridApiKey'),
-      sinceMs: new Date(order.createdAt).getTime() - 10 * 60 * 1000,
+      sinceMs: new Date(order.createdAt).getTime() - 2 * 60 * 1000,
     });
   } catch (error) {
     console.error(`[payments] TronGrid check failed for ${order.orderNumber}: ${error.message}`);
     throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
   }
-  if (!transfer.found) return res.json({ order: saved, verified: false });
-  if (transfer.value < trc20.toMicroUsdt(order.total)) {
-    console.error(`[payments] TRC20 amount too low on ${order.orderNumber}: ${transfer.value} micro-USDT`);
-    await Order.updateById(order._id, { onlineStatus: 'amount_mismatch' });
+  if (!transfer.found) {
+    const updated = await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { onlineStatus: 'submitted' });
+    return res.json({ order: updated || await Order.findById(order._id), verified: false });
+  }
+  if (transfer.value !== microUsdt(amount)) {
+    console.error(`[payments] TRC20 amount mismatch on ${order.orderNumber}: ${transfer.value} micro-USDT, expected ${microUsdt(amount)}`);
+    await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { onlineStatus: 'amount_mismatch' });
     return res.json({ order: await Order.findById(order._id), verified: false });
   }
-  const paid = await Order.updateWhere(
-    'id = $1 AND payment_status = \'unpaid\' AND online_reference = $2',
-    [order._id, txHash],
-    { paymentStatus: 'paid', status: order.status === 'pending_confirmation' ? 'processing' : order.status, onlineStatus: 'paid', onlinePaidAt: new Date() },
-  );
+  let paid;
+  try {
+    paid = await Order.updateWhere(
+      'id = $1 AND payment_status = \'unpaid\'',
+      [order._id],
+      { onlineReference: txHash, paymentProof: txHash, paymentStatus: 'paid', status: order.status === 'pending_confirmation' ? 'processing' : order.status, onlineStatus: 'paid', onlinePaidAt: new Date() },
+    );
+  } catch (error) {
+    if (Order.isUniqueViolation(error)) throw new ApiError(409, 'TX_ALREADY_USED');
+    throw error;
+  }
   if (paid) {
     const points = await awardOrderPoints(paid);
     if (points) await Order.updateById(paid._id, { pointsAwarded: points });

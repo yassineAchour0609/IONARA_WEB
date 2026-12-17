@@ -183,7 +183,9 @@ test('USDT TRC20: priced in USD, verified on-chain, one transaction pays one ord
     const order = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
     assert.equal(order.cryptoPayment.address, WALLET);
     assert.equal(order.cryptoPayment.status, 'awaiting');
-    const micro = String(Math.round(order.total * 100) * 10000);
+    // The order must be paid with its own unique amount (total + a few thousandths), to the micro-USDT.
+    const micro = String(Math.round(order.cryptoPayment.amount * 1000) * 1000);
+    assert.ok(order.cryptoPayment.amount > order.total);
     const since = new Date(order.createdAt).getTime();
     await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: 'nope' }).expect(400);
     await other.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash('a') }).expect(404);
@@ -205,7 +207,12 @@ test('USDT TRC20: priced in USD, verified on-chain, one transaction pays one ord
     }
     res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash('d') }).expect(200);
     assert.equal(res.body.order.cryptoPayment.status, 'amount_mismatch');
-    // A real transfer of the full amount marks the order paid.
+    // The order total without the unique part is not this order's payment (it may be another customer's).
+    gateway.transfers = [{ transaction_id: hash('f'), to: WALLET, value: String(Math.round(order.total * 100) * 10000), block_timestamp: since + 1000, token_info: { address: USDT } }];
+    res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: hash('f') }).expect(200);
+    assert.equal(res.body.order.cryptoPayment.status, 'amount_mismatch');
+    assert.equal(res.body.order.cryptoPayment.txHash, undefined, 'a rejected hash is not kept on the order');
+    // A real transfer of the exact amount marks the order paid.
     gateway.transfers = [{ transaction_id: hash('e'), to: WALLET, value: micro, block_timestamp: since + 5000, token_info: { address: USDT } }];
     res = await sami.post(`/api/orders/${order.orderNumber}/crypto`).send({ txHash: '0x' + hash('e').toUpperCase() }).expect(200);
     assert.equal(res.body.verified, true);
@@ -216,6 +223,33 @@ test('USDT TRC20: priced in USD, verified on-chain, one transaction pays one ord
     const second = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
     res = await sami.post(`/api/orders/${second.orderNumber}/crypto`).send({ txHash: hash('e') }).expect(409);
     assert.equal(res.body.code, 'TX_ALREADY_USED');
+  } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
+});
+
+test('USDT TRC20: a customer cannot claim or block another customer\'s payment with its public transaction ID', async () => {
+  useProvider(null);
+  setHttpClient(fakeGateway);
+  process.env.TRC20_ADDRESS = WALLET;
+  try {
+    const victimOrder = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    const attackerOrder = (await other.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    assert.notEqual(victimOrder.cryptoPayment.amount, attackerOrder.cryptoPayment.amount);
+    // The victim pays their exact amount; the attacker sees the transfer on-chain and pastes its hash first.
+    const since = new Date(victimOrder.createdAt).getTime();
+    gateway.transfers = [{ transaction_id: hash('9'), to: WALLET, value: String(Math.round(victimOrder.cryptoPayment.amount * 1000) * 1000), block_timestamp: since + 1000, token_info: { address: USDT } }];
+    let res = await other.post(`/api/orders/${attackerOrder.orderNumber}/crypto`).send({ txHash: hash('9') }).expect(200);
+    assert.equal(res.body.verified, false);
+    assert.equal(res.body.order.paymentStatus, 'unpaid');
+    assert.equal(res.body.order.cryptoPayment.txHash, undefined);
+    // The victim's order is still paid by that transaction.
+    res = await sami.post(`/api/orders/${victimOrder.orderNumber}/crypto`).send({ txHash: hash('9') }).expect(200);
+    assert.equal(res.body.verified, true);
+    assert.equal(res.body.order.paymentStatus, 'paid');
+    // A transfer sent well before the order existed is not accepted either.
+    const late = (await other.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(201)).body.order;
+    gateway.transfers = [{ transaction_id: hash('8'), to: WALLET, value: String(Math.round(late.cryptoPayment.amount * 1000) * 1000), block_timestamp: new Date(late.createdAt).getTime() - 5 * 60 * 1000, token_info: { address: USDT } }];
+    res = await other.post(`/api/orders/${late.orderNumber}/crypto`).send({ txHash: hash('8') }).expect(200);
+    assert.equal(res.body.order.paymentStatus, 'unpaid');
   } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
 });
 

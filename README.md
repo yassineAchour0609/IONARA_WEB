@@ -74,6 +74,9 @@ Promo codes: IONARA10 and GAMER10 (10%), VIP20 (20%), validated again by the API
 - **Admin access**: `ADMIN_EMAILS` only promotes an address that has been proved (Google or Discord sign-in, or a password reset link). Existing admins keep their role. `npm run make-admin -- email` still works.
 - **Sessions**: a password reset, the removal of the admin role or "Sign out all my devices" (admin, Security tab) ends every open session of the account.
 - **Admin audit log**: every revealed password and every change to stock, roles, settings, products and orders is recorded (admin, Security tab). Passwords are never sent in the stock list: each one is revealed on demand.
+- **USDT payments**: a pasted transaction ID pays an order only if the transfer is exactly that order's unique amount and was sent at most 2 minutes before the order; a rejected ID is not kept, so nobody can claim or block another customer's payment.
+- **Promotions and reviews**: referral codes must belong to another existing account; the referrer is rewarded at the new customer's first paid order. One review per account and product, rate limited; the "verified purchase" badge needs a paid order.
+- **Content Security Policy**: every page gets a fresh nonce (`frontend/src/proxy.ts`); inline scripts without it are refused.
 - **Requests**: per-visitor and per-account rate limits on sign-in, cross-site writes refused (Origin, Sec-Fetch-Site, JSON only), strict security headers (CSP, anti-framing, HSTS in production). `TRUST_PROXY` adjusts which proxies are trusted for the visitor address (default: loopback).
 
 ## Verification

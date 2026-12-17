@@ -154,3 +154,50 @@ test('API answers carry strict security headers', async () => {
   assert.equal(res.headers['cache-control'], 'no-store');
   assert.equal(res.headers['x-powered-by'], undefined);
 });
+
+test('referral codes: a made-up code or the buyer\'s own code gives no discount; a real code of another account does', async () => {
+  const order = code => ({ customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(), items: [{ slug: product.slug, quantity: 1 }], promoCode: code });
+  await customer.post('/api/orders').send(order('ION-FAKE-1234')).expect(400).expect(r => assert.equal(r.body.code, 'INVALID_PROMO'));
+  const own = (await customer.get('/api/auth/me').expect(200)).body.user.referralCode;
+  await customer.post('/api/orders').send(order(own)).expect(400).expect(r => assert.equal(r.body.code, 'INVALID_PROMO'));
+  const friend = (await admin.get('/api/auth/me').expect(200)).body.user.referralCode;
+  const ok = (await customer.post('/api/orders').send(order(friend)).expect(201)).body.order;
+  assert.equal(ok.discount, 0.5);
+});
+
+test('reviews: one per account and product, and the "verified purchase" badge needs a paid order', async () => {
+  const buyer = request.agent(app);
+  await buyer.post('/api/auth/register').send({ username: 'Reviewer', email: 'reviewer@example.com', password: 'password123' }).expect(201);
+  // An unpaid order does not earn the badge.
+  await buyer.post('/api/orders').send({ customer: { name: 'Rev', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(), items: [{ slug: product.slug, quantity: 1 }] }).expect(201);
+  const first = (await buyer.post(`/api/products/${product.slug}/reviews`).send({ rating: 1, comment: 'First review' }).expect(201)).body;
+  assert.equal(first.review.verifiedPurchase, false);
+  await buyer.post(`/api/products/${product.slug}/reviews`).send({ rating: 2, comment: 'Second review' }).expect(201);
+  const mine = (await request(app).get(`/api/products/${product.slug}/reviews`).expect(200)).body.reviews.filter(r => r.authorName === 'Reviewer');
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].comment, 'Second review');
+});
+
+test('reviews are rate limited per visitor', async () => {
+  const spammer = request.agent(app);
+  await spammer.post('/api/auth/register').set('X-Forwarded-For', '203.0.113.7').send({ username: 'Spammer', email: 'spam@example.com', password: 'password123' }).expect(201);
+  let last;
+  for (let i = 0; i < 11; i++) last = await spammer.post(`/api/products/${product.slug}/reviews`).set('X-Forwarded-For', '203.0.113.7').send({ rating: 5, comment: 'Spam ' + i });
+  assert.equal(last.status, 429);
+});
+
+test('referral points go to the referrer only when the new customer\'s first order is paid', async () => {
+  const points = async agent => (await agent.get('/api/auth/me').expect(200)).body.user.loyaltyPoints;
+  const code = (await customer.get('/api/auth/me').expect(200)).body.user.referralCode;
+  const before = await points(customer);
+  const newcomer = request.agent(app);
+  await newcomer.post('/api/auth/register').send({ username: 'Newcomer', email: 'newcomer@example.com', password: 'password123', referredBy: code }).expect(201);
+  assert.equal(await points(newcomer), 50);
+  assert.equal(await points(customer), before, 'no points for a sign-up alone');
+  const order = (await newcomer.post('/api/orders').send({ customer: { name: 'New', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(), items: [{ slug: product.slug, quantity: 1 }] }).expect(201)).body.order;
+  await admin.patch('/api/orders/' + order.orderNumber).send({ paymentStatus: 'paid' }).expect(200);
+  assert.equal(await points(customer), before + 30);
+  const second = (await newcomer.post('/api/orders').send({ customer: { name: 'New', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(), items: [{ slug: product.slug, quantity: 1 }] }).expect(201)).body.order;
+  await admin.patch('/api/orders/' + second.orderNumber).send({ paymentStatus: 'paid' }).expect(200);
+  assert.equal(await points(customer), before + 30, 'rewarded once');
+});

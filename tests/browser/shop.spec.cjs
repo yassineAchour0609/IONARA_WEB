@@ -159,6 +159,10 @@ test('pages are served with a Content Security Policy and anti-framing headers',
   const headers = response.headers();
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
   expect(headers['content-security-policy']).toContain("object-src 'none'");
+  // Scripts run only with this page's nonce: no 'unsafe-inline'.
+  const scriptSrc = headers['content-security-policy'].split(';').find(d => d.trim().startsWith('script-src'));
+  expect(scriptSrc).toMatch(/'nonce-[A-Za-z0-9+/=]{16,}'/);
+  expect(scriptSrc).not.toContain("'unsafe-inline'");
   expect(headers['x-frame-options']).toBe('DENY');
   expect(headers['x-powered-by']).toBeUndefined();
 });
