@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const { randomBytes, randomUUID } = require('crypto');
 const db = require('../config/db');
 
-const COLUMNS = 'id, username, email, password_hash, google_id, discord_id, phone, role, loyalty_points, referral_code, referred_by, created_at';
+const COLUMNS = 'id, username, email, password_hash, google_id, discord_id, phone, role, loyalty_points, referral_code, referred_by, session_version, email_verified, created_at';
 
 function fromRow(row) {
   if (!row) return null;
@@ -19,6 +19,8 @@ function fromRow(row) {
     loyaltyPoints: Number(row.loyalty_points),
     referralCode: row.referral_code || '',
     referredBy: row.referred_by || '',
+    sessionVersion: Number(row.session_version || 0),
+    emailVerified: row.email_verified === true,
     createdAt: row.created_at,
   };
 }
@@ -39,12 +41,19 @@ const findByGoogleId = googleId => one(`SELECT ${COLUMNS} FROM users WHERE googl
 const findByDiscordId = discordId => one(`SELECT ${COLUMNS} FROM users WHERE discord_id = $1`, [discordId]);
 const findByReferralCode = code => one(`SELECT ${COLUMNS} FROM users WHERE referral_code = $1`, [code]);
 
+// bcrypt cost 12: about 4 times slower to brute force than the former cost 10. Old hashes keep working.
+const BCRYPT_COST = 12;
+// Compared against when the account does not exist, so the response time does not reveal registered e-mails.
+const DUMMY_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), BCRYPT_COST);
+
 async function create({ username, email, password, googleId = null, discordId = null, referredBy = '', loyaltyPoints = 25, phone = '' }) {
-  const passwordHash = password ? await bcrypt.hash(password, 10) : null;
+  const passwordHash = password ? await bcrypt.hash(password, BCRYPT_COST) : null;
+  // Google and Discord only hand over verified addresses; a password sign-up has not proved its address yet.
+  const verified = Boolean(googleId || discordId);
   return one(
-    `INSERT INTO users (id, username, email, password_hash, google_id, discord_id, phone, loyalty_points, referral_code, referred_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${COLUMNS}`,
-    [randomUUID(), username.trim(), email.trim().toLowerCase(), passwordHash, googleId, discordId, phone, loyaltyPoints, makeReferralCode(username), referredBy],
+    `INSERT INTO users (id, username, email, password_hash, google_id, discord_id, phone, loyalty_points, referral_code, referred_by, email_verified)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${COLUMNS}`,
+    [randomUUID(), username.trim(), email.trim().toLowerCase(), passwordHash, googleId, discordId, phone, loyaltyPoints, makeReferralCode(username), referredBy, verified],
   );
 }
 
@@ -52,19 +61,38 @@ async function addPoints(id, points) {
   await db.query('UPDATE users SET loyalty_points = loyalty_points + $2, updated_at = NOW() WHERE id = $1', [id, points]);
 }
 
-const setGoogleId = (id, googleId) => one(`UPDATE users SET google_id = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, googleId]);
-const setDiscordId = (id, discordId) => one(`UPDATE users SET discord_id = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, discordId]);
-async function setPassword(id, password) {
-  return one(`UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, await bcrypt.hash(password, 10)]);
+// Linking Google / Discord proves the address. If it had never been proved, a password set by someone else
+// (account created in advance by an attacker with the victim's e-mail) is removed and its sessions are ended.
+function linkSocial(column) {
+  return (id, socialId) => one(
+    `UPDATE users SET ${column} = $2,
+       password_hash = CASE WHEN email_verified THEN password_hash ELSE NULL END,
+       session_version = CASE WHEN email_verified THEN session_version ELSE session_version + 1 END,
+       email_verified = TRUE, updated_at = NOW()
+     WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, socialId],
+  );
 }
+const setGoogleId = linkSocial('google_id');
+const setDiscordId = linkSocial('discord_id');
+// A new password ends every open session; a reset link received by e-mail also proves the address.
+async function setPassword(id, password, { verifiedEmail = false } = {}) {
+  return one(
+    `UPDATE users SET password_hash = $2, session_version = session_version + 1, email_verified = email_verified OR $3, updated_at = NOW()
+     WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, await bcrypt.hash(password, BCRYPT_COST), verifiedEmail],
+  );
+}
+const endSessions = id => one(`UPDATE users SET session_version = session_version + 1, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id]);
 const setRole = (email, role) => one(`UPDATE users SET role = $2, updated_at = NOW() WHERE email = $1 RETURNING ${COLUMNS}`, [String(email).toLowerCase(), role]);
 
-// Emails listed in ADMIN_EMAILS (comma separated) are promoted to admin when they sign in.
+// Emails listed in ADMIN_EMAILS (comma separated) are promoted to admin when they sign in, once the address is
+// proved (Google, Discord or a password reset link). Otherwise anyone could sign up first with the admin e-mail.
 function adminEmails() {
   return (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
 }
 async function applyAdminList(user) {
-  if (user && user.role !== 'admin' && adminEmails().includes(user.email)) return setRole(user.email, 'admin');
+  if (user && user.role !== 'admin' && user.emailVerified && adminEmails().includes(user.email)) return setRole(user.email, 'admin');
   return user;
 }
 
@@ -81,7 +109,14 @@ async function listForAdmin(search = '') {
     loyaltyPoints: Number(r.loyalty_points), orderCount: Number(r.order_count), createdAt: r.created_at,
   }));
 }
-const setRoleById = (id, role) => one(`UPDATE users SET role = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, role]);
+// Removing the admin role ends the account's open sessions, so a removed admin loses access at once.
+const setRoleById = (id, role) => one(
+  `UPDATE users SET role = $2::varchar,
+     session_version = CASE WHEN role = 'admin' AND $2::varchar <> 'admin' THEN session_version + 1 ELSE session_version END,
+     updated_at = NOW()
+   WHERE id = $1 RETURNING ${COLUMNS}`,
+  [id, role],
+);
 
 async function count(email) {
   const { rows } = email
@@ -91,8 +126,8 @@ async function count(email) {
 }
 
 async function matchPassword(user, enteredPassword) {
-  if (!user?.password) return false;
+  if (!user?.password) { await bcrypt.compare(enteredPassword, DUMMY_HASH); return false; }
   return bcrypt.compare(enteredPassword, user.password);
 }
 
-module.exports = { applyAdminList, listForAdmin, setRoleById, findById, findByEmail, findByGoogleId, findByDiscordId, findByReferralCode, create, addPoints, setGoogleId, setDiscordId, setPassword, setRole, count, matchPassword };
+module.exports = { applyAdminList, listForAdmin, setRoleById, findById, findByEmail, findByGoogleId, findByDiscordId, findByReferralCode, create, addPoints, setGoogleId, setDiscordId, setPassword, endSessions, setRole, count, matchPassword };

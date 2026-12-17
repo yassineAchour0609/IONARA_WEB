@@ -144,3 +144,28 @@ CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets (user_id)
 -- Automatic USDT detection: each TRC20 order gets a unique amount (total + a few thousandths) to match on-chain.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS crypto_amount NUMERIC(14, 6);
 CREATE INDEX IF NOT EXISTS idx_orders_trc20_pending ON orders (online_provider, payment_status, created_at);
+
+-- Security hardening.
+-- Stock credentials are stored encrypted (AES-256-GCM, lib/vault.js): ciphertext is longer than the plain value.
+ALTER TABLE product_accounts ALTER COLUMN login TYPE TEXT;
+ALTER TABLE product_accounts ALTER COLUMN secret TYPE TEXT;
+ALTER TABLE product_accounts ALTER COLUMN notes TYPE TEXT;
+ALTER TABLE product_accounts ALTER COLUMN email TYPE TEXT;
+ALTER TABLE product_accounts ALTER COLUMN email_password TYPE TEXT;
+-- Sessions carry this number: raising it (password reset, role change, "sign out everywhere") ends every open session.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
+-- TRUE once the owner of the address proved it (Google, Discord or a password reset link).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE users SET email_verified = TRUE WHERE email_verified = FALSE AND (google_id IS NOT NULL OR discord_id IS NOT NULL);
+-- Who did what in the admin panel (revealed passwords, stock, roles, settings, orders).
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  user_id UUID,
+  user_email VARCHAR(255) NOT NULL DEFAULT '',
+  action VARCHAR(64) NOT NULL,
+  target VARCHAR(255) NOT NULL DEFAULT '',
+  ip VARCHAR(64) NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log (created_at DESC);

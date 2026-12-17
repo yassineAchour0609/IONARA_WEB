@@ -7,8 +7,8 @@ import type { MessageKey } from '@/i18n';
 import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
 import { coverSrc } from '@/lib/covers';
 
-type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings';
-const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings]];
+type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings' | 'security';
+const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings], ['security', 'admTabSecurity', ShieldCheck]];
 const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'] as const;
 const ACCOUNT_FIELDS: [string, MessageKey][] = [['', 'admFieldNone'], ['steamOffline', 'playerField_steamOffline'], ['consoleId', 'playerField_consoleId'], ['eaId', 'playerField_eaId'], ['microsoftEmail', 'playerField_microsoftEmail'], ['riotId', 'playerField_riotId'], ['giftRecipient', 'playerField_giftRecipient']];
 const CURRENCIES: CurrencyCode[] = ['TND', 'EUR', 'USD'];
@@ -42,6 +42,7 @@ export function AdminPage() {
       {tab === 'accounts' && <AccountsTab key={accountsFor} initialProduct={accountsFor} />}
       {tab === 'users' && <UsersTab />}
       {tab === 'settings' && <SettingsTab />}
+      {tab === 'security' && <SecurityTab />}
     </>}
   </section>;
 }
@@ -453,6 +454,8 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
   const [bulk, setBulk] = useState('');
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<string[]>([]);
+  // Passwords are not in the list: each one is fetched on demand (and the reveal is logged by the server).
+  const [revealed, setRevealed] = useState<Record<string, { secret: string; emailPassword: string }>>({});
   const [confirmDelete, setConfirmDelete] = useState('');
   useEffect(() => { api<{ products: Product[] }>('/admin/products').then(d => setProducts(d.products)).catch(err => s.setToast(s.errorText(err))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback(() => {
@@ -465,8 +468,19 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
 
   const parsed = mode === 'bulk' ? parseAccounts(bulk) : drafts.map(d => ({ ...d, login: d.login.trim() })).filter(d => d.login);
   const setDraft = (i: number, field: keyof AccountDraft, value: string) => setDrafts(old => old.map((d, j) => j === i ? { ...d, [field]: value } : d));
-  const toggleShown = (key: string) => setShown(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key]);
-  const hidden = (key: string, value: string) => value ? <button type="button" className="link-button" onClick={() => toggleShown(key)}>{shown.includes(key) ? <code>{value}</code> : '••••••'}</button> : '—';
+  async function toggleShown(id: string, key: string) {
+    if (!shown.includes(key) && !revealed[id]) {
+      try {
+        const values = await api<{ secret: string; emailPassword: string }>(`/admin/accounts/${id}/reveal`, {});
+        setRevealed(old => ({ ...old, [id]: values }));
+      } catch (err) { s.setToast(s.errorText(err)); return; }
+    }
+    setShown(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key]);
+  }
+  const hidden = (id: string, field: 'secret' | 'emailPassword', present: boolean | undefined) => {
+    const key = id + ':' + field;
+    return present ? <button type="button" className="link-button" onClick={() => toggleShown(id, key)}>{shown.includes(key) && revealed[id] ? <code>{revealed[id][field]}</code> : '••••••'}</button> : '—';
+  };
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!product || !parsed.length) return;
@@ -527,12 +541,40 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
       <tbody>{accounts.map(a => <tr key={a.id}>
         <td>{titleOf(a.productSlug)}{a.notes && <small className="muted">{a.notes}</small>}</td>
         <td dir="ltr"><code>{a.login}</code></td>
-        <td dir="ltr">{hidden(a.id, a.secret)}</td>
-        <td dir="ltr">{a.email ? <><code>{a.email}</code>{a.emailPassword && <small className="muted">{hidden(a.id + ':mail', a.emailPassword)}</small>}</> : '—'}</td>
+        <td dir="ltr">{hidden(a.id, 'secret', a.hasSecret)}</td>
+        <td dir="ltr">{a.email ? <><code>{a.email}</code>{a.hasEmailPassword && <small className="muted">{hidden(a.id, 'emailPassword', a.hasEmailPassword)}</small>}</> : '—'}</td>
         <td>{a.status === 'available' ? <span className="stock-pill">{s.t('admAvailable')}</span> : <span className="sold-pill" dir="ltr">{a.orderNumber || s.t('admDeliveredStatus')}</span>}</td>
         <td>{a.status === 'available' && <button type="button" className={confirmDelete === a.id ? 'button danger small' : 'icon-button'} aria-label={s.t('admDelete')} onClick={() => remove(a.id)}>{confirmDelete === a.id ? s.t('admConfirmDelete') : <Trash2 size={15} />}</button>}</td>
       </tr>)}</tbody>
     </table>{!accounts.length && <div className="empty-state"><p>{s.t('admNoAccounts')}</p></div>}</div>
+  </>;
+}
+
+/* ---------------- Security: audit log ---------------- */
+type AuditEntry = { id: number; userEmail: string; action: string; target: string; ip: string; details: string; createdAt: string };
+function SecurityTab() {
+  const s = useShop();
+  const [entries, setEntries] = useState<AuditEntry[]>([]);
+  useEffect(() => { api<{ entries: AuditEntry[] }>('/admin/audit').then(d => setEntries(d.entries)).catch(err => s.setToast(s.errorText(err))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function logoutEverywhere() {
+    try { await api('/auth/logout-all', {}); s.setUser(null); } catch (err) { s.setToast(s.errorText(err)); }
+  }
+  return <>
+    <div className="admin-toolbar">
+      <p className="muted small">{s.t('admLogoutAllHint')}</p>
+      <button type="button" className="button secondary" onClick={logoutEverywhere}><ShieldCheck size={16} />{s.t('admLogoutAll')}</button>
+    </div>
+    <h2>{s.t('admAuditTitle')}</h2>
+    <div className="admin-table-wrap"><table className="admin-table">
+      <thead><tr><th>{s.t('admAuditWhen')}</th><th>{s.t('admAuditWho')}</th><th>{s.t('admAuditAction')}</th><th>{s.t('admAuditTarget')}</th><th>IP</th></tr></thead>
+      <tbody>{entries.map(e => <tr key={e.id}>
+        <td dir="ltr">{new Date(e.createdAt).toLocaleString()}</td>
+        <td dir="ltr">{e.userEmail || '—'}</td>
+        <td dir="ltr"><code>{e.action}</code></td>
+        <td dir="ltr">{e.target || '—'}{e.details && <small className="muted">{e.details}</small>}</td>
+        <td dir="ltr">{e.ip || '—'}</td>
+      </tr>)}</tbody>
+    </table>{!entries.length && <div className="empty-state"><p>{s.t('admAuditEmpty')}</p></div>}</div>
   </>;
 }
 

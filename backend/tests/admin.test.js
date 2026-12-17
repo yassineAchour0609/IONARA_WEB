@@ -32,6 +32,7 @@ before(async () => {
   admin = request.agent(app);
   customer = request.agent(app);
   await admin.post('/api/auth/register').send({ username: 'Boss', email: 'boss@example.com', password: 'password123' }).expect(201);
+  await require('./setup').proveEmail('boss@example.com');
   await customer.post('/api/auth/register').send({ username: 'Client', email: 'client@example.com', password: 'password123' }).expect(201);
 });
 after(() => db.closeDB());
@@ -119,6 +120,9 @@ test('admins list customers and change roles, but cannot demote themselves', asy
   await admin.patch('/api/admin/users/' + client.id).send({ role: 'admin' }).expect(200);
   await customer.get('/api/admin/products').expect(200);
   await admin.patch('/api/admin/users/' + client.id).send({ role: 'customer' }).expect(200);
+  // A removed admin's sessions are ended at once; signing in again gives a customer session.
+  await customer.get('/api/admin/products').expect(401);
+  await customer.post('/api/auth/login').send({ email: 'client@example.com', password: 'password123' }).expect(200);
   await customer.get('/api/admin/products').expect(403);
 });
 

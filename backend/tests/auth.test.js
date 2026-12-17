@@ -30,6 +30,7 @@ before(async () => {
   process.env.ADMIN_EMAILS = 'boss@example.com';
   admin = request.agent(app);
   await admin.post('/api/auth/register').send({ username: 'Boss', email: 'boss@example.com', password: 'password123' }).expect(201);
+  await require('./setup').proveEmail('boss@example.com');
 });
 after(async () => { global.fetch = realFetch; await db.closeDB(); });
 beforeEach(() => { remote.calls = []; sent.length = 0; });
@@ -70,6 +71,9 @@ test('password reset: e-mail link, single use, expiry and same answer for unknow
   const res = await agent.post('/api/auth/reset').send({ token, password: 'new-password-1' }).expect(200);
   assert.equal(res.body.user.email, 'boss@example.com');
   await agent.get('/api/auth/me').expect(200);
+  // A new password ends the sessions opened before it, on every device.
+  await admin.get('/api/auth/me').expect(401);
+  await admin.post('/api/auth/login').send({ email: 'boss@example.com', password: 'new-password-1' }).expect(200);
   await request(app).post('/api/auth/reset').send({ token, password: 'another-pass-2' }).expect(400);
   await request(app).post('/api/auth/login').send({ email: 'boss@example.com', password: 'password123' }).expect(401);
   await request(app).post('/api/auth/login').send({ email: 'boss@example.com', password: 'new-password-1' }).expect(200);

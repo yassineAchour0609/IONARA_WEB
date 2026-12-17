@@ -11,6 +11,7 @@ const trc20 = require('../lib/payments/trc20');
 const trc20Watcher = require('../lib/payments/trc20Watcher');
 const settings = require('../lib/settings');
 const { fulfillOrder } = require('../lib/fulfillment');
+const audit = require('../lib/audit');
 
 // Credentials are only shown to the signed-in owner: the phone-based tracking gets how many are ready, not what they are.
 const withoutCredentials = order => order && ({ ...order, deliveredAccounts: [], hiddenAccounts: order.deliveredAccounts.length });
@@ -244,12 +245,14 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
   // A paid (or delivered) order gets the game accounts / codes in stock for its products. When the admin
   // only confirms the payment and the stock covers everything, the order is delivered right away.
   const { order, missingAccounts } = await fulfillOrder(updated, { autoDeliver: req.body.status === undefined });
+  await audit.record(req, 'order.update', req.params.orderNumber, JSON.stringify({ status: updates.status, paymentStatus: updates.paymentStatus }));
   res.json({ order, missingAccounts });
 }));
 
 router.delete('/:orderNumber', asyncRoute(async (req, res) => {
   if (req.user.role !== 'admin') throw new ApiError(403, 'FORBIDDEN');
   if (!await Order.removeByNumber(req.params.orderNumber)) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'order.delete', req.params.orderNumber);
   res.json({ deleted: true });
 }));
 
