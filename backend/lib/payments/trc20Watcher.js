@@ -16,8 +16,8 @@ const MAX_EXTRA_THOUSANDTHS = 299;
 const toThousandths = amount => Math.round(Number(amount) * 1000);
 
 // Picks total + n/1000 USDT (n in 1..299) that no other unpaid TRC20 order of the last 48 hours uses.
-async function uniqueAmount(total) {
-  const { rows } = await db.query(
+async function uniqueAmount(total, q = db) {
+  const { rows } = await q.query(
     `SELECT crypto_amount FROM orders WHERE online_provider = 'usdt_trc20' AND payment_status = 'unpaid'
        AND status <> 'cancelled' AND crypto_amount IS NOT NULL AND created_at > $1`,
     [new Date(Date.now() - MATCH_WINDOW_MS)],
@@ -28,6 +28,33 @@ async function uniqueAmount(total) {
   for (let n = 1; n <= MAX_EXTRA_THOUSANDTHS; n++) if (!used.has(base + n)) free.push(base + n);
   if (!free.length) return null;
   return free[Math.floor(Math.random() * free.length)] / 1000;
+}
+
+// Picks the order's unique amount and saves it in one transaction, under a lock shared by every USDT order:
+// two orders placed at the same moment can never get the same amount. Returns null when none is left.
+const AMOUNT_LOCK = 4253001;
+async function reserveAmount(orderId, total, address) {
+  return db.withTransaction(async tx => {
+    await tx.query('SELECT pg_advisory_xact_lock($1)', [AMOUNT_LOCK]);
+    const amount = await uniqueAmount(total, tx);
+    if (amount === null) return null;
+    await tx.query(
+      `UPDATE orders SET online_provider = 'usdt_trc20', online_status = 'awaiting', crypto_address = $2, crypto_amount = $3,
+         online_started_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [orderId, address, amount],
+    );
+    return amount;
+  });
+}
+
+// Other unpaid USDT orders of the watch window that expect this exact amount (should never happen).
+async function amountTakenByOther(orderId, amount) {
+  const { rows } = await db.query(
+    `SELECT 1 FROM orders WHERE online_provider = 'usdt_trc20' AND payment_status = 'unpaid' AND status <> 'cancelled'
+       AND crypto_amount = $2 AND id <> $1 AND created_at > $3 LIMIT 1`,
+    [orderId, amount, new Date(Date.now() - MATCH_WINDOW_MS)],
+  );
+  return rows.length > 0;
 }
 
 async function pendingOrders() {
@@ -109,4 +136,4 @@ function startWatcher(intervalMs = 30 * 1000) {
   return timer;
 }
 
-module.exports = { uniqueAmount, scan, startWatcher, PAYMENT_WINDOW_MS, _reset: () => { lastScan = 0; } };
+module.exports = { uniqueAmount, reserveAmount, amountTakenByOther, scan, startWatcher, PAYMENT_WINDOW_MS, _reset: () => { lastScan = 0; } };

@@ -70,10 +70,8 @@ router.post('/', asyncRoute(async (req, res) => {
   const pricing = await quoteOrder(items, currency, promoCode, req.user._id);
   // A USDT order needs its own unique amount (total + a few thousandths) so its payment can be told apart.
   // When all of them are taken for this price, the order is refused rather than created without one.
-  let cryptoAmount = null;
-  if (paymentMethod === 'usdt_trc20' && pricing.total > 0) {
-    cryptoAmount = await trc20Watcher.uniqueAmount(pricing.total);
-    if (cryptoAmount === null) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (paymentMethod === 'usdt_trc20' && pricing.total > 0 && await trc20Watcher.uniqueAmount(pricing.total) === null) {
+    throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   }
   const values = {
     ...pricing,
@@ -104,8 +102,13 @@ router.post('/', asyncRoute(async (req, res) => {
     if (paid) order = (await fulfillOrder(paid)).order;
     return res.status(201).json({ order });
   }
-  if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment && cryptoAmount !== null) {
-    order = await Order.updateById(order._id, { onlineProvider: 'usdt_trc20', onlineStatus: 'awaiting', cryptoAddress: trc20Address, cryptoAmount, onlineStartedAt: new Date() });
+  if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment) {
+    // The amount checked above is only a quick refusal; the one kept is reserved under a lock (see reserveAmount).
+    if (await trc20Watcher.reserveAmount(order._id, order.total, trc20Address) === null) {
+      await Order.removeByNumber(order.orderNumber);
+      throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+    }
+    order = await Order.findById(order._id);
   }
   res.status(201).json({ order });
 }));
@@ -197,6 +200,12 @@ router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {
     throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR');
   }
   if (!transfer.found) {
+    const updated = await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { onlineStatus: 'submitted' });
+    return res.json({ order: updated || await Order.findById(order._id), verified: false });
+  }
+  // Same rule as the automatic check: a payment that could belong to two orders pays neither. It stays for the admin.
+  if (await trc20Watcher.amountTakenByOther(order._id, amount)) {
+    console.error(`[payments] TRC20 amount ${amount} of ${order.orderNumber} is shared with another unpaid order: left for manual check`);
     const updated = await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], { onlineStatus: 'submitted' });
     return res.json({ order: updated || await Order.findById(order._id), verified: false });
   }
