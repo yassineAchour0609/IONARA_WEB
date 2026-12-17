@@ -173,3 +173,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log (created_at DESC);
 -- (free throwaway accounts could otherwise farm points). Accounts created before this rule were already rewarded.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_rewarded BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE users ALTER COLUMN referral_rewarded SET DEFAULT FALSE;
+-- One review per account and product, enforced by the database (two simultaneous posts cannot both be saved).
+-- Older duplicates left by earlier versions are removed first, keeping each account's latest review.
+DELETE FROM reviews r USING reviews n
+  WHERE r.product_slug = n.product_slug AND r.user_id = n.user_id AND (r.created_at, r.id) < (n.created_at, n.id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_product_user ON reviews (product_slug, user_id);

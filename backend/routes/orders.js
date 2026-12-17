@@ -68,6 +68,13 @@ router.post('/', asyncRoute(async (req, res) => {
   const giftRecipientName = isGift && typeof req.body.giftRecipientName === 'string' ? req.body.giftRecipientName.trim().slice(0, 100) : '';
   const giftMessage = isGift && typeof req.body.giftMessage === 'string' ? req.body.giftMessage.trim().slice(0, 240) : '';
   const pricing = await quoteOrder(items, currency, promoCode, req.user._id);
+  // A USDT order needs its own unique amount (total + a few thousandths) so its payment can be told apart.
+  // When all of them are taken for this price, the order is refused rather than created without one.
+  let cryptoAmount = null;
+  if (paymentMethod === 'usdt_trc20' && pricing.total > 0) {
+    cryptoAmount = await trc20Watcher.uniqueAmount(pricing.total);
+    if (cryptoAmount === null) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  }
   const values = {
     ...pricing,
     orderNumber: 'ION-' + randomUUID(),
@@ -97,8 +104,7 @@ router.post('/', asyncRoute(async (req, res) => {
     if (paid) order = (await fulfillOrder(paid)).order;
     return res.status(201).json({ order });
   }
-  if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment) {
-    const cryptoAmount = await trc20Watcher.uniqueAmount(order.total);
+  if (paymentMethod === 'usdt_trc20' && !order.cryptoPayment && cryptoAmount !== null) {
     order = await Order.updateById(order._id, { onlineProvider: 'usdt_trc20', onlineStatus: 'awaiting', cryptoAddress: trc20Address, cryptoAmount, onlineStartedAt: new Date() });
   }
   res.status(201).json({ order });
@@ -176,7 +182,8 @@ router.post('/:orderNumber/crypto', asyncRoute(async (req, res) => {
   const txHash = trc20.normalizeTxHash(req.body.txHash);
   if (!trc20.isTxHash(txHash)) throw new ApiError(400, 'INVALID_TX_HASH');
   const { address, amount } = order.cryptoPayment;
-  if (!trc20.isTronAddress(address)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  // Without its own unique amount (older orders), a transfer of the plain total could be another order's payment.
+  if (!trc20.isTronAddress(address) || !(amount > order.total)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const usedBy = await Order.findByOnlineReference('usdt_trc20', txHash);
   if (usedBy && String(usedBy._id) !== String(order._id)) throw new ApiError(409, 'TX_ALREADY_USED');
   let transfer;

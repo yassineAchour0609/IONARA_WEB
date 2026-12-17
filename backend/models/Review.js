@@ -11,17 +11,14 @@ const fromRow = row => ({
   createdAt: row.created_at,
 });
 
-// One review per account and product: posting again replaces the earlier review instead of adding one.
+// One review per account and product (unique index): posting again replaces the earlier review.
 async function create({ productSlug, user, authorName, rating, comment, verifiedPurchase }) {
-  const { rows: updated } = await db.query(
-    `UPDATE reviews SET author_name = $3, rating = $4, comment = $5, verified_purchase = $6, created_at = NOW()
-     WHERE id = (SELECT id FROM reviews WHERE product_slug = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 1) RETURNING *`,
-    [productSlug, user, String(authorName).trim().slice(0, 60), rating, comment, Boolean(verifiedPurchase)],
-  );
-  if (updated[0]) return fromRow(updated[0]);
   const { rows } = await db.query(
     `INSERT INTO reviews (id, product_slug, user_id, author_name, rating, comment, verified_purchase)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (product_slug, user_id) DO UPDATE SET author_name = EXCLUDED.author_name, rating = EXCLUDED.rating,
+       comment = EXCLUDED.comment, verified_purchase = EXCLUDED.verified_purchase, created_at = NOW()
+     RETURNING *`,
     [randomUUID(), productSlug, user, String(authorName).trim().slice(0, 60), rating, comment, Boolean(verifiedPurchase)],
   );
   return fromRow(rows[0]);

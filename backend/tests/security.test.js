@@ -201,3 +201,14 @@ test('referral points go to the referrer only when the new customer\'s first ord
   await admin.patch('/api/orders/' + second.orderNumber).send({ paymentStatus: 'paid' }).expect(200);
   assert.equal(await points(customer), before + 30, 'rewarded once');
 });
+
+test('reviews: two simultaneous posts by one account leave a single review, and old duplicates are cleaned up', async () => {
+  const twin = request.agent(app);
+  await twin.post('/api/auth/register').set('X-Forwarded-For', '203.0.113.50').send({ username: 'Twin', email: 'twin@example.com', password: 'password123' }).expect(201);
+  const post = c => twin.post(`/api/products/${product.slug}/reviews`).set('X-Forwarded-For', '203.0.113.50').send({ rating: 4, comment: c });
+  const results = await Promise.all([post('Same time A'), post('Same time B'), post('Same time C')]);
+  for (const r of results) assert.equal(r.status, 201);
+  const { rows } = await db.query("SELECT r.id FROM reviews r JOIN users u ON u.id = r.user_id WHERE u.email = 'twin@example.com'");
+  assert.equal(rows.length, 1);
+  await assert.rejects(db.query('INSERT INTO reviews (id, product_slug, user_id, author_name, rating, comment) SELECT $1, product_slug, user_id, author_name, rating, comment FROM reviews WHERE id = $2', [randomUUID(), rows[0].id]));
+});
