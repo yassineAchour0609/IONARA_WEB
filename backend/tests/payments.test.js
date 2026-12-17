@@ -290,3 +290,16 @@ test('USDT TRC20 auto-detection: unique amount per order, paid as soon as that e
     await sami.post(`/api/orders/${a.orderNumber}/crypto/renew`).send({}).expect(400);
   } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
 });
+
+test('USDT TRC20: an order is refused when no unique amount is left for its price', async () => {
+  const watcher = require('../lib/payments/trc20Watcher');
+  const original = watcher.uniqueAmount;
+  process.env.TRC20_ADDRESS = WALLET;
+  watcher.uniqueAmount = async () => null;
+  try {
+    const before = (await sami.get('/api/orders').expect(200)).body.orders.length;
+    const res = await sami.post('/api/orders').send(orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' })).expect(400);
+    assert.equal(res.body.code, 'PAYMENT_UNAVAILABLE');
+    assert.equal((await sami.get('/api/orders').expect(200)).body.orders.length, before, 'no order created');
+  } finally { watcher.uniqueAmount = original; delete process.env.TRC20_ADDRESS; }
+});
