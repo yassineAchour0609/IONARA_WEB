@@ -338,3 +338,19 @@ test('USDT TRC20: a pasted transaction ID never pays an order whose amount anoth
     assert.equal(res.body.order.paymentStatus, 'unpaid');
   } finally { delete process.env.TRC20_ADDRESS; gateway.transfers = []; }
 });
+
+test('USDT TRC20: the same order sent twice at once keeps the amount reserved first', async () => {
+  process.env.TRC20_ADDRESS = WALLET;
+  try {
+    const body = orderBody({ paymentMethod: 'usdt_trc20', currency: 'USD' });
+    const [first, second] = await Promise.all([sami.post('/api/orders').send(body), sami.post('/api/orders').send(body)]);
+    const orders = [first, second].map(r => { assert.ok([200, 201].includes(r.status)); return r.body.order; });
+    assert.equal(orders[0].orderNumber, orders[1].orderNumber);
+    const stored = (await db.query('SELECT crypto_amount FROM orders WHERE order_number = $1', [orders[0].orderNumber])).rows[0].crypto_amount;
+    for (const o of orders) if (o.cryptoPayment) assert.equal(o.cryptoPayment.amount, Number(stored));
+    const watcher = require('../lib/payments/trc20Watcher');
+    const order = (await db.query('SELECT id, total FROM orders WHERE order_number = $1', [orders[0].orderNumber])).rows[0];
+    assert.equal(await watcher.reserveAmount(order.id, Number(order.total), WALLET), Number(stored), 'a second reservation returns the first amount');
+    assert.equal((await db.query('SELECT crypto_amount FROM orders WHERE id = $1', [order.id])).rows[0].crypto_amount, stored);
+  } finally { delete process.env.TRC20_ADDRESS; }
+});
