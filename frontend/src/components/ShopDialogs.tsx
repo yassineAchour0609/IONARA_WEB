@@ -129,6 +129,8 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
       {order.deliveredAccounts.map((acc, i) => <div className="delivered-account" key={i} dir="ltr">
         <span><small>{s.t('accountLogin')}</small><code>{acc.login}</code></span>
         {acc.secret && <span><small>{s.t('accountSecret')}</small><code>{acc.secret}</code></span>}
+        {acc.email && <span><small>{s.t('accountEmail')}</small><code>{acc.email}</code></span>}
+        {acc.emailPassword && <span><small>{s.t('accountEmailPassword')}</small><code>{acc.emailPassword}</code></span>}
         {acc.notes && <p className="muted">{acc.notes}</p>}
       </div>)}
       <p className="muted">{s.t('deliveredAccountsHint')}</p>

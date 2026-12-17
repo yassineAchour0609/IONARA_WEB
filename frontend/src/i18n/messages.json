@@ -354,7 +354,7 @@
     "admAvailable": "Disponible",
     "admDeliveredStatus": "Livré",
     "admAddAccounts": "Ajouter des comptes",
-    "admAccountsFormat": "Un compte par ligne : identifiant | mot de passe | note (ou identifiant:mot de passe, ou un code seul)",
+    "admAccountsFormat": "Un compte par ligne : identifiant | mot de passe | e-mail | mot de passe e-mail | note (ou identifiant:mot de passe, ou un code seul)",
     "admAccountsAdded": "{n} compte(s) ajouté(s).",
     "admPickProduct": "Choisissez d'abord le jeu auquel lier ces comptes.",
     "admNoAccounts": "Aucun compte pour ce filtre.",
@@ -682,7 +682,13 @@
     "EMPTY_DOCUMENT": "Aucun jeu ni titre trouvé dans ce document.",
     "admLinkProduct": "Lier au produit",
     "admChooseProduct": "— Choisir le jeu —",
-    "admAddStock": "Ajouter"
+    "admAddStock": "Ajouter",
+    "accountEmail": "E-mail associé",
+    "accountEmailPassword": "Mot de passe de l'e-mail",
+    "admAccountsModeForm": "Formulaire",
+    "admAccountsModeBulk": "Saisie en masse",
+    "admAddAccountRow": "Ajouter un autre compte",
+    "admRemoveAccountRow": "Retirer ce compte"
   },
   "en": {
     "home": "Home",
@@ -1039,7 +1045,7 @@
     "admAvailable": "Available",
     "admDeliveredStatus": "Delivered",
     "admAddAccounts": "Add accounts",
-    "admAccountsFormat": "One account per line: login | password | note (or login:password, or a code alone)",
+    "admAccountsFormat": "One account per line: login | password | e-mail | e-mail password | note (or login:password, or a code alone)",
     "admAccountsAdded": "{n} account(s) added.",
     "admPickProduct": "First pick the game these accounts belong to.",
     "admNoAccounts": "No accounts for this filter.",
@@ -1367,7 +1373,13 @@
     "EMPTY_DOCUMENT": "No games or title found in this document.",
     "admLinkProduct": "Link to product",
     "admChooseProduct": "— Choose the game —",
-    "admAddStock": "Add"
+    "admAddStock": "Add",
+    "accountEmail": "Linked e-mail",
+    "accountEmailPassword": "E-mail password",
+    "admAccountsModeForm": "Form",
+    "admAccountsModeBulk": "Bulk entry",
+    "admAddAccountRow": "Add another account",
+    "admRemoveAccountRow": "Remove this account"
   },
   "ar": {
     "home": "الرئيسية",
@@ -1724,7 +1736,7 @@
     "admAvailable": "متوفر",
     "admDeliveredStatus": "مُسلَّم",
     "admAddAccounts": "إضافة حسابات",
-    "admAccountsFormat": "حساب في كل سطر: المعرّف | كلمة المرور | ملاحظة (أو المعرّف:كلمة المرور، أو رمز فقط)",
+    "admAccountsFormat": "حساب في كل سطر: المعرّف | كلمة المرور | البريد | كلمة مرور البريد | ملاحظة (أو المعرّف:كلمة المرور، أو رمز فقط)",
     "admAccountsAdded": "تمت إضافة {n} حساب.",
     "admPickProduct": "اختر أولًا اللعبة التي تُربط بها هذه الحسابات.",
     "admNoAccounts": "لا توجد حسابات لهذا التصفية.",
@@ -2052,6 +2064,12 @@
     "EMPTY_DOCUMENT": "لم يتم العثور على ألعاب أو عنوان في هذا المستند.",
     "admLinkProduct": "ربط بالمنتج",
     "admChooseProduct": "— اختر اللعبة —",
-    "admAddStock": "إضافة"
+    "admAddStock": "إضافة",
+    "accountEmail": "البريد الإلكتروني المرتبط",
+    "accountEmailPassword": "كلمة مرور البريد",
+    "admAccountsModeForm": "نموذج",
+    "admAccountsModeBulk": "إدخال جماعي",
+    "admAddAccountRow": "إضافة حساب آخر",
+    "admRemoveAccountRow": "إزالة هذا الحساب"
   }
 }

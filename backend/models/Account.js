@@ -7,6 +7,8 @@ function fromRow(row) {
     productSlug: row.product_slug,
     login: row.login,
     secret: row.secret,
+    email: row.email || '',
+    emailPassword: row.email_password || '',
     notes: row.notes,
     status: row.status,
     orderNumber: row.order_number || null,
@@ -40,8 +42,8 @@ async function addMany(productSlug, entries) {
   return db.withTransaction(async tx => {
     for (const e of entries) {
       await tx.query(
-        'INSERT INTO product_accounts (id, product_slug, login, secret, notes) VALUES ($1, $2, $3, $4, $5)',
-        [randomUUID(), productSlug, e.login, e.secret, e.notes],
+        'INSERT INTO product_accounts (id, product_slug, login, secret, email, email_password, notes) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [randomUUID(), productSlug, e.login, e.secret, e.email, e.emailPassword, e.notes],
       );
     }
     return entries.length;
@@ -50,8 +52,8 @@ async function addMany(productSlug, entries) {
 
 async function update(id, fields) {
   const { rows } = await db.query(
-    `UPDATE product_accounts SET login = $2, secret = $3, notes = $4 WHERE id = $1 AND status = 'available' RETURNING *`,
-    [id, fields.login, fields.secret, fields.notes],
+    `UPDATE product_accounts SET login = $2, secret = $3, email = $4, email_password = $5, notes = $6 WHERE id = $1 AND status = 'available' RETURNING *`,
+    [id, fields.login, fields.secret, fields.email, fields.emailPassword, fields.notes],
   );
   return rows[0] ? fromRow(rows[0]) : null;
 }
@@ -69,7 +71,7 @@ async function forOrders(orderIds) {
     [orderIds],
   );
   const map = {};
-  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, login: row.login, secret: row.secret, notes: row.notes });
+  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, login: row.login, secret: row.secret, email: row.email || '', emailPassword: row.email_password || '', notes: row.notes });
   return map;
 }
 

@@ -111,3 +111,16 @@ ol.admin-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style
 .admin-game-info strong { font: 600 0.875rem/1.25 var(--font-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .admin-game-info small { color: var(--muted); font-size: 0.75rem; }
 .admin-game-check { position: absolute; top: 6px; inset-inline-end: 6px; color: var(--brand-text); }
+
+/* Stock accounts entry form: one card per account with its four credentials. */
+.admin-form > .segmented { justify-self: start; }
+.admin-account-drafts { display: grid; gap: 12px; justify-items: start; }
+.admin-account-draft { position: relative; width: 100%; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.admin-account-draft legend { padding: 0 6px; color: var(--text-2); font: 600 0.8125rem/1.2 var(--font-head); }
+.admin-account-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.admin-account-fields > * { min-width: 0; }
+.admin-account-fields input { width: 100%; }
+.admin-account-note { grid-column: 1 / -1; }
+.admin-account-remove { position: absolute; top: 6px; inset-inline-end: 8px; }
+@media (max-width: 900px) { .admin-account-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .admin-account-fields { grid-template-columns: 1fr; } }

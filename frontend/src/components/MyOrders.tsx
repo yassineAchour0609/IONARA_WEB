@@ -217,7 +217,7 @@ function AccountCard({ account, index, product }: { account: DeliveredAccount; i
   const copy = useCopy();
   const title = product ? s.title(product) : account.productSlug;
   const icon = product ? platformIcon(product.platform) : null;
-  const all = [account.login, account.secret].filter(Boolean).join('\n');
+  const all = [account.login, account.secret, account.email, account.emailPassword].filter(Boolean).join('\n');
   return <article className="cred-card">
     <header className="cred-head">
       <ItemThumb product={product} title={title} />
@@ -231,6 +231,8 @@ function AccountCard({ account, index, product }: { account: DeliveredAccount; i
     <div className="cred-fields">
       <SecretField label={s.t('accountLogin')} value={account.login} />
       {account.secret && <SecretField label={s.t('accountSecret')} value={account.secret} secret />}
+      {account.email && <SecretField label={s.t('accountEmail')} value={account.email} />}
+      {account.emailPassword && <SecretField label={s.t('accountEmailPassword')} value={account.emailPassword} secret />}
     </div>
     {account.notes && <p className="cred-notes"><strong>{s.t('accountNotes')}</strong><span dir="auto">{account.notes}</span></p>}
   </article>;
