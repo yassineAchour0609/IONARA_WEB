@@ -169,3 +169,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log (created_at DESC);
+-- Referral reward: the referrer gets their points when the new customer's first order is paid, not at sign-up
+-- (free throwaway accounts could otherwise farm points). Accounts created before this rule were already rewarded.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_rewarded BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ALTER COLUMN referral_rewarded SET DEFAULT FALSE;

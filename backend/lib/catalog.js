@@ -62,8 +62,15 @@ function quote(items, currency, promoCode = '', products = current) {
   return { items: lines, currency, promoCode: code, subtotal: subtotalUnits / precision, discount: discountUnits / precision, total: (subtotalUnits - discountUnits) / precision };
 }
 
-// Prices the order against the current database catalog.
-async function quoteOrder(items, currency, promoCode = '') {
+const REFERRAL_CODE = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/;
+// Prices the order against the current database catalog. A referral code gives its discount only if it
+// belongs to an existing account, and never to that account itself.
+async function quoteOrder(items, currency, promoCode = '', buyerId = null) {
+  const code = typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : '';
+  if (REFERRAL_CODE.test(code)) {
+    const referrer = await require('../models/User').findByReferralCode(code);
+    if (!referrer || (buyerId && String(referrer._id) === String(buyerId))) throw new ApiError(400, 'INVALID_PROMO');
+  }
   return quote(items, currency, promoCode, await ensureLoaded());
 }
 
