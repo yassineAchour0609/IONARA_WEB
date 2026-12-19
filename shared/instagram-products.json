@@ -1,7 +1,7 @@
 [
   { "slug": "gta-vi-console", "title": "Grand Theft Auto VI", "image": "/assets/covers/gta-6.webp", "platform": "PS5 / Xbox Series X|S", "category": "nouveautes", "featured": true, "prices": { "TND": 310 }, "description": "Compte GTA VI pour PS5 ou Xbox Series X|S. Compte neuf, accès complet. Précisez votre console à la commande." },
-  { "slug": "fc-27-pc", "title": "EA SPORTS FC 27", "image": "/assets/covers/ea-fc-27.webp", "platform": "PC", "category": "nouveautes", "featured": true, "prices": { "TND": 85 }, "description": "Compte PC avec EA SPORTS FC 27. Compte neuf, accès complet." },
-  { "slug": "call-of-duty-modern-warfare-4-pc", "title": "Call of Duty: Modern Warfare 4", "image": "/assets/covers/cod-mw4.webp", "platform": "PC", "category": "nouveautes", "prices": { "TND": 175 }, "description": "Compte PC avec Call of Duty: Modern Warfare 4. Compte neuf, accès complet." },
+  { "slug": "fc-27-pc", "title": "EA SPORTS FC 27", "image": "/assets/covers/fc-27-pc.webp", "platform": "PC", "category": "nouveautes", "featured": true, "prices": { "TND": 85 }, "description": "Compte PC avec EA SPORTS FC 27. Compte neuf, accès complet." },
+  { "slug": "call-of-duty-modern-warfare-4-pc", "title": "Call of Duty: Modern Warfare 4", "image": "/assets/covers/cod-mw4-pc.webp", "platform": "PC", "category": "nouveautes", "prices": { "TND": 175 }, "description": "Compte PC avec Call of Duty: Modern Warfare 4. Compte neuf, accès complet." },
   { "slug": "phantom-blade-zero-pc", "title": "Phantom Blade Zero", "image": "/assets/covers/phantom-blade-zero.webp", "platform": "PC", "category": "nouveautes", "prices": { "TND": 150 }, "description": "Compte PC avec Phantom Blade Zero. Compte neuf, accès complet." },
   { "slug": "arc-raiders-pc", "title": "ARC Raiders", "image": "/assets/covers/arc-raiders.webp", "platform": "PC", "category": "nouveautes", "prices": { "TND": 70 }, "description": "Compte PC avec ARC Raiders. Compte neuf, accès complet." },
   { "slug": "split-fiction-pc", "title": "Split Fiction", "image": "/assets/covers/split-fiction.webp", "platform": "PC", "category": "nouveautes", "prices": { "TND": 70 }, "description": "Compte PC avec Split Fiction, l'aventure en coopération à deux. Compte neuf, accès complet." },
@@ -32,7 +32,7 @@
     { "id": "2000", "label": "2 000 Robux", "prices": { "TND": 80 } },
     { "id": "3000", "label": "3 000 Robux", "prices": { "TND": 120 } }
   ], "description": "Recharge de Robux pour votre compte Roblox, livraison rapide." },
-  { "slug": "valorant-vp", "title": "Valorant Points (VP)", "image": "/assets/covers/valorant-points.webp", "platform": "Riot Games", "category": "currencies", "accountField": "riotId", "prices": {}, "plans": [
+  { "slug": "valorant-vp", "title": "Valorant Points (VP)", "image": "/assets/covers/valorant-vp.webp", "platform": "Riot Games", "category": "currencies", "accountField": "riotId", "prices": {}, "plans": [
     { "id": "475", "label": "475 VP", "prices": { "TND": 20 } },
     { "id": "1000", "label": "1 000 VP", "prices": { "TND": 40 } },
     { "id": "2050", "label": "2 050 VP", "prices": { "TND": 80 } },
@@ -42,7 +42,7 @@
     { "id": "8700", "label": "8 700 VP", "prices": { "TND": 330 } },
     { "id": "11000", "label": "11 000 VP", "prices": { "TND": 385 } }
   ], "description": "Valorant Points pour votre compte Riot. Indiquez votre Riot ID + Tag à la commande." },
-  { "slug": "carte-steam", "title": "Carte Steam (USD)", "image": "/assets/covers/steam-gift-card.webp", "platform": "Steam", "category": "giftcards", "prices": {}, "plans": [
+  { "slug": "carte-steam", "title": "Carte Steam (USD)", "image": "/assets/covers/carte-steam.webp", "platform": "Steam", "category": "giftcards", "prices": {}, "plans": [
     { "id": "5", "label": "5 $", "prices": { "TND": 20 } },
     { "id": "10", "label": "10 $", "prices": { "TND": 40 } },
     { "id": "20", "label": "20 $", "prices": { "TND": 80 } },
