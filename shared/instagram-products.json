@@ -23,7 +23,7 @@
     { "id": "3-mois", "label": "3 mois", "prices": { "TND": 40 } },
     { "id": "6-mois", "label": "6 mois", "prices": { "TND": 80 } }
   ], "description": "Abonnement Fortnite Crew : V-Bucks chaque mois, skins exclusifs et Passe de combat." },
-  { "slug": "robux-roblox", "title": "Robux Roblox", "image": "/assets/covers/roblox-gift-card.webp", "platform": "Roblox", "category": "currencies", "prices": {}, "plans": [
+  { "slug": "robux-roblox", "title": "Robux Roblox", "image": "/assets/covers/carte-roblox.webp", "platform": "Roblox", "category": "currencies", "prices": {}, "plans": [
     { "id": "100", "label": "100 Robux", "prices": { "TND": 6 } },
     { "id": "200", "label": "200 Robux", "prices": { "TND": 12 } },
     { "id": "300", "label": "300 Robux", "prices": { "TND": 18 } },
@@ -49,7 +49,7 @@
     { "id": "50", "label": "50 $", "prices": { "TND": 190 } },
     { "id": "100", "label": "100 $", "prices": { "TND": 390 } }
   ], "description": "Rechargez votre portefeuille Steam instantanément (PC, Mac, SteamOS, Linux)." },
-  { "slug": "carte-psn", "title": "Carte PSN (EUR)", "image": "/assets/covers/playstation-gift-card.webp", "platform": "PlayStation", "category": "giftcards", "prices": {}, "plans": [
+  { "slug": "carte-psn", "title": "Carte PSN (EUR)", "image": "/assets/covers/carte-psn.webp", "platform": "PlayStation", "category": "giftcards", "prices": {}, "plans": [
     { "id": "10", "label": "10 €", "prices": { "TND": 40 } },
     { "id": "20", "label": "20 €", "prices": { "TND": 80 } },
     { "id": "50", "label": "50 €", "prices": { "TND": 195 } },

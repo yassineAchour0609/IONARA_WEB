@@ -1,5 +1,6 @@
 // Usage: npm run add-instagram-products            (stop the shop first: the embedded database allows one process at a time)
 //        npm run add-instagram-products -- --update   (also overwrites products that already exist with the same address)
+//        npm run add-instagram-products -- --update --only=carte-psn,robux-roblox   (only these products)
 // Adds the products published on the IONARA Instagram page (shared/instagram-products.json) to the shop.
 // Products that already exist are left as they are, so edits made in /admin are kept, unless --update is given.
 // Prices are in TND; everything stays editable (or can be hidden) from the admin panel afterwards.
@@ -10,10 +11,13 @@ const { parseProduct } = require('../lib/productInput');
 const products = require('../../shared/instagram-products.json');
 
 const overwrite = process.argv.includes('--update');
+const onlyArg = process.argv.find(a => a.startsWith('--only='));
+const only = onlyArg ? new Set(onlyArg.slice('--only='.length).split(',').map(s => s.trim()).filter(Boolean)) : null;
 
 (async () => {
   // Validate everything before touching the database.
-  const parsed = products.map(p => parseProduct(p));
+  const parsed = products.filter(p => !only || only.has(p.slug)).map(p => parseProduct(p));
+  if (only && parsed.length !== only.size) throw new Error(`Produit inconnu dans --only (adresses connues : ${products.map(p => p.slug).join(', ')})`);
   await db.connectDB();
   // seedIfEmpty and the one-time demo clean-up run first, so they never remove what is added here.
   await require('../lib/catalog').ensureLoaded();
