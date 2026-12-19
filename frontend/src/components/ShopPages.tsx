@@ -312,7 +312,7 @@ export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', 
       <h1>{s.t('catalogue')}</h1>
       <p>{s.t('catalogText')}</p>
     </div>
-    {s.currency === 'TND' && s.catalog.some(p => p.prices.TND === null) && <p className="notice">{s.t('priceNotice')}</p>}
+    {s.currency === 'TND' && s.catalog.some(p => p.prices.TND === null && !p.plans?.some(pl => typeof pl.prices.TND === 'number')) && <p className="notice">{s.t('priceNotice')}</p>}
     <div className="category-tabs" role="group" aria-label={s.t('categories')}>{categories.map(key => <button type="button" key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => setCategory(key)}>{s.t(key)}{key === 'favorites' && s.favorites.length > 0 ? ` (${s.favorites.length})` : ''}</button>)}</div>
     <div className="filters">
       <label className="search-field"><Search size={18} aria-hidden="true" /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => setSearch(e.target.value)} /></label>

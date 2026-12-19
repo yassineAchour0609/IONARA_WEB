@@ -12,7 +12,8 @@
     "test:browser": "playwright test",
     "test:i18n": "node --test tests/i18n.test.cjs",
     "make-admin": "npm --prefix backend run make-admin --",
-    "add-test-game": "npm --prefix backend run add-test-game"
+    "add-test-game": "npm --prefix backend run add-test-game",
+    "add-instagram-products": "npm --prefix backend run add-instagram-products --"
   },
   "engines": {
     "node": ">=20.19.0"
