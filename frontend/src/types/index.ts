@@ -4,6 +4,8 @@ export interface ProductPlan {
   id: string; 
   label: string; 
   prices: Record<CurrencyCode, number | null>;
+  /** Region this amount is sold for; without it the amount is offered in every region. */
+  region?: string;
 }
 
 export interface ProductRegion {

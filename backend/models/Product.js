@@ -90,6 +90,37 @@ async function addGiftCardRegions(cards) {
   return true;
 }
 
+// The PSN card moves once from its first five euro regions to the four regions the shop sells. Its amounts are
+// in euros, so they stay for France only; the United States, Saudi Arabia and the Emirates get their
+// own dollar amounts.
+// A card whose regions were edited in the admin panel is left alone, and so are its own prices.
+const PSN_REGIONS_FLAG = 'psn_card_regions_v2';
+
+async function updatePsnRegions(cards) {
+  const { rows: done } = await db.query('SELECT 1 FROM settings WHERE key = $1', [PSN_REGIONS_FLAG]);
+  const card = cards.find(c => c.slug === 'carte-psn');
+  if (done.length || !card) return false;
+  await db.withTransaction(async tx => {
+    const { rows } = await tx.query('SELECT slug, data, position, active FROM products WHERE slug = $1', [card.slug]);
+    const current = fromRow(rows[0]);
+    const ids = (current?.regions || []).map(r => r.id).join();
+    if (ids === 'fr,de,it,es,be' || ids === card.regions.map(r => r.id).join()) {
+      const { data } = split(current);
+      data.regions = card.regions;
+      data.defaultRegion = 'fr';
+      if (data.plans && !data.plans.some(pl => pl.region)) data.plans = data.plans.map(pl => ({ ...pl, region: 'fr' }));
+      const priced = new Set((data.plans || []).map(pl => pl.region));
+      data.plans = [...(data.plans || []), ...card.plans.filter(pl => pl.region !== 'fr' && !priced.has(pl.region))
+        .map(pl => ({ ...pl, prices: { TND: null, EUR: null, USD: null, ...pl.prices } }))];
+      if (data.title === 'Carte PSN (EUR)') data.title = card.title;
+      if (data.description?.startsWith('Carte PlayStation Store en euros')) data.description = data.description.replace(' en euros', '');
+      await tx.query('UPDATE products SET data = $2::jsonb, updated_at = NOW() WHERE slug = $1', [card.slug, JSON.stringify(data)]);
+    }
+    await tx.query("INSERT INTO settings (key, value) VALUES ($1, '1') ON CONFLICT (key) DO NOTHING", [PSN_REGIONS_FLAG]);
+  });
+  return true;
+}
+
 // Inserts the starter catalog the first time the shop runs with an empty products table.
 async function seedIfEmpty(seed) {
   if (await count()) return false;
@@ -105,4 +136,4 @@ async function seedIfEmpty(seed) {
   return true;
 }
 
-module.exports = { list, find, count, create, update, remove, seedIfEmpty, removeDemoCatalog, addGiftCardRegions, DEMO_SLUGS };
+module.exports = { list, find, count, create, update, remove, seedIfEmpty, removeDemoCatalog, addGiftCardRegions, updatePsnRegions, DEMO_SLUGS };

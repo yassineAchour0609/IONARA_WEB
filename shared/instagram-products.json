@@ -52,16 +52,27 @@
     { "id": "us", "label": "États-Unis", "flag": "🇺🇸" },
     { "id": "global", "label": "Global", "flag": "🌍" }
   ], "defaultRegion": "us", "description": "Rechargez votre portefeuille Steam instantanément (PC, Mac, SteamOS, Linux)." },
-  { "slug": "carte-psn", "title": "Carte PSN (EUR)", "image": "/assets/covers/carte-psn.webp", "platform": "PlayStation", "category": "giftcards", "prices": {}, "plans": [
-    { "id": "10", "label": "10 €", "prices": { "TND": 40 } },
-    { "id": "20", "label": "20 €", "prices": { "TND": 80 } },
-    { "id": "50", "label": "50 €", "prices": { "TND": 195 } },
-    { "id": "100", "label": "100 €", "prices": { "TND": 390 } }
+  { "slug": "carte-psn", "title": "Carte PSN", "image": "/assets/covers/carte-psn.webp", "platform": "PlayStation", "category": "giftcards", "prices": {}, "plans": [
+    { "id": "10", "label": "10 €", "region": "fr", "prices": { "TND": 40 } },
+    { "id": "20", "label": "20 €", "region": "fr", "prices": { "TND": 80 } },
+    { "id": "50", "label": "50 €", "region": "fr", "prices": { "TND": 195 } },
+    { "id": "100", "label": "100 €", "region": "fr", "prices": { "TND": 390 } },
+    { "id": "us-10", "label": "10 $", "region": "us", "prices": { "TND": 40 } },
+    { "id": "us-20", "label": "20 $", "region": "us", "prices": { "TND": 80 } },
+    { "id": "us-50", "label": "50 $", "region": "us", "prices": { "TND": 195 } },
+    { "id": "us-100", "label": "100 $", "region": "us", "prices": { "TND": 390 } },
+    { "id": "sa-10", "label": "10 $", "region": "sa", "prices": { "TND": 45 } },
+    { "id": "sa-20", "label": "20 $", "region": "sa", "prices": { "TND": 90 } },
+    { "id": "sa-50", "label": "50 $", "region": "sa", "prices": { "TND": 210 } },
+    { "id": "sa-100", "label": "100 $", "region": "sa", "prices": { "TND": 420 } },
+    { "id": "ae-10", "label": "10 $", "region": "ae", "prices": { "TND": 45 } },
+    { "id": "ae-20", "label": "20 $", "region": "ae", "prices": { "TND": 90 } },
+    { "id": "ae-50", "label": "50 $", "region": "ae", "prices": { "TND": 210 } },
+    { "id": "ae-100", "label": "100 $", "region": "ae", "prices": { "TND": 420 } }
   ], "regions": [
     { "id": "fr", "label": "France", "flag": "🇫🇷" },
-    { "id": "de", "label": "Allemagne", "flag": "🇩🇪" },
-    { "id": "it", "label": "Italie", "flag": "🇮🇹" },
-    { "id": "es", "label": "Espagne", "flag": "🇪🇸" },
-    { "id": "be", "label": "Belgique", "flag": "🇧🇪" }
-  ], "defaultRegion": "fr", "description": "Carte PlayStation Store en euros : jeux, abonnement PS Plus, films et séries, extensions et DLC." }
+    { "id": "us", "label": "États-Unis", "flag": "🇺🇸" },
+    { "id": "sa", "label": "Arabie saoudite", "flag": "🇸🇦" },
+    { "id": "ae", "label": "Émirats arabes unis", "flag": "🇦🇪" }
+  ], "defaultRegion": "fr", "description": "Carte PlayStation Store : jeux, abonnement PS Plus, films et séries, extensions et DLC." }
 ]

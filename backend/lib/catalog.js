@@ -20,7 +20,9 @@ async function ensureLoaded() {
   loading ||= (async () => {
     await Product.removeDemoCatalog();
     await Product.seedIfEmpty(seed);
-    await Product.addGiftCardRegions(require('../../shared/instagram-products.json'));
+    const instagram = require('../../shared/instagram-products.json');
+    await Product.addGiftCardRegions(instagram);
+    await Product.updatePsnRegions(instagram);
     current = await Product.list();
     loadedGeneration = generation;
   })().finally(() => { loading = null; });
@@ -44,6 +46,7 @@ function quote(items, currency, promoCode = '', products = current) {
     if (item?.planId && !plan) throw new ApiError(400, 'INVALID_ORDER');
     const region = product?.regions?.length ? product.regions.find(r => r.id === (item?.region ?? product.defaultRegion)) : null;
     if ((item?.region !== undefined || product?.regions?.length) && !region) throw new ApiError(400, 'INVALID_ORDER');
+    if (plan?.region && plan.region !== region?.id) throw new ApiError(400, 'INVALID_ORDER');
     const lineKey = [item?.slug, plan?.id, region?.id].filter(Boolean).join(':');
     if (!product || !product.inStock || seen.has(lineKey) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) throw new ApiError(400, 'INVALID_ORDER');
     seen.add(lineKey);

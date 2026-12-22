@@ -1,5 +1,5 @@
 import type { Locale } from '@/i18n';
-import type { ProductRegion } from '@/types';
+import type { Product, ProductRegion } from '@/types';
 
 // Regions offered as one-click choices in the admin panel. The label saved with the product is the French one;
 // the shop shows it in the visitor's language as long as the admin has not rewritten it.
@@ -23,6 +23,9 @@ export function regionName(region: ProductRegion, locale: Locale): string {
   const preset = REGION_PRESETS.find(p => p.id === region.id);
   return preset && preset.names.fr === region.label ? preset.names[locale] : region.label;
 }
+
+// Amounts sold for a region: its own ones and those that are not tied to any region.
+export const plansFor = (product: Product, region: string) => (product.plans || []).filter(pl => !pl.region || pl.region === region);
 
 const FLAG_FILES = new Set(['us', 'fr', 'eu', 'gb', 'de', 'it', 'es', 'be', 'tr', 'ae', 'sa', 'ca']);
 // Windows browsers show flag emojis as two letters, so known flags are drawn from /assets/flags.
