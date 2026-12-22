@@ -2,7 +2,7 @@
 import { LibraryBrowser, formatCount, useLibrary } from './GameLibrary';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut } from 'lucide-react';
+import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
@@ -183,28 +183,16 @@ export function StatusPill({ order }: { order: Order }) {
 
 function Account() {
   const s = useShop();
-  const [order, setOrder] = useState<Order | null>(null), [recent, setRecent] = useState<Order[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
   useEffect(() => {
     s.refreshUser();
-    api<{ orders: Order[] }>('/orders').then(d => setRecent(d.orders || [])).catch(() => {});
+    api<{ orders: Order[] }>('/orders').then(d => setOrders(d.orders || [])).catch(() => {});
   }, [s.refreshUser]);
-  async function find(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(''); setOrder(null);
-    const ref = new FormData(event.currentTarget).get('reference');
-    try { const data = await api<{ order: Order }>('/orders/' + encodeURIComponent(String(ref).trim())); setOrder(data.order); }
-    catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
-  }
-  function copyRefCode() {
-    if (!s.user?.referralCode) return;
-    try { navigator.clipboard?.writeText(s.user.referralCode); } catch {}
-    s.setToast(s.t('referralCopied'));
-  }
   const name = s.user?.username || '';
   const isAdmin = s.user?.role === 'admin';
-  const delivered = recent.filter(o => o.status === 'delivered').length;
-  const keys = recent.reduce((sum, o) => sum + (o.deliveredAccounts?.length || 0), 0);
-  const formatDate = (value?: string) => value ? new Intl.DateTimeFormat(intlLocale[s.locale], { dateStyle: 'medium' }).format(new Date(value)) : '';
-  const stats = [['accountOrdersStat', recent.length, Receipt], ['accountDeliveredStat', delivered, CheckCircle2], ['accountKeysStat', keys, KeyRound]] as const;
+  const delivered = orders.filter(o => o.status === 'delivered').length;
+  const keys = orders.reduce((sum, o) => sum + (o.deliveredAccounts?.length || 0), 0);
+  const stats = [['accountOrdersStat', orders.length, Receipt], ['accountDeliveredStat', delivered, CheckCircle2], ['accountKeysStat', keys, KeyRound]] as const;
   return <Dialog title={s.t('account')} className="account-dialog" onClose={s.close}>
     <div className="acct-profile">
       <span className="acct-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase() || '?'}</span>
@@ -215,43 +203,14 @@ function Account() {
       <span className={'acct-role' + (isAdmin ? ' admin' : '')}>{isAdmin ? <ShieldCheck size={13} aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}{s.t(isAdmin ? 'accountRoleAdmin' : 'accountRoleMember')}</span>
     </div>
 
-    <div className="acct-coins">
-      <div className="acct-coins-top">
-        <span className="acct-coins-icon" aria-hidden="true"><Coins size={22} /></span>
-        <div>
-          <p className="acct-coins-label">{s.t('loyaltyCoins')}</p>
-          <p className="acct-coins-value"><strong>{s.user?.loyaltyPoints ?? 25}</strong> Coins</p>
-        </div>
-      </div>
-      <p className="acct-coins-hint">{s.t('loyaltyHint')}</p>
-      {s.user?.referralCode && <div className="acct-referral">
-        <div><small>{s.t('referralCodeLabel')}</small><code dir="ltr">{s.user.referralCode}</code></div>
-        <button type="button" className="button secondary small" onClick={copyRefCode}><Copy size={15} aria-hidden="true" />{s.t('copyValue')}</button>
-      </div>}
-    </div>
-
     <ul className="acct-stats">{stats.map(([label, value, Icon]) => <li key={label}><Icon size={16} aria-hidden="true" /><strong>{value}</strong><span>{s.t(label)}</span></li>)}</ul>
 
     <nav className="acct-shortcuts" aria-label={s.t('accountShortcuts')}>
       <Link href="/mes-commandes" className="acct-shortcut primary" onClick={s.close}><Receipt size={18} aria-hidden="true" /><span>{s.t('myOrdersTitle')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>
+      <Link href="/profil" className="acct-shortcut" onClick={s.close}><UserRound size={18} aria-hidden="true" /><span>{s.t('profileTitle')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>
       <Link href="/catalogue?category=favorites" className="acct-shortcut" onClick={s.close}><Heart size={18} aria-hidden="true" /><span>{s.t('favorites')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>
       {isAdmin && <Link href="/admin" className="acct-shortcut" onClick={s.close}><LayoutDashboard size={18} aria-hidden="true" /><span>{s.t('adminNav')}</span><ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link>}
     </nav>
-
-    {recent.length > 0 && !order && <section className="acct-recent" aria-labelledby="acct-recent-title">
-      <div className="acct-section-head"><h3 id="acct-recent-title">{s.t('accountRecent')}</h3><Link href="/mes-commandes" className="auth-link" onClick={s.close}>{s.t('seeAll')}</Link></div>
-      <ul>{recent.slice(0, 4).map(o => <li key={o.orderNumber}><Link className="acct-order" href={'/mes-commandes/' + encodeURIComponent(o.orderNumber)} onClick={s.close}>
-        <span className="acct-order-main"><span className="acct-order-ref" dir="ltr">{o.orderNumber}</span><small>{formatDate(o.createdAt)}{o.deliveredAccounts?.length ? <> · <KeyRound size={12} aria-hidden="true" /> {o.deliveredAccounts.length}</> : null}</small></span>
-        <span className="acct-order-side"><strong>{s.formatPrice(o.total, o.currency)}</strong><StatusPill order={o} /></span>
-      </Link></li>)}</ul>
-    </section>}
-
-    <section className="acct-track" aria-labelledby="acct-track-title">
-      <h3 id="acct-track-title"><Search size={15} aria-hidden="true" />{s.t('track')}</h3>
-      <form className="promo-form" onSubmit={find}><input name="reference" aria-label={s.t('orderNumber')} required dir="ltr" placeholder="ION-…" /><button className="button secondary" disabled={busy}>{s.t(busy ? 'working' : 'find')}</button></form>
-      {error && <p className="error" role="alert">{error}</p>}
-    </section>
-    {order && <SavedOrder order={order} />}
 
     <button type="button" className="acct-logout" onClick={s.logout}><LogOut size={16} aria-hidden="true" />{s.t('logout')}</button>
   </Dialog>;

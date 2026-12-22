@@ -56,6 +56,7 @@ The destructive public product-seed endpoint has been removed.
 - /api/admin/* (admin only): products CRUD, image upload, accounts in stock, customers and roles, settings
 - GET /api/images/:id — product images uploaded from the admin panel
 - POST /api/auth/register, /login, /logout; GET /api/auth/me
+- PATCH /api/auth/profile — changes the signed-in customer's name; POST /api/auth/password — changes the password (current one required) and signs out the other devices
 - POST /api/auth/google — verifies a Google ID token and opens the same HttpOnly session
 - GET /api/auth/discord and /api/auth/discord/callback — Discord OAuth2 sign-in
 - POST /api/auth/forgot and /api/auth/reset — password reset by e-mail link

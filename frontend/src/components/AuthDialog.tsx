@@ -106,14 +106,14 @@ function Turnstile({ siteKey, onToken, ref }: { siteKey: string; onToken: (token
 }
 
 /* ---------- Fields ---------- */
-function Field({ id, label, icon, aside, children }: { id: string; label: string; icon: ReactNode; aside?: ReactNode; children: ReactNode }) {
+export function Field({ id, label, icon, aside, children }: { id: string; label: string; icon: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return <div className="auth-field">
     <div className="auth-label-row"><label htmlFor={id}>{label}</label>{aside}</div>
     <div className="auth-input">{icon}{children}</div>
   </div>;
 }
 
-function PasswordInput({ id, name, autoComplete, label, placeholder, describedBy, value, onChange }: { id: string; name: string; autoComplete: string; label: string; placeholder?: string; describedBy?: string; value?: string; onChange?: (value: string) => void }) {
+export function PasswordInput({ id, name, autoComplete, label, placeholder, describedBy, value, onChange }: { id: string; name: string; autoComplete: string; label: string; placeholder?: string; describedBy?: string; value?: string; onChange?: (value: string) => void }) {
   const s = useShop();
   const [visible, setVisible] = useState(false);
   return <>
@@ -132,7 +132,7 @@ function strength(password: string) {
   if (/\d/.test(password) && /[^A-Za-z0-9]/.test(password)) score++;
   return Math.max(1, score);
 }
-function StrengthMeter({ password }: { password: string }) {
+export function StrengthMeter({ password }: { password: string }) {
   const s = useShop();
   const score = strength(password);
   const labels: MessageKey[] = ['pwWeak', 'pwWeak', 'pwFair', 'pwGood', 'pwStrong'];
