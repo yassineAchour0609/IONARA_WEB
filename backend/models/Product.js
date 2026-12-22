@@ -71,6 +71,25 @@ async function removeDemoCatalog() {
   return true;
 }
 
+// Gives the gift cards already in the shop their regions, once: later choices made in the admin panel
+// (including removing every region) are kept, and so are cards that already have regions.
+const REGIONS_FLAG = 'gift_card_regions_added';
+
+async function addGiftCardRegions(cards) {
+  const { rows } = await db.query('SELECT 1 FROM settings WHERE key = $1', [REGIONS_FLAG]);
+  if (rows.length) return false;
+  await db.withTransaction(async tx => {
+    for (const { slug, regions, defaultRegion } of cards.filter(c => c.category === 'giftcards' && c.regions?.length)) {
+      await tx.query(
+        "UPDATE products SET data = data || $2::jsonb, updated_at = NOW() WHERE slug = $1 AND COALESCE(jsonb_array_length(data->'regions'), 0) = 0",
+        [slug, JSON.stringify({ regions, defaultRegion: defaultRegion || regions[0].id })],
+      );
+    }
+    await tx.query("INSERT INTO settings (key, value) VALUES ($1, '1') ON CONFLICT (key) DO NOTHING", [REGIONS_FLAG]);
+  });
+  return true;
+}
+
 // Inserts the starter catalog the first time the shop runs with an empty products table.
 async function seedIfEmpty(seed) {
   if (await count()) return false;
@@ -86,4 +105,4 @@ async function seedIfEmpty(seed) {
   return true;
 }
 
-module.exports = { list, find, count, create, update, remove, seedIfEmpty, removeDemoCatalog, DEMO_SLUGS };
+module.exports = { list, find, count, create, update, remove, seedIfEmpty, removeDemoCatalog, addGiftCardRegions, DEMO_SLUGS };

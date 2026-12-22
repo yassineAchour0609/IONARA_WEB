@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
 import { payLabelKey, redirectToPayment, phaseOf, StatusPill, type Phase } from './ShopDialogs';
+import { regionName } from '@/lib/regions';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
 
@@ -61,7 +62,7 @@ function OrderItemLine({ item, product }: { item: Order['items'][number]; produc
   const [, , regionId] = String(item.productId || '').split(':');
   const region = product?.regions?.find(r => r.id === regionId);
   const icon = product ? platformIcon(product.platform) : null;
-  const meta = [product?.platform, region ? region.label : regionId ? regionId.toUpperCase() : (product?.regions?.length ? '' : 'GLOBAL'), product ? s.t(product.category as MessageKey) : ''].filter(Boolean);
+  const meta = [product?.platform, region ? regionName(region, s.locale) : regionId ? regionId.toUpperCase() : (product?.regions?.length ? '' : 'GLOBAL'), product ? s.t(product.category as MessageKey) : ''].filter(Boolean);
   return <div className="oh-item">
     <span className="oh-cover">{product?.image ? <img src={coverSrc(product.image)} alt="" width="142" height="188" loading="lazy" /> : <span className="order-thumb-fallback" aria-hidden="true">{item.title.slice(0, 1)}</span>}</span>
     <span className="oh-item-text">

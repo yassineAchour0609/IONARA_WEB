@@ -20,6 +20,7 @@ async function ensureLoaded() {
   loading ||= (async () => {
     await Product.removeDemoCatalog();
     await Product.seedIfEmpty(seed);
+    await Product.addGiftCardRegions(require('../../shared/instagram-products.json'));
     current = await Product.list();
     loadedGeneration = generation;
   })().finally(() => { loading = null; });
