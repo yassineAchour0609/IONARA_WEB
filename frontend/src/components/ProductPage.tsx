@@ -12,7 +12,7 @@ import { platformIcon } from './CatalogMegaMenu';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
 import { RegionFlag } from './RegionFlag';
-import { regionName } from '@/lib/regions';
+import { plansFor, regionName } from '@/lib/regions';
 import { LibraryShowcase, formatCount } from './GameLibrary';
 
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
@@ -61,7 +61,11 @@ export function ProductPage({ slug }: { slug: string }) {
 
   const product = live;
   const title = s.title(product);
-  const activePlan = product.plans?.find(pl => pl.id === planId);
+  const plans = plansFor(product, region);
+  const activePlan = plans.find(pl => pl.id === planId) || plans[0];
+  // A region can be listed before its amounts are known: the customer asks for them instead of ordering.
+  const askPrice = Boolean(product.plans?.length) && !plans.length;
+  const canBuy = product.inStock && !askPrice;
   const activePrice = (activePlan ? activePlan.prices : product.prices)[s.currency];
   const fieldKey = playerFieldKeyFor(product.accountField);
   const fav = s.favorites.includes(product.slug);
@@ -134,14 +138,6 @@ export function ProductPage({ slug }: { slug: string }) {
           <p className="pdp-lead">{s.description(product)}</p>
 
           <div className="buy-box">
-            {product.plans && product.plans.length > 0 && <fieldset className="option-group">
-              <legend>{s.t('selectPlan')}</legend>
-              <div className="option-grid">
-                {product.plans.map(pl => <button type="button" key={pl.id} className={pl.id === planId ? 'option-chip active' : 'option-chip'} aria-pressed={pl.id === planId} onClick={() => setPlanId(pl.id)}>
-                  <span>{pl.label}</span><strong>{s.formatPrice(pl.prices[s.currency])}</strong>
-                </button>)}
-              </div>
-            </fieldset>}
             {product.regions && product.regions.length > 0 && <fieldset className="option-group">
               <legend>{s.t('selectRegion')}</legend>
               <div className="option-grid">
@@ -151,15 +147,24 @@ export function ProductPage({ slug }: { slug: string }) {
               </div>
               <p className="region-hint">{s.t('regionHint')}</p>
             </fieldset>}
+            {plans.length > 0 && <fieldset className="option-group">
+              <legend>{s.t('selectPlan')}</legend>
+              <div className="option-grid">
+                {plans.map(pl => <button type="button" key={pl.id} className={pl.id === activePlan?.id ? 'option-chip active' : 'option-chip'} aria-pressed={pl.id === activePlan?.id} onClick={() => setPlanId(pl.id)}>
+                  <span>{pl.label}</span><strong>{s.formatPrice(pl.prices[s.currency])}</strong>
+                </button>)}
+              </div>
+            </fieldset>}
+            {askPrice && <p className="notice">{s.t('regionOnRequest')}{s.config.whatsapp && <> <a className="text-link" href={'https://wa.me/' + s.config.whatsapp} target="_blank" rel="noopener noreferrer">{s.t('contactWhatsapp')}</a></>}</p>}
             {fieldKey && <label className="pdp-field"><span>{s.t(fieldKey)}</span><input value={playerAccount} maxLength={160} onChange={e => setPlayerAccount(e.target.value)} placeholder={s.t(fieldKey)} /></label>}
 
             <div className="pdp-price-row">
               <span className="muted">{s.t('priceLabel')}</span>
-              <strong key={planId + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong>
+              <strong key={activePlan?.id + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong>
             </div>
             <div className="pdp-actions">
-              <button type="button" className="button primary button-lg" disabled={!product.inStock} onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
-              <button type="button" className={justAdded ? 'button secondary button-lg added' : 'button secondary button-lg'} disabled={!product.inStock} onClick={() => addToCart(false)}>{justAdded ? <Check size={18} aria-hidden="true" /> : <ShoppingCart size={18} aria-hidden="true" />}{justAdded ? s.t('addedShort') : s.t('add')}</button>
+              <button type="button" className="button primary button-lg" disabled={!canBuy} onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
+              <button type="button" className={justAdded ? 'button secondary button-lg added' : 'button secondary button-lg'} disabled={!canBuy} onClick={() => addToCart(false)}>{justAdded ? <Check size={18} aria-hidden="true" /> : <ShoppingCart size={18} aria-hidden="true" />}{justAdded ? s.t('addedShort') : s.t('add')}</button>
             </div>
             <p className="buy-note"><PackageCheck size={16} aria-hidden="true" />{s.t('buyBoxNote')}</p>
             <div className="pdp-pay">
@@ -240,7 +245,7 @@ export function ProductPage({ slug }: { slug: string }) {
       <div className="product-grid">{related.map(p => <ProductCard key={p.slug} product={p} />)}</div>
     </section>}
 
-    {product.inStock && <div className="mobile-buy-bar">
+    {canBuy && <div className="mobile-buy-bar">
       <div><span className="mobile-buy-title">{title}</span><strong className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
       <button type="button" className="button primary" onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
     </div>}

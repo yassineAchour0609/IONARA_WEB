@@ -67,6 +67,7 @@
 .admin-fieldset > .button { justify-self: start; }
 .admin-subrow { display: grid; grid-template-columns: 1fr 1.6fr repeat(3, 0.9fr) auto; gap: 8px; align-items: center; }
 .admin-subrow.regions { grid-template-columns: 1fr 2fr 0.8fr auto; }
+.admin-subrow.with-region { grid-template-columns: 0.9fr 1.3fr repeat(3, 0.8fr) 1.3fr auto; }
 .admin-region-presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-more { padding-top: 14px; border-top: 1px solid var(--line); }
 .admin-more summary { width: fit-content; cursor: pointer; color: var(--text-2); font: 500 0.9375rem var(--font-head); }
@@ -84,7 +85,7 @@ ol.admin-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style
   .admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
   .admin-form-grid .span-2 { grid-column: auto; }
-  .admin-subrow, .admin-subrow.regions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-subrow, .admin-subrow.regions, .admin-subrow.with-region { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 599px) {
   .admin-toolbar select { flex: 1 1 100%; min-width: 0; }

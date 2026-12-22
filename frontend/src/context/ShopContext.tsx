@@ -55,7 +55,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
           if (!item || typeof item !== 'object') return false;
           const prod = known.find(p => p.slug === item.slug);
           const checkProduct = known.length > 0;
-          const planOk = !checkProduct || !item.planId || Boolean(prod?.plans?.some(pl => pl.id === item.planId));
+          const planOk = !checkProduct || !item.planId || Boolean(prod?.plans?.some(pl => pl.id === item.planId && (!pl.region || pl.region === item.region)));
           const regionOk = !checkProduct || (item.region === undefined ? !prod?.regions?.length : Boolean(prod?.regions?.some(r => r.id === item.region)));
           const key = itemKey(item);
           const valid = typeof item.slug === 'string' && (!checkProduct || Boolean(prod)) && planOk && regionOk && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 10 && !seen.has(key);

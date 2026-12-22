@@ -138,7 +138,7 @@ function OrdersTab() {
 
 /* ---------------- Products ---------------- */
 type PriceInput = Record<CurrencyCode, string>;
-type PlanInput = { id: string; label: string; prices: PriceInput };
+type PlanInput = { id: string; label: string; prices: PriceInput; region: string };
 type RegionInput = { id: string; label: string; flag: string };
 type ProductInput = {
   slug: string; title: string; image: string; platform: string; category: string; description: string;
@@ -156,7 +156,7 @@ function toInput(p?: Product): ProductInput {
     slug: p?.slug || '', title: p?.title || '', image: p?.image || '', platform: p?.platform || '', category: p?.category || 'steam',
     description: p?.description || '', featured: Boolean(p?.featured), inStock: p ? p.inStock : true, active: p ? p.active !== false : true,
     accountField: p?.accountField === 'steamOffline' ? '' : p?.accountField || '', trailerUrl: p?.trailerUrl || '', prices: priceText(p?.prices), keyGames: (p?.keyGames || []).join('\n'),
-    plans: (p?.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: priceText(pl.prices) })),
+    plans: (p?.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: priceText(pl.prices), region: pl.region || '' })),
     regions: (p?.regions || []).map(r => ({ id: r.id, label: r.label, flag: r.flag || '' })),
     defaultPlan: p?.defaultPlan || '', defaultRegion: p?.defaultRegion || '',
     library: (p?.library || []).join('\n'),
@@ -168,7 +168,7 @@ function toPayload(f: ProductInput) {
     slug: f.slug, title: f.title, image: f.image, platform: f.platform, category: f.category, description: f.description,
     featured: f.featured, inStock: f.inStock, active: f.active, accountField: f.accountField, trailerUrl: f.trailerUrl,
     prices: priceValue(f.prices), keyGames: f.keyGames.split('\n').map(v => v.trim()).filter(Boolean),
-    plans: f.plans.map(pl => ({ id: pl.id.trim(), label: pl.label.trim(), prices: priceValue(pl.prices) })),
+    plans: f.plans.map(pl => ({ id: pl.id.trim(), label: pl.label.trim(), prices: priceValue(pl.prices), region: pl.region })),
     regions: f.regions.map(r => ({ id: r.id.trim(), label: r.label.trim(), flag: r.flag.trim() })),
     defaultPlan: f.defaultPlan, defaultRegion: f.defaultRegion,
     library: f.library.split('\n').map(v => v.trim()).filter(Boolean), position: optionalNumber(f.position),
@@ -366,13 +366,18 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
       <fieldset className="span-3 admin-fieldset">
         <legend>{s.t('admPlans')}</legend>
         <p className="muted small">{s.t('admPlansHint')}</p>
-        {f.plans.map((pl, i) => <div className="admin-subrow" key={i}>
+        {f.plans.map((pl, i) => <div className={f.regions.length || pl.region ? 'admin-subrow with-region' : 'admin-subrow'} key={i}>
           <input aria-label={s.t('admPlanId')} placeholder={s.t('admPlanId')} dir="ltr" value={pl.id} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} />
           <input aria-label={s.t('admPlanLabel')} placeholder={s.t('admPlanLabel')} value={pl.label} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
           {CURRENCIES.map(c => <input key={c} type="number" min="0" step="0.001" aria-label={c} placeholder={c} value={pl.prices[c]} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, prices: { ...x.prices, [c]: e.target.value } } : x))} />)}
+          {(f.regions.length > 0 || pl.region) && <select aria-label={s.t('admPlanRegion')} value={pl.region} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, region: e.target.value } : x))}>
+            <option value="">{s.t('admAllRegions')}</option>
+            {f.regions.filter(r => r.id).map((r, j) => <option key={j} value={r.id}>{r.label || r.id}</option>)}
+            {pl.region && !f.regions.some(r => r.id === pl.region) && <option value={pl.region}>{pl.region} ?</option>}
+          </select>}
           <button type="button" className="icon-button" aria-label={s.t('admDelete')} onClick={() => set('plans', f.plans.filter((_, j) => j !== i))}><Trash2 size={15} /></button>
         </div>)}
-        <button type="button" className="button secondary small" onClick={() => set('plans', [...f.plans, { id: '', label: '', prices: { TND: '', EUR: '', USD: '' } }])}><Plus size={15} />{s.t('admAddPlan')}</button>
+        <button type="button" className="button secondary small" onClick={() => set('plans', [...f.plans, { id: '', label: '', prices: { TND: '', EUR: '', USD: '' }, region: '' }])}><Plus size={15} />{s.t('admAddPlan')}</button>
       </fieldset>
 
       <fieldset className="span-3 admin-fieldset">

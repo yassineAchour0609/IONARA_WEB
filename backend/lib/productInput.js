@@ -84,7 +84,7 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   if (body.position !== undefined) product.position = Math.max(0, Math.min(1e6, Math.round(Number(body.position) || 0)));
   if (Array.isArray(body.plans) && body.plans.length) {
     if (body.plans.length > 40) throw bad('plans');
-    product.plans = body.plans.map(pl => ({ id: id(pl?.id, 'plans'), label: text(pl?.label, 'plans', { min: 1, max: 80 }), prices: prices(pl?.prices, 'plans') }));
+    product.plans = body.plans.map(pl => ({ id: id(pl?.id, 'plans'), label: text(pl?.label, 'plans', { min: 1, max: 80 }), prices: prices(pl?.prices, 'plans'), ...(pl?.region ? { region: id(pl.region, 'plans') } : {}) }));
     if (new Set(product.plans.map(p => p.id)).size !== product.plans.length) throw bad('plans');
     const defaultPlan = text(body.defaultPlan, 'defaultPlan', { optional: true, max: 60 });
     product.defaultPlan = product.plans.some(p => p.id === defaultPlan) ? defaultPlan : product.plans[0].id;
@@ -101,6 +101,8 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
     const defaultRegion = text(body.defaultRegion, 'defaultRegion', { optional: true, max: 60 });
     product.defaultRegion = product.regions.some(r => r.id === defaultRegion) ? defaultRegion : product.regions[0].id;
   }
+  // An amount tied to a region the product no longer has would never be sold.
+  if (product.plans?.some(pl => pl.region && !product.regions?.some(r => r.id === pl.region))) throw bad('plans');
   if (body.specs && typeof body.specs === 'object') {
     const spec = s => Object.fromEntries(['os', 'cpu', 'ram', 'gpu', 'storage'].map(k => [k, text(s?.[k], 'specs', { optional: true, max: 120 })]));
     const specs = { min: spec(body.specs.min), rec: spec(body.specs.rec) };
