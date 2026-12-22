@@ -18,6 +18,7 @@ const publicUser = user => ({
   loyaltyPoints: user.loyaltyPoints ?? 25,
   referralCode: user.referralCode || '',
   referredBy: user.referredBy || '',
+  hasPassword: Boolean(user.password),
   provider: user.googleId ? 'google' : user.discordId ? 'discord' : 'local',
 });
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } });
@@ -30,7 +31,7 @@ const accountLimiter = rateLimit({
 });
 const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false, message: { code: 'RATE_LIMITED' } });
 function passwordValue(value) {
-  if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value) > 72) throw new ApiError(400, 'INVALID_CREDENTIALS');
+  if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value) > 72) throw new ApiError(400, 'INVALID_PASSWORD');
   return value;
 }
 // Google and Discord: a verified e-mail address that matches an existing account is linked to it.
@@ -49,6 +50,11 @@ async function socialUser({ findById, link, field, id, email, name }) {
   }
   return { user, created };
 }
+function usernameValue(value) {
+  const username = typeof value === 'string' ? value.trim() : '';
+  if (username.length < 3 || username.length > 60) throw new ApiError(400, 'INVALID_NAME');
+  return username;
+}
 function credentials(body) {
   if (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) || body.email.length > 254 || typeof body.password !== 'string' || body.password.length < 8 || Buffer.byteLength(body.password) > 72) throw new ApiError(400, 'INVALID_CREDENTIALS');
   return { email: body.email.trim().toLowerCase(), password: body.password };
@@ -56,8 +62,7 @@ function credentials(body) {
 router.post('/register', limiter, asyncRoute(async (req, res) => {
   const { email, password } = credentials(req.body);
   await turnstile.verify(req);
-  const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
-  if (username.length < 3 || username.length > 60) throw new ApiError(400, 'INVALID_NAME');
+  const username = usernameValue(req.body.username);
   if (await User.findByEmail(email)) throw new ApiError(409, 'EMAIL_EXISTS');
   const code = typeof req.body.referredBy === 'string' ? req.body.referredBy.trim().toUpperCase().slice(0, 24) : '';
   // Only an existing code is kept. The referrer is rewarded when this customer's first order is paid (lib/loyalty.js).
@@ -152,6 +157,28 @@ router.post('/logout-all', protect, asyncRoute(async (req, res) => {
   await User.endSessions(req.user._id);
   res.clearCookie('ionara_session', { ...cookieOptions, maxAge: undefined });
   res.json({ success: true });
+}));
+// Profile page: the customer changes their own name or password.
+router.patch('/profile', protect, asyncRoute(async (req, res) => {
+  res.json({ user: publicUser(await User.setUsername(req.user._id, usernameValue(req.body.username))) });
+}));
+// The current password is required, so an unlocked device is not enough to take over the account. Accounts opened
+// with Google or Discord have none yet and can choose a first one. Every other device is signed out.
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: 'draft-7', legacyHeaders: false,
+  keyGenerator: req => 'password:' + req.user._id,
+  message: { code: 'RATE_LIMITED' },
+});
+router.post('/password', protect, passwordLimiter, asyncRoute(async (req, res) => {
+  const password = passwordValue(req.body.newPassword);
+  if (req.user.password) {
+    const current = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
+    if (!await User.matchPassword(req.user, current)) throw new ApiError(400, 'WRONG_PASSWORD');
+  }
+  const user = await User.setPassword(req.user._id, password);
+  await db.query('DELETE FROM password_resets WHERE user_id = $1', [user._id]);
+  setSession(res, user);
+  res.json({ user: publicUser(user) });
 }));
 router.get('/me', protect, (req, res) => res.json({ user: publicUser(req.user) }));
 module.exports = router;

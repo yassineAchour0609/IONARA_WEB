@@ -83,6 +83,7 @@ async function setPassword(id, password, { verifiedEmail = false } = {}) {
     [id, await bcrypt.hash(password, BCRYPT_COST), verifiedEmail],
   );
 }
+const setUsername = (id, username) => one(`UPDATE users SET username = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id, username]);
 const endSessions = id => one(`UPDATE users SET session_version = session_version + 1, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [id]);
 const setRole = (email, role) => one(`UPDATE users SET role = $2, updated_at = NOW() WHERE email = $1 RETURNING ${COLUMNS}`, [String(email).toLowerCase(), role]);
 
@@ -130,4 +131,4 @@ async function matchPassword(user, enteredPassword) {
   return bcrypt.compare(enteredPassword, user.password);
 }
 
-module.exports = { applyAdminList, listForAdmin, setRoleById, findById, findByEmail, findByGoogleId, findByDiscordId, findByReferralCode, create, addPoints, setGoogleId, setDiscordId, setPassword, endSessions, setRole, count, matchPassword };
+module.exports = { applyAdminList, listForAdmin, setRoleById, findById, findByEmail, findByGoogleId, findByDiscordId, findByReferralCode, create, addPoints, setGoogleId, setDiscordId, setPassword, setUsername, endSessions, setRole, count, matchPassword };

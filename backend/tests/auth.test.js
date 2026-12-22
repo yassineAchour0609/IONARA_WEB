@@ -143,3 +143,43 @@ test('Discord sign-in: state check, verified e-mail, account linking and creatio
   const evil = await request(app).get('/api/auth/discord?returnTo=//evil.example').expect(302);
   assert.ok(evil.headers.location.startsWith('https://discord.com/'));
 });
+
+test('profile: the customer changes their name and password', async () => {
+  const post = (agent, body) => agent.post('/api/auth/password').send(body);
+  const phone = request.agent(app), laptop = request.agent(app);
+  const login = { email: 'player@example.com', password: 'password123' };
+  const registered = await phone.post('/api/auth/register').send({ username: 'Player', ...login }).expect(201);
+  assert.equal(registered.body.user.hasPassword, true);
+  await laptop.post('/api/auth/login').send(login).expect(200);
+
+  await request(app).patch('/api/auth/profile').send({ username: 'Nobody' }).expect(401);
+  await phone.patch('/api/auth/profile').send({ username: ' x ' }).expect(400).expect(r => assert.equal(r.body.code, 'INVALID_NAME'));
+  // Only the name is taken from the request.
+  const renamed = await phone.patch('/api/auth/profile').send({ username: '  New name ', role: 'admin', email: 'other@example.com' }).expect(200);
+  assert.equal(renamed.body.user.username, 'New name');
+  assert.equal(renamed.body.user.role, 'customer');
+  assert.equal(renamed.body.user.email, 'player@example.com');
+
+  await request(app).post('/api/auth/password').send({ newPassword: 'password456' }).expect(401);
+  await post(phone, { newPassword: 'password456' }).expect(400).expect(r => assert.equal(r.body.code, 'WRONG_PASSWORD'));
+  await post(phone, { currentPassword: 'not-this-one', newPassword: 'password456' }).expect(400).expect(r => assert.equal(r.body.code, 'WRONG_PASSWORD'));
+  await post(phone, { currentPassword: 'password123', newPassword: 'short' }).expect(400).expect(r => assert.equal(r.body.code, 'INVALID_PASSWORD'));
+  await post(phone, { currentPassword: 'password123', newPassword: 'password456' }).expect(200);
+  // This device stays signed in, the others are signed out.
+  await phone.get('/api/auth/me').expect(200);
+  await laptop.get('/api/auth/me').expect(401);
+  await request(app).post('/api/auth/login').send(login).expect(401);
+  await request(app).post('/api/auth/login').send({ ...login, password: 'password456' }).expect(200);
+});
+
+test('profile: an account opened with Discord can choose a first password', async () => {
+  const browser = request.agent(app);
+  const state = new URL((await browser.get('/api/auth/discord').expect(302)).headers.location).searchParams.get('state');
+  remote.discordProfile = { id: '222233334444555566', username: 'social', global_name: 'Social Gamer', email: 'social@example.com', verified: true };
+  await browser.get('/api/auth/discord/callback?code=x&state=' + state).expect(302);
+  assert.equal((await browser.get('/api/auth/me').expect(200)).body.user.hasPassword, false);
+  const res = await browser.post('/api/auth/password').send({ newPassword: 'password456' }).expect(200);
+  assert.equal(res.body.user.hasPassword, true);
+  await browser.post('/api/auth/password').send({ newPassword: 'password789' }).expect(400);
+  await request(app).post('/api/auth/login').send({ email: 'social@example.com', password: 'password456' }).expect(200);
+});

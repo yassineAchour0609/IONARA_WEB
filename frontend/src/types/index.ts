@@ -100,7 +100,8 @@ export interface User {
   referralCode?: string; 
   referredBy?: string;
   phone?: string;
-  provider?: 'local' | 'google';
+  provider?: 'local' | 'google' | 'discord';
+  hasPassword?: boolean;
 }
 
 export interface Order {
