@@ -177,6 +177,7 @@
 .pdp-field { display: grid; gap: 6px; }
 .pdp-field > span { font: 600 0.875rem var(--font-head); }
 .pdp-price-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pdp-price-row:first-child { padding-top: 0; border-top: 0; }
 .pdp-price { font: 600 1.75rem/1.1 var(--font-head); font-variant-numeric: tabular-nums; animation: fade-in 200ms; }
 .pdp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pdp-actions .button.added { border-color: rgb(52 199 123 / 0.5); color: var(--success); }
@@ -252,6 +253,7 @@
 @media (max-width: 1023px) {
   .home-hero { grid-template-columns: 1fr; }
   .promo-tiles { grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .promo-tiles.solo { grid-template-columns: 1fr; }
   .trust-strip ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trust-strip li:nth-child(3) { border-inline-start: 0; }
   .trust-strip li:nth-child(n + 3) { border-top: 1px solid var(--line); }

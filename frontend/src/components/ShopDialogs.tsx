@@ -36,12 +36,10 @@ export async function redirectToPayment(orderNumber: string) {
 
 export const payLabelKey = (method?: string): MessageKey => (method && PAY_LABEL_KEYS[method]) || 'payD17';
 
-export function playerFieldKeyFor(accountField?: string): MessageKey {
-  const key = 'playerField_' + (accountField || 'steamOffline');
-  if (['playerField_riotId', 'playerField_microsoftEmail', 'playerField_consoleId', 'playerField_eaId', 'playerField_steamOffline', 'playerField_giftRecipient'].includes(key)) {
-    return key as MessageKey;
-  }
-  return 'playerFieldLabel';
+// Label of the account detail a product needs for delivery, or null when it needs none.
+// Older products may still hold 'steamOffline' (Discord handle), which is no longer asked.
+export function playerFieldKeyFor(accountField?: string): MessageKey | null {
+  return accountField && ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'giftRecipient'].includes(accountField) ? ('playerField_' + accountField) as MessageKey : null;
 }
 
 export function DeliveryTrackerSteps({ order }: { order: Order }) {

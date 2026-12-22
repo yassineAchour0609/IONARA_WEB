@@ -208,8 +208,10 @@ export function CheckoutPage() {
     if (method === 'online' && s.currency !== 'TND') s.setCurrency('TND');
     if (method === 'usdt_trc20' && s.currency !== 'USD') s.setCurrency('USD');
   }
-  const defaultPlayerAccount = s.lines.map(l => l.playerAccount).filter(Boolean).join(' | ');
-  const playerFieldLabel = s.t(playerFieldKeyFor(s.lines[0]?.product?.accountField));
+  // Only products that need an account detail for delivery ask for one.
+  const accountLines = s.lines.filter(l => playerFieldKeyFor(l.product?.accountField));
+  const defaultPlayerAccount = accountLines.map(l => l.playerAccount).filter(Boolean).join(' | ');
+  const playerFieldKey = playerFieldKeyFor(accountLines[0]?.product?.accountField);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -289,7 +291,7 @@ export function CheckoutPage() {
           <div className="co-fields">
             <label className="co-field">{s.t('name')}<input name="name" required minLength={2} maxLength={100} autoComplete="name" defaultValue={s.user?.username} key={s.user?.id || 'guest'} /></label>
             <div className="co-field"><label className="co-field">{s.t('phone')}<input name="phone" type="tel" autoComplete="tel" placeholder="+216 XX XXX XXX" required maxLength={24} dir="ltr" aria-describedby="co-phone-hint" /></label><small id="co-phone-hint">{s.t('phoneHint')}</small></div>
-            <label className="co-field co-span">{playerFieldLabel}<input name="playerAccount" maxLength={160} defaultValue={defaultPlayerAccount} placeholder={playerFieldLabel} /></label>
+            {playerFieldKey && <label className="co-field co-span">{s.t(playerFieldKey)}<input name="playerAccount" maxLength={160} defaultValue={defaultPlayerAccount} placeholder={s.t(playerFieldKey)} /></label>}
           </div>
         </div>
 
