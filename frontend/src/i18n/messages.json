@@ -106,7 +106,6 @@
     "find": "Rechercher",
     "orderNumber": "Référence de commande",
     "whatsapp": "Confirmer sur WhatsApp",
-    "instagram": "Confirmer sur Instagram",
     "copyOrder": "Copier le récapitulatif",
     "orderCopied": "Récapitulatif copié ! Envoyez-le sur WhatsApp ou Instagram.",
     "selectPlan": "Choisir une option / pack",
@@ -726,7 +725,18 @@
     "admNoReceipt": "Aucun reçu joint",
     "INVALID_RECEIPT": "Reçu refusé : envoyez une image (JPG, PNG, WebP) ou un PDF de 4 Mo maximum.",
     "RECEIPT_CLOSED": "Cette commande est déjà payée ou annulée : le reçu ne peut plus être modifié.",
-    "receiptFormats": "Photo, capture d'écran ou PDF, 4 Mo maximum."
+    "receiptFormats": "Photo, capture d'écran ou PDF, 4 Mo maximum.",
+    "orderUnsentTitle": "Dernière étape : envoyez votre demande",
+    "orderUnsentText": "Votre demande n'est pas encore enregistrée. Ouvrez WhatsApp ou Instagram avec le bouton ci-dessous, puis envoyez-nous le récapitulatif.",
+    "orderUnsentStatus": "Demande à envoyer",
+    "sendWhatsapp": "Envoyer sur WhatsApp",
+    "sendInstagram": "Envoyer sur Instagram",
+    "resendWhatsapp": "Renvoyer sur WhatsApp",
+    "resendInstagram": "Renvoyer sur Instagram",
+    "sendInstagramHint": "Sur WhatsApp, le message est déjà écrit. Sur Instagram, collez le récapitulatif copié.",
+    "sendNotRecorded": "L'envoi n'a pas été enregistré. Vérifiez votre connexion, puis cliquez à nouveau.",
+    "admUnsentTab": "Non envoyées",
+    "admUnsentHint": "Le client n'a pas cliqué pour envoyer sa demande sur WhatsApp ou Instagram. Contactez-le si besoin."
   },
   "en": {
     "home": "Home",
@@ -835,7 +845,6 @@
     "find": "Find",
     "orderNumber": "Order reference",
     "whatsapp": "Confirm on WhatsApp",
-    "instagram": "Confirm on Instagram",
     "copyOrder": "Copy order summary",
     "orderCopied": "Order summary copied! Send it on WhatsApp or Instagram.",
     "selectPlan": "Choose an option / pack",
@@ -1455,7 +1464,18 @@
     "admNoReceipt": "No receipt attached",
     "INVALID_RECEIPT": "Receipt refused: send an image (JPG, PNG, WebP) or a PDF of 4 MB maximum.",
     "RECEIPT_CLOSED": "This order is already paid or cancelled: the receipt can no longer be changed.",
-    "receiptFormats": "Photo, screenshot or PDF, 4 MB maximum."
+    "receiptFormats": "Photo, screenshot or PDF, 4 MB maximum.",
+    "orderUnsentTitle": "Last step: send your request",
+    "orderUnsentText": "Your request is not saved yet. Open WhatsApp or Instagram with the button below, then send us the summary.",
+    "orderUnsentStatus": "Request to send",
+    "sendWhatsapp": "Send on WhatsApp",
+    "sendInstagram": "Send on Instagram",
+    "resendWhatsapp": "Send again on WhatsApp",
+    "resendInstagram": "Send again on Instagram",
+    "sendInstagramHint": "On WhatsApp the message is already written. On Instagram, paste the copied summary.",
+    "sendNotRecorded": "The send was not recorded. Check your connection, then click again.",
+    "admUnsentTab": "Not sent",
+    "admUnsentHint": "The customer has not clicked to send the request on WhatsApp or Instagram. Contact them if needed."
   },
   "ar": {
     "home": "الرئيسية",
@@ -1564,7 +1584,6 @@
     "find": "بحث",
     "orderNumber": "مرجع الطلب",
     "whatsapp": "تأكيد عبر واتساب",
-    "instagram": "تأكيد عبر إنستغرام",
     "copyOrder": "نسخ ملخص الطلب",
     "orderCopied": "تم نسخ ملخص الطلب! أرسله عبر واتساب أو إنستغرام.",
     "selectPlan": "اختر الباقة أو الخيار",
@@ -2184,6 +2203,17 @@
     "admNoReceipt": "لا يوجد إيصال مرفق",
     "INVALID_RECEIPT": "تم رفض الإيصال: أرسل صورة (JPG أو PNG أو WebP) أو ملف PDF بحد أقصى 4 ميغابايت.",
     "RECEIPT_CLOSED": "تم دفع هذا الطلب أو إلغاؤه: لا يمكن تعديل الإيصال.",
-    "receiptFormats": "صورة أو لقطة شاشة أو PDF، بحد أقصى 4 ميغابايت."
+    "receiptFormats": "صورة أو لقطة شاشة أو PDF، بحد أقصى 4 ميغابايت.",
+    "orderUnsentTitle": "الخطوة الأخيرة: أرسل طلبك",
+    "orderUnsentText": "لم يتم تسجيل طلبك بعد. افتح واتساب أو إنستغرام بالزر أدناه ثم أرسل لنا الملخص.",
+    "orderUnsentStatus": "طلب في انتظار الإرسال",
+    "sendWhatsapp": "إرسال عبر واتساب",
+    "sendInstagram": "إرسال عبر إنستغرام",
+    "resendWhatsapp": "إعادة الإرسال عبر واتساب",
+    "resendInstagram": "إعادة الإرسال عبر إنستغرام",
+    "sendInstagramHint": "على واتساب الرسالة جاهزة. على إنستغرام ألصق الملخص المنسوخ.",
+    "sendNotRecorded": "لم يتم تسجيل الإرسال. تحقق من اتصالك ثم اضغط مجدداً.",
+    "admUnsentTab": "غير مرسلة",
+    "admUnsentHint": "لم يضغط العميل على إرسال الطلب عبر واتساب أو إنستغرام. تواصل معه عند الحاجة."
   }
 }

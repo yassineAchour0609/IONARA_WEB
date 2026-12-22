@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, CheckCircle2, ClipboardList, Clock, Coins, Copy, CopyCheck, CreditCard, Eye, EyeOff, Gift, KeyRound, LifeBuoy, Mail, MessageCircle, PackageOpen, Paperclip, Search, ShieldCheck, ShoppingBag, Wallet, XCircle } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ClipboardList, Clock, Coins, Copy, CopyCheck, CreditCard, Eye, EyeOff, Gift, KeyRound, LifeBuoy, Mail, MessageCircle, PackageOpen, Paperclip, Search, Send, ShieldCheck, ShoppingBag, Wallet, XCircle } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
 import { payLabelKey, redirectToPayment, phaseOf, StatusPill, type Phase } from './ShopDialogs';
 import { ReceiptLink, ReceiptUpload } from './OrderReceipt';
+import { SendRequest, needsSending } from './OrderSend';
 import { regionName } from '@/lib/regions';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
@@ -55,7 +56,7 @@ const timeOf = (order: Order) => order.createdAt ? new Date(order.createdAt).get
 function OrderStatusChip({ order }: { order: Order }) {
   const s = useShop();
   const phase = phaseOf(order);
-  return <span className={'oh-status ' + phase}><span className="oh-dot" aria-hidden="true" />{s.t(phaseLabel(phase))}</span>;
+  return <span className={'oh-status ' + phase}><span className="oh-dot" aria-hidden="true" />{s.t(needsSending(order) ? 'orderUnsentStatus' : phaseLabel(phase))}</span>;
 }
 
 function OrderItemLine({ item, product }: { item: Order['items'][number]; product?: Product }) {
@@ -248,7 +249,7 @@ function OrderProgress({ order, phase }: { order: Order; phase: Phase }) {
   const isProcessing = order.status === 'processing' || order.status === 'delivered';
   const isDelivered = order.status === 'delivered';
   const steps: { key: MessageKey; done: boolean; icon: typeof Clock }[] = [
-    { key: 'stepOrderPlaced', done: true, icon: ClipboardList },
+    { key: 'stepOrderPlaced', done: !needsSending(order), icon: ClipboardList },
     { key: 'stepPaymentVerified', done: isPaid, icon: Wallet },
     { key: 'stepProcessing', done: isProcessing, icon: PackageOpen },
     { key: 'stepDelivered', done: isDelivered, icon: KeyRound },
@@ -327,12 +328,13 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
   const accounts = order.deliveredAccounts || [];
   const payLabel = s.t(payLabelKey(order.paymentMethod));
   const waHref = (s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/') + '?text=' + encodeURIComponent('IONARA — ' + s.t('reference') + ': ' + order.orderNumber);
-  const banner = {
+  const unsent = needsSending(order);
+  const banner = unsent ? { icon: Send, title: 'orderUnsentTitle', text: 'orderUnsentText' } : {
     delivered: { icon: CheckCircle2, title: 'orderDeliveredTitle', text: accounts.length ? 'orderDeliveredReady' : 'orderDeliveredNoAccounts' },
     preparing: { icon: Clock, title: 'orderPreparingTitle', text: 'orderPreparingText' },
     unpaid: { icon: CreditCard, title: 'orderAwaitingPayTitle', text: 'orderAwaitingPayText' },
     cancelled: { icon: XCircle, title: 'status_cancelled', text: 'orderCancelledText' },
-  }[phase] as { icon: typeof Clock; title: MessageKey; text: MessageKey };
+  }[phase];
   const BannerIcon = banner.icon;
   const itemCount = order.items.reduce((n, item) => n + item.quantity, 0);
   const subtotal = order.subtotal ?? order.items.reduce((n, item) => n + item.price * item.quantity, 0);
@@ -360,8 +362,8 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
       <div className="od-status" role="status" aria-live="polite">
         <span className="od-status-icon">{phase === 'preparing' ? <span className="usdt-pulse" /> : <BannerIcon size={22} />}</span>
         <div>
-          <strong>{s.t(banner.title)}</strong>
-          <p>{s.t(banner.text)}</p>
+          <strong>{s.t(banner.title as MessageKey)}</strong>
+          <p>{s.t(banner.text as MessageKey)}</p>
         </div>
         {waiting && <span className="od-live"><span className="od-live-dot" aria-hidden="true" />{s.t('orderUpdatedLive')}</span>}
       </div>
@@ -370,6 +372,7 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
 
     <div className="order-grid">
       <section className="order-main">
+        {unsent && <div className="co-card"><SendRequest order={order} onUpdate={setOrder} /></div>}
         {phase === 'unpaid' && <div className="co-card"><PaymentActions order={order} onUpdate={setOrder} /></div>}
 
         {accounts.length > 0 && <div className="co-card cred-section">
@@ -398,7 +401,7 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
             <span className="cred-section-icon"><KeyRound size={20} /></span>
             <div>
               <h2>{s.t('deliveredAccountsTitle')}</h2>
-              <p>{s.t(phase === 'preparing' ? 'accountsPendingText' : banner.text)}</p>
+              <p>{s.t(phase === 'preparing' ? 'accountsPendingText' : banner.text as MessageKey)}</p>
             </div>
           </div>
           {phase === 'preparing' && <div className="cred-skeleton" aria-hidden="true">

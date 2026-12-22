@@ -86,14 +86,22 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
   await expect(page.locator('.cart-button span')).toHaveText('1');
   await page.unroute('**/api/orders');
   await page.getByRole('button',{name:/Submit order request/}).click();
-  await expect(page.getByRole('heading',{name:'Order request saved',exact:true})).toBeVisible();
+  // The request only counts as saved once the customer clicked to send it.
   const done=page.locator('.co-done');
-  await expect(done).toContainText('Awaiting confirmation · Unpaid');
+  await expect(done.getByRole('heading',{name:'Last step: send your request',exact:true})).toBeVisible();
+  await expect(done.getByRole('button',{name:'Continue shopping',exact:true})).toHaveCount(0);
   await expect(done.locator('.receipt-field')).toContainText('Receipt attached');
   const receiptAddress=await done.getByRole('link',{name:'Open the receipt',exact:true}).getAttribute('href');
   expect((await page.request.get(receiptAddress)).headers()['content-type']).toContain('image/png');
-  await expect(done.getByRole('link',{name:'Confirm on WhatsApp',exact:true})).toBeVisible();
-  await expect(done.getByRole('link',{name:'Confirm on Instagram',exact:true})).toBeVisible();
+  await expect(done.getByRole('link',{name:'Send on Instagram',exact:true})).toBeVisible();
+  const whatsapp=done.getByRole('link',{name:'Send on WhatsApp',exact:true});
+  await expect(whatsapp).toHaveAttribute('href',/^https:\/\/wa\.me\/\d+\?text=.*ION-/);
+  await page.context().route('https://wa.me/**',route=>route.fulfill({body:'ok'}));
+  const popup=page.waitForEvent('popup');
+  await whatsapp.click();
+  await (await popup).close();
+  await expect(done.getByRole('heading',{name:'Order request saved',exact:true})).toBeVisible();
+  await expect(done).toContainText('Awaiting confirmation · Unpaid');
   await expect(done.getByRole('button',{name:'Copy order summary',exact:true})).toBeVisible();
   const reference=await page.locator('.order-reference').innerText();
   expect(reference).toMatch(/^ION-/);
