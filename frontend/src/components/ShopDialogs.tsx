@@ -2,10 +2,10 @@
 import { LibraryBrowser, formatCount, useLibrary } from './GameLibrary';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Search, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut, UserRound } from 'lucide-react';
+import { CheckCircle2, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
-import { intlLocale, type MessageKey } from '@/i18n';
+import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 import Dialog from './Dialog';
 import AuthDialog from './AuthDialog';
