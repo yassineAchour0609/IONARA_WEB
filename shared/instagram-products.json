@@ -56,7 +56,15 @@
     { "id": "10", "label": "10 €", "region": "fr", "prices": { "TND": 40 } },
     { "id": "20", "label": "20 €", "region": "fr", "prices": { "TND": 80 } },
     { "id": "50", "label": "50 €", "region": "fr", "prices": { "TND": 195 } },
-    { "id": "100", "label": "100 €", "region": "fr", "prices": { "TND": 390 } }
+    { "id": "100", "label": "100 €", "region": "fr", "prices": { "TND": 390 } },
+    { "id": "sa-10", "label": "10 $", "region": "sa", "prices": { "TND": 45 } },
+    { "id": "sa-20", "label": "20 $", "region": "sa", "prices": { "TND": 90 } },
+    { "id": "sa-50", "label": "50 $", "region": "sa", "prices": { "TND": 210 } },
+    { "id": "sa-100", "label": "100 $", "region": "sa", "prices": { "TND": 420 } },
+    { "id": "ae-10", "label": "10 $", "region": "ae", "prices": { "TND": 45 } },
+    { "id": "ae-20", "label": "20 $", "region": "ae", "prices": { "TND": 90 } },
+    { "id": "ae-50", "label": "50 $", "region": "ae", "prices": { "TND": 210 } },
+    { "id": "ae-100", "label": "100 $", "region": "ae", "prices": { "TND": 420 } }
   ], "regions": [
     { "id": "fr", "label": "France", "flag": "🇫🇷" },
     { "id": "us", "label": "États-Unis", "flag": "🇺🇸" },

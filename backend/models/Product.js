@@ -91,7 +91,8 @@ async function addGiftCardRegions(cards) {
 }
 
 // The PSN card moves once from its first five euro regions to the four regions the shop sells. Its amounts are
-// in euros, so they stay for France only; the other regions show "on request" until their amounts are added.
+// in euros, so they stay for France only; Saudi Arabia and the Emirates get their own dollar amounts, and a region
+// without amounts (United States for now) shows "on request".
 // A card whose regions were edited in the admin panel is left alone, and so are its own prices.
 const PSN_REGIONS_FLAG = 'psn_card_regions_v2';
 
@@ -108,6 +109,9 @@ async function updatePsnRegions(cards) {
       data.regions = card.regions;
       data.defaultRegion = 'fr';
       if (data.plans && !data.plans.some(pl => pl.region)) data.plans = data.plans.map(pl => ({ ...pl, region: 'fr' }));
+      const priced = new Set((data.plans || []).map(pl => pl.region));
+      data.plans = [...(data.plans || []), ...card.plans.filter(pl => pl.region !== 'fr' && !priced.has(pl.region))
+        .map(pl => ({ ...pl, prices: { TND: null, EUR: null, USD: null, ...pl.prices } }))];
       if (data.title === 'Carte PSN (EUR)') data.title = card.title;
       if (data.description?.startsWith('Carte PlayStation Store en euros')) data.description = data.description.replace(' en euros', '');
       await tx.query('UPDATE products SET data = $2::jsonb, updated_at = NOW() WHERE slug = $1', [card.slug, JSON.stringify(data)]);

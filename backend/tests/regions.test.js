@@ -22,7 +22,7 @@ test('existing gift cards get their regions once and admin choices are kept', as
   const psn = await Product.find('carte-psn');
   assert.deepEqual(psn.regions.map(r => r.id), ['fr', 'us', 'sa', 'ae']);
   assert.equal(psn.defaultRegion, 'fr');
-  assert.equal(psn.plans.length, 4);
+  assert.equal(psn.plans.length, 12);
   assert.deepEqual((await Product.find('carte-steam')).regions, own);
   // Regions removed later from the admin panel do not come back.
   await Product.update('carte-psn', bare('carte-psn'));
@@ -32,14 +32,18 @@ test('existing gift cards get their regions once and admin choices are kept', as
 
 test('the PSN card moves once from its five euro regions to the four sold ones, keeping its prices', async () => {
   const old = { ...bare('carte-psn'), title: 'Carte PSN (EUR)', defaultRegion: 'fr', regions: ['fr', 'de', 'it', 'es', 'be'].map(id => ({ id, label: id })) };
-  old.plans = old.plans.map(({ region, ...pl }) => ({ ...pl, prices: { ...pl.prices, TND: pl.prices.TND + 1 } }));
+  old.plans = old.plans.slice(0, 4).map(({ region, ...pl }) => ({ ...pl, prices: { ...pl.prices, TND: pl.prices.TND + 1 } }));
   await Product.update('carte-psn', old);
   await db.query("DELETE FROM settings WHERE key = 'psn_card_regions_v2'");
   assert.equal(await Product.updatePsnRegions(cards), true);
   const psn = await Product.find('carte-psn');
   assert.equal(psn.title, 'Carte PSN');
   assert.deepEqual(psn.regions.map(r => r.id), ['fr', 'us', 'sa', 'ae']);
-  assert.deepEqual(psn.plans.map(pl => [pl.region, pl.prices.TND]), [['fr', 41], ['fr', 81], ['fr', 196], ['fr', 391]]);
+  const of = region => psn.plans.filter(pl => pl.region === region).map(pl => [pl.label, pl.prices.TND]);
+  assert.deepEqual(of('fr'), [['10 €', 41], ['20 €', 81], ['50 €', 196], ['100 €', 391]]);
+  for (const region of ['sa', 'ae']) assert.deepEqual(of(region), [['10 $', 45], ['20 $', 90], ['50 $', 210], ['100 $', 420]]);
+  assert.deepEqual(of('us'), []);
+  assert.equal(psn.plans.length, 12);
   assert.equal(await Product.updatePsnRegions(cards), false);
 });
 
