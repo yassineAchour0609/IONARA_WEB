@@ -25,8 +25,8 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
   const href = '/produit/' + live.slug;
   const badge = badgeFor(live);
   const icon = platformIcon(live.platform);
-  // Products sold in several options (amounts, durations) are chosen on their page.
-  const hasOptions = Boolean(live.plans?.length);
+  // Products sold in several options (amounts, durations, regions) are chosen on their page.
+  const hasOptions = Boolean(live.plans?.length) || (live.regions?.length || 0) > 1;
   // The light under the pointer follows it across the card (CSS variables, no re-render).
   const glow = (e: ReactPointerEvent<HTMLElement>) => {
     if (e.pointerType !== 'mouse') return;

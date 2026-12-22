@@ -67,6 +67,7 @@
 .admin-fieldset > .button { justify-self: start; }
 .admin-subrow { display: grid; grid-template-columns: 1fr 1.6fr repeat(3, 0.9fr) auto; gap: 8px; align-items: center; }
 .admin-subrow.regions { grid-template-columns: 1fr 2fr 0.8fr auto; }
+.admin-region-presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-more { padding-top: 14px; border-top: 1px solid var(--line); }
 .admin-more summary { width: fit-content; cursor: pointer; color: var(--text-2); font: 500 0.9375rem var(--font-head); }
 .admin-more summary:hover { color: var(--text); }

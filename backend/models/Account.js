@@ -118,6 +118,10 @@ async function assignToOrder(order) {
       const { rows: done } = await tx.query('SELECT COUNT(*)::int AS n FROM product_accounts WHERE product_slug = $1 AND order_id = $2', [slug, order._id]);
       const need = quantity - Number(done[0].n);
       if (need <= 0) continue;
+      // Stock lines do not say which region they are for: a card sold in several regions is never handed
+      // over automatically, so nobody receives a code for the wrong region.
+      const { rows: multi } = await tx.query("SELECT 1 FROM products WHERE slug = $1 AND jsonb_array_length(data->'regions') > 1", [slug]);
+      if (multi.length) { missing += need; continue; }
       const { rows: picked } = await tx.query(
         "SELECT id FROM product_accounts WHERE product_slug = $1 AND status = 'available' ORDER BY created_at LIMIT $2 FOR UPDATE",
         [slug, need],

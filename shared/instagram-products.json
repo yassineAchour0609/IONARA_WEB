@@ -48,11 +48,20 @@
     { "id": "20", "label": "20 $", "prices": { "TND": 80 } },
     { "id": "50", "label": "50 $", "prices": { "TND": 190 } },
     { "id": "100", "label": "100 $", "prices": { "TND": 390 } }
-  ], "description": "Rechargez votre portefeuille Steam instantanément (PC, Mac, SteamOS, Linux)." },
+  ], "regions": [
+    { "id": "us", "label": "États-Unis", "flag": "🇺🇸" },
+    { "id": "global", "label": "Global", "flag": "🌍" }
+  ], "defaultRegion": "us", "description": "Rechargez votre portefeuille Steam instantanément (PC, Mac, SteamOS, Linux)." },
   { "slug": "carte-psn", "title": "Carte PSN (EUR)", "image": "/assets/covers/carte-psn.webp", "platform": "PlayStation", "category": "giftcards", "prices": {}, "plans": [
     { "id": "10", "label": "10 €", "prices": { "TND": 40 } },
     { "id": "20", "label": "20 €", "prices": { "TND": 80 } },
     { "id": "50", "label": "50 €", "prices": { "TND": 195 } },
     { "id": "100", "label": "100 €", "prices": { "TND": 390 } }
-  ], "description": "Carte PlayStation Store en euros : jeux, abonnement PS Plus, films et séries, extensions et DLC." }
+  ], "regions": [
+    { "id": "fr", "label": "France", "flag": "🇫🇷" },
+    { "id": "de", "label": "Allemagne", "flag": "🇩🇪" },
+    { "id": "it", "label": "Italie", "flag": "🇮🇹" },
+    { "id": "es", "label": "Espagne", "flag": "🇪🇸" },
+    { "id": "be", "label": "Belgique", "flag": "🇧🇪" }
+  ], "defaultRegion": "fr", "description": "Carte PlayStation Store en euros : jeux, abonnement PS Plus, films et séries, extensions et DLC." }
 ]

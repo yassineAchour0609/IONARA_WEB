@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle2, FileUp, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
+import { RegionFlag } from '../RegionFlag';
+import { REGION_PRESETS } from '@/lib/regions';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -375,6 +377,10 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
 
       <fieldset className="span-3 admin-fieldset">
         <legend>{s.t('admRegions')}</legend>
+        <p className="muted small">{s.t('admRegionsHint')}</p>
+        <div className="admin-region-presets">
+          {REGION_PRESETS.filter(p => !f.regions.some(r => r.id === p.id)).map(p => <button type="button" className="button secondary small" key={p.id} onClick={() => set('regions', [...f.regions, { id: p.id, label: p.names.fr, flag: p.flag }])}><RegionFlag flag={p.flag} />{p.names[s.locale]}</button>)}
+        </div>
         {f.regions.map((r, i) => <div className="admin-subrow regions" key={i}>
           <input aria-label={s.t('admPlanId')} placeholder={s.t('admPlanId')} dir="ltr" value={r.id} onChange={e => set('regions', f.regions.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} />
           <input aria-label={s.t('admPlanLabel')} placeholder={s.t('admPlanLabel')} value={r.label} onChange={e => set('regions', f.regions.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />

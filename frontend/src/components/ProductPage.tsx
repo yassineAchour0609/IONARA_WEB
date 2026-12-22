@@ -10,6 +10,8 @@ import { ProductCard } from './ProductCard';
 import { platformIcon } from './CatalogMegaMenu';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
+import { RegionFlag } from './RegionFlag';
+import { regionName } from '@/lib/regions';
 import { LibraryShowcase, formatCount } from './GameLibrary';
 
 const PLAYER_FIELDS = ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'steamOffline', 'giftRecipient'];
@@ -148,9 +150,10 @@ export function ProductPage({ slug }: { slug: string }) {
               <legend>{s.t('selectRegion')}</legend>
               <div className="option-grid">
                 {product.regions.map(r => <button type="button" key={r.id} className={r.id === region ? 'option-chip active' : 'option-chip'} aria-pressed={r.id === region} onClick={() => setRegion(r.id)}>
-                  <span>{r.flag} {r.label}</span>
+                  <span className="region-name"><RegionFlag flag={r.flag} />{regionName(r, s.locale)}</span>
                 </button>)}
               </div>
+              <p className="region-hint">{s.t('regionHint')}</p>
             </fieldset>}
             <label className="pdp-field"><span>{fieldLabel}</span><input value={playerAccount} maxLength={160} onChange={e => setPlayerAccount(e.target.value)} placeholder={fieldLabel} /></label>
 

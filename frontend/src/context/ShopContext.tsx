@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { dictionaries, intlLocale, type Locale, type MessageKey } from '@/i18n';
+import { regionName } from '@/lib/regions';
 import { api, ApiError } from '@/lib/api';
 import type { CartItem, CurrencyCode, Product, User } from '@/types';
 
@@ -169,7 +170,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     const plan = item.planId ? product.plans?.find(pl => pl.id === item.planId) : undefined;
     const unitPrice = (plan ? plan.prices : product.prices)[currency];
     const region = item.region ? product.regions?.find(r => r.id === item.region) : undefined;
-    const details = [plan?.label, region && `${region.flag ? region.flag + ' ' : ''}${region.label}`].filter(Boolean).join(' · ');
+    const details = [plan?.label, region && regionName(region, locale)].filter(Boolean).join(' · ');
     const displayTitle = details ? `${title(product)} (${details})` : title(product);
     return { ...item, key: itemKey(item), product, plan, unitPrice, displayTitle };
   });
