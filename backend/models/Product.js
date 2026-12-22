@@ -91,8 +91,8 @@ async function addGiftCardRegions(cards) {
 }
 
 // The PSN card moves once from its first five euro regions to the four regions the shop sells. Its amounts are
-// in euros, so they stay for France only; Saudi Arabia and the Emirates get their own dollar amounts, and a region
-// without amounts (United States for now) shows "on request".
+// in euros, so they stay for France only; the United States, Saudi Arabia and the Emirates get their
+// own dollar amounts.
 // A card whose regions were edited in the admin panel is left alone, and so are its own prices.
 const PSN_REGIONS_FLAG = 'psn_card_regions_v2';
 

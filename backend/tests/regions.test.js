@@ -22,7 +22,7 @@ test('existing gift cards get their regions once and admin choices are kept', as
   const psn = await Product.find('carte-psn');
   assert.deepEqual(psn.regions.map(r => r.id), ['fr', 'us', 'sa', 'ae']);
   assert.equal(psn.defaultRegion, 'fr');
-  assert.equal(psn.plans.length, 12);
+  assert.equal(psn.plans.length, 16);
   assert.deepEqual((await Product.find('carte-steam')).regions, own);
   // Regions removed later from the admin panel do not come back.
   await Product.update('carte-psn', bare('carte-psn'));
@@ -42,8 +42,8 @@ test('the PSN card moves once from its five euro regions to the four sold ones, 
   const of = region => psn.plans.filter(pl => pl.region === region).map(pl => [pl.label, pl.prices.TND]);
   assert.deepEqual(of('fr'), [['10 €', 41], ['20 €', 81], ['50 €', 196], ['100 €', 391]]);
   for (const region of ['sa', 'ae']) assert.deepEqual(of(region), [['10 $', 45], ['20 $', 90], ['50 $', 210], ['100 $', 420]]);
-  assert.deepEqual(of('us'), []);
-  assert.equal(psn.plans.length, 12);
+  assert.deepEqual(of('us'), [['10 $', 40], ['20 $', 80], ['50 $', 195], ['100 $', 390]]);
+  assert.equal(psn.plans.length, 16);
   assert.equal(await Product.updatePsnRegions(cards), false);
 });
 
@@ -51,6 +51,7 @@ test('an amount tied to a region is refused for another region, and must name a 
   const list = cards.map(c => parseProduct({ ...c }));
   assert.throws(() => catalog.quote([{ slug: 'carte-psn', planId: '20', region: 'us', quantity: 1 }], 'TND', '', list), { code: 'INVALID_ORDER' });
   assert.throws(() => catalog.quote([{ slug: 'carte-psn', region: 'us', quantity: 1 }], 'TND', '', list), { code: 'PRICE_UNAVAILABLE' });
+  assert.equal(catalog.quote([{ slug: 'carte-psn', planId: 'us-20', region: 'us', quantity: 1 }], 'TND', '', list).total, 80);
   const psn = cards.find(c => c.slug === 'carte-psn');
   assert.throws(() => parseProduct({ ...psn, regions: psn.regions.slice(1) }), { code: 'INVALID_PRODUCT' });
 });
