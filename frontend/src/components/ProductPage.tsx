@@ -7,17 +7,13 @@ import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { ProductReview } from '@/types';
 import { ProductCard } from './ProductCard';
+import { playerFieldKeyFor } from './ShopDialogs';
 import { platformIcon } from './CatalogMegaMenu';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
 import { LibraryShowcase, formatCount } from './GameLibrary';
 
-const PLAYER_FIELDS = ['riotId', 'microsoftEmail', 'consoleId', 'eaId', 'steamOffline', 'giftRecipient'];
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
-
-function playerFieldKey(accountField?: string): MessageKey {
-  return (PLAYER_FIELDS.includes(accountField || 'steamOffline') ? 'playerField_' + (accountField || 'steamOffline') : 'playerFieldLabel') as MessageKey;
-}
 
 function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return <span className="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <Star key={i} size={size} fill={i <= Math.round(value) ? 'currentColor' : 'none'} />)}</span>;
@@ -65,7 +61,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const title = s.title(product);
   const activePlan = product.plans?.find(pl => pl.id === planId);
   const activePrice = (activePlan ? activePlan.prices : product.prices)[s.currency];
-  const fieldLabel = s.t(playerFieldKey(product.accountField));
+  const fieldKey = playerFieldKeyFor(product.accountField);
   const fav = s.favorites.includes(product.slug);
   const rating = product.rating;
   const reviewCount = product.reviewCount ?? reviews.length;
@@ -152,7 +148,7 @@ export function ProductPage({ slug }: { slug: string }) {
                 </button>)}
               </div>
             </fieldset>}
-            <label className="pdp-field"><span>{fieldLabel}</span><input value={playerAccount} maxLength={160} onChange={e => setPlayerAccount(e.target.value)} placeholder={fieldLabel} /></label>
+            {fieldKey && <label className="pdp-field"><span>{s.t(fieldKey)}</span><input value={playerAccount} maxLength={160} onChange={e => setPlayerAccount(e.target.value)} placeholder={s.t(fieldKey)} /></label>}
 
             <div className="pdp-price-row">
               <span className="muted">{s.t('priceLabel')}</span>

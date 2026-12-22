@@ -331,7 +331,7 @@ function analyze(rawText, fileName = '') {
   const product = {
     slug, title, image, platform: platform.slice(0, 60), category, description,
     featured: true, inStock: !/^(0|non|no|rupture|epuise)/.test(fold(meta.stock || '')), active: true,
-    accountField: /steam/i.test(platform) ? 'steamOffline' : '',
+    accountField: '',
     prices, keyGames: highlights.slice(0, 12), library: games,
   };
   if (meta.trailer && /^https:\/\/\S+$/.test(meta.trailer)) product.trailerUrl = meta.trailer;

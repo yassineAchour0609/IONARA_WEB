@@ -131,7 +131,7 @@ function PromoTiles() {
   const eligible = s.catalog.filter(bundleEligible);
   const dealCovers = eligible.filter(p => p.slug !== pack?.slug).slice(0, 3);
   if (!pack && eligible.length < 3) return null;
-  return <div className="promo-tiles">
+  return <div className={'promo-tiles' + (pack && eligible.length >= 3 ? '' : ' solo')}>
     {pack && <article className="promo-tile">
       <div className="promo-copy">
         <p className="promo-kicker"><Library size={15} aria-hidden="true" />{pack.platform} · {s.t('libraryGamesCount').replace('{n}', formatCount(pack.libraryCount || 0, s.locale))}</p>

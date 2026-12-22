@@ -10,7 +10,7 @@ import { coverSrc } from '@/lib/covers';
 type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings' | 'security';
 const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings], ['security', 'admTabSecurity', ShieldCheck]];
 const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'] as const;
-const ACCOUNT_FIELDS: [string, MessageKey][] = [['', 'admFieldNone'], ['steamOffline', 'playerField_steamOffline'], ['consoleId', 'playerField_consoleId'], ['eaId', 'playerField_eaId'], ['microsoftEmail', 'playerField_microsoftEmail'], ['riotId', 'playerField_riotId'], ['giftRecipient', 'playerField_giftRecipient']];
+const ACCOUNT_FIELDS: [string, MessageKey][] = [['', 'admFieldNone'], ['consoleId', 'playerField_consoleId'], ['eaId', 'playerField_eaId'], ['microsoftEmail', 'playerField_microsoftEmail'], ['riotId', 'playerField_riotId'], ['giftRecipient', 'playerField_giftRecipient']];
 const CURRENCIES: CurrencyCode[] = ['TND', 'EUR', 'USD'];
 
 export function AdminPage() {
@@ -153,7 +153,7 @@ function toInput(p?: Product): ProductInput {
   return {
     slug: p?.slug || '', title: p?.title || '', image: p?.image || '', platform: p?.platform || '', category: p?.category || 'steam',
     description: p?.description || '', featured: Boolean(p?.featured), inStock: p ? p.inStock : true, active: p ? p.active !== false : true,
-    accountField: p?.accountField || '', trailerUrl: p?.trailerUrl || '', prices: priceText(p?.prices), keyGames: (p?.keyGames || []).join('\n'),
+    accountField: p?.accountField === 'steamOffline' ? '' : p?.accountField || '', trailerUrl: p?.trailerUrl || '', prices: priceText(p?.prices), keyGames: (p?.keyGames || []).join('\n'),
     plans: (p?.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: priceText(pl.prices) })),
     regions: (p?.regions || []).map(r => ({ id: r.id, label: r.label, flag: r.flag || '' })),
     defaultPlan: p?.defaultPlan || '', defaultRegion: p?.defaultRegion || '',
