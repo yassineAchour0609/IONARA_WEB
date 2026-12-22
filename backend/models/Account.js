@@ -101,41 +101,79 @@ async function encryptLegacy() {
   return rows.length;
 }
 
-// Gives the order one available account per purchased unit, for products that have accounts in stock.
-// Returns { missing, untracked }: units not served because the stock ran out, and units of products
-// that have no accounts at all (delivered by hand, like top-ups on the player's own account).
-async function assignToOrder(order) {
+const slugOf = productId => String(productId || '').split(':')[0];
+function unitsBySlug(order) {
   const wanted = {};
-  for (const item of order.items) {
-    const slug = String(item.productId || '').split(':')[0];
-    wanted[slug] = (wanted[slug] || 0) + item.quantity;
-  }
+  for (const item of order.items) wanted[slugOf(item.productId)] = (wanted[slugOf(item.productId)] || 0) + item.quantity;
+  return wanted;
+}
+
+// Served on the player's own account rather than with an account or code from the stock: top-ups, passes,
+// and products asking for the player's ID.
+const HAND_DELIVERED_CATEGORIES = ['currencies', 'passes'];
+const HAND_DELIVERED_FIELDS = ['consoleId', 'eaId', 'microsoftEmail', 'riotId', 'giftRecipient'];
+
+// For each product: how many accounts are available, and whether the admin serves it by hand. By hand means:
+// - a card sold in several regions: stock lines do not say which region they are for, so nobody may receive
+//   a code for the wrong one;
+// - a product served on the player's own account, as long as no account was ever stocked for it;
+// - a product that is no longer in the catalog, since nothing can be stocked for it.
+async function supplyOf(slugs, q = db) {
+  if (!slugs.length) return {};
+  const { rows } = await q.query(
+    `SELECT w.slug, p.slug IS NOT NULL AS known, p.data->>'accountField' AS account_field, p.data->>'category' AS category,
+       COALESCE(jsonb_array_length(p.data->'regions'), 0) AS regions,
+       (SELECT COUNT(*) FROM product_accounts a WHERE a.product_slug = w.slug)::int AS tracked,
+       (SELECT COUNT(*) FROM product_accounts a WHERE a.product_slug = w.slug AND a.status = 'available')::int AS available
+     FROM unnest($1::text[]) AS w(slug) LEFT JOIN products p ON p.slug = w.slug`,
+    [slugs],
+  );
+  return Object.fromEntries(rows.map(r => {
+    const byHand = !Number(r.tracked) && (!r.known || HAND_DELIVERED_CATEGORIES.includes(r.category) || HAND_DELIVERED_FIELDS.includes(r.account_field));
+    return [r.slug, { available: Number(r.available), manual: Number(r.regions) > 1 || byHand }];
+  }));
+}
+
+// What each order still needs before it can be delivered (admin list), one array per order:
+// { slug, title, needed, available, manual } per product with units left to hand over.
+async function pendingFor(orders) {
+  const supply = await supplyOf([...new Set(orders.flatMap(o => Object.keys(unitsBySlug(o))))]);
+  return orders.map(order => Object.entries(unitsBySlug(order)).map(([slug, quantity]) => ({
+    slug,
+    title: order.items.filter(i => slugOf(i.productId) === slug).map(i => i.title).join(', '),
+    needed: quantity - order.deliveredAccounts.filter(a => a.productSlug === slug).length,
+    ...supply[slug],
+  })).filter(line => line.needed > 0));
+}
+
+// Gives the order one available account per purchased unit. Returns { missing, manual }: units the stock
+// could not serve, and units the admin serves by hand (see supplyOf).
+// `complete`: all or nothing, no account leaves the stock when some are missing.
+async function assignToOrder(order, { complete = false } = {}) {
   return db.withTransaction(async tx => {
-    let missing = 0, untracked = 0;
+    // Two confirmations of the same order at once must not hand over its accounts twice.
+    await tx.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order._id]);
+    const wanted = unitsBySlug(order);
+    const supply = await supplyOf(Object.keys(wanted), tx);
+    const picks = [];
+    let missing = 0, manual = 0;
     for (const [slug, quantity] of Object.entries(wanted)) {
-      const { rows: tracked } = await tx.query('SELECT COUNT(*)::int AS n FROM product_accounts WHERE product_slug = $1', [slug]);
-      if (!Number(tracked[0].n)) { untracked += quantity; continue; }
       const { rows: done } = await tx.query('SELECT COUNT(*)::int AS n FROM product_accounts WHERE product_slug = $1 AND order_id = $2', [slug, order._id]);
       const need = quantity - Number(done[0].n);
       if (need <= 0) continue;
-      // Stock lines do not say which region they are for: a card sold in several regions is never handed
-      // over automatically, so nobody receives a code for the wrong region.
-      const { rows: multi } = await tx.query("SELECT 1 FROM products WHERE slug = $1 AND jsonb_array_length(data->'regions') > 1", [slug]);
-      if (multi.length) { missing += need; continue; }
+      if (supply[slug].manual) { manual += need; continue; }
       const { rows: picked } = await tx.query(
         "SELECT id FROM product_accounts WHERE product_slug = $1 AND status = 'available' ORDER BY created_at LIMIT $2 FOR UPDATE",
         [slug, need],
       );
-      if (picked.length) {
-        await tx.query(
-          "UPDATE product_accounts SET status = 'delivered', order_id = $2, delivered_at = NOW() WHERE id = ANY($1::uuid[])",
-          [picked.map(p => p.id), order._id],
-        );
-      }
+      picks.push(...picked.map(p => p.id));
       missing += need - picked.length;
     }
-    return { missing, untracked };
+    if (picks.length && !(complete && missing)) {
+      await tx.query("UPDATE product_accounts SET status = 'delivered', order_id = $2, delivered_at = NOW() WHERE id = ANY($1::uuid[])", [picks, order._id]);
+    }
+    return { missing, manual };
   });
 }
 
-module.exports = { list, reveal, stock, addMany, update, remove, forOrders, assignToOrder, encryptLegacy };
+module.exports = { list, reveal, stock, addMany, update, remove, forOrders, pendingFor, assignToOrder, encryptLegacy };

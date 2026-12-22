@@ -127,6 +127,8 @@ export interface Order {
   items: { productId: string; title: string; quantity: number; price: number }[];
   deliveredAccounts?: DeliveredAccount[];
   hiddenAccounts?: number;
+  // Admin list only: products with units left to hand over. `manual` ones are sent by the admin, not from the stock.
+  pendingDelivery?: { slug: string; title: string; needed: number; available: number; manual: boolean }[];
   discount?: number;
   subtotal?: number;
 }

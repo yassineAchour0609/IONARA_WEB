@@ -5,6 +5,7 @@ const Order = require('../models/Order');
 const Account = require('../models/Account');
 const User = require('../models/User');
 const mailer = require('./mailer');
+const { ApiError } = require('./errors');
 const { publicUrl } = require('./payments');
 
 async function notifyDelivered(order) {
@@ -18,19 +19,33 @@ async function notifyDelivered(order) {
   }
 }
 
-// `autoDeliver`: mark the order delivered when the stock covered everything (off when an admin picked a status).
-async function fulfillOrder(order, { autoDeliver = true } = {}) {
+// The e-mail is sent in the background so a slow SMTP server never delays the confirmation.
+async function notifyIfNew(order, before) {
+  if (order.deliveredAccounts.length > before && await mailer.enabled().catch(() => false)) notifyDelivered(order);
+}
+
+// A payment was confirmed: hands over what the stock has, and marks the order delivered when it covered everything.
+async function fulfillOrder(order) {
   if (!order || order.status === 'cancelled') return { order, missingAccounts: 0 };
   if (order.paymentStatus !== 'paid' && order.status !== 'delivered') return { order, missingAccounts: 0 };
   const before = order.deliveredAccounts?.length || 0;
-  const { missing, untracked } = await Account.assignToOrder(order);
+  const { missing, manual } = await Account.assignToOrder(order);
   let updated = await Order.findById(order._id);
-  if (autoDeliver && !missing && !untracked && updated.status !== 'delivered') {
+  if (!missing && !manual && updated.status !== 'delivered') {
     updated = await Order.updateById(order._id, { status: 'delivered' });
   }
-  // The e-mail is sent in the background so a slow SMTP server never delays the payment confirmation.
-  if (updated.deliveredAccounts.length > before && await mailer.enabled().catch(() => false)) notifyDelivered(updated);
+  await notifyIfNew(updated, before);
   return { order: updated, missingAccounts: missing };
 }
 
-module.exports = { fulfillOrder };
+// The admin marks an order delivered: refused until it is paid and the stock covers every unit that is not served by hand.
+async function deliverOrder(order, updates) {
+  if ((updates.paymentStatus ?? order.paymentStatus) !== 'paid') throw new ApiError(409, 'ORDER_NOT_PAID');
+  const { missing } = await Account.assignToOrder(order, { complete: true });
+  if (missing) throw new ApiError(409, 'NO_ACCOUNT_IN_STOCK');
+  const updated = await Order.updateById(order._id, updates);
+  await notifyIfNew(updated, order.deliveredAccounts.length);
+  return updated;
+}
+
+module.exports = { fulfillOrder, deliverOrder };
