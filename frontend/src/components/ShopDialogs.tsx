@@ -2,7 +2,7 @@
 import { LibraryBrowser, formatCount, useLibrary } from './GameLibrary';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Copy, MessageCircle, Instagram, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut, UserRound } from 'lucide-react';
+import { CheckCircle2, Send, Gift, Coins, Receipt, KeyRound, CreditCard, Clock, XCircle, ShieldCheck, Sparkles, Heart, LayoutDashboard, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -10,6 +10,7 @@ import type { Order } from '@/types';
 import Dialog from './Dialog';
 import AuthDialog from './AuthDialog';
 import { ReceiptUpload } from './OrderReceipt';
+import { SendRequest, needsSending } from './OrderSend';
 
 const PAY_LABEL_KEYS: Record<string, MessageKey> = {
   d17: 'payD17',
@@ -49,7 +50,7 @@ export function DeliveryTrackerSteps({ order }: { order: Order }) {
   const isProcessing = order.status === 'processing' || order.status === 'delivered';
   const isDelivered = order.status === 'delivered';
   const steps: [MessageKey, boolean][] = [
-    ['stepOrderPlaced', true],
+    ['stepOrderPlaced', !needsSending(order)],
     ['stepPaymentVerified', isPaid],
     ['stepProcessing', isProcessing],
     ['stepDelivered', isDelivered],
@@ -64,25 +65,11 @@ export function DeliveryTrackerSteps({ order }: { order: Order }) {
   </div>;
 }
 
-export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order: Order; guestPhone?: string; onDone?: () => void }) {
+export function SavedOrder({ order: initialOrder, guestPhone, heading, onDone }: { order: Order; guestPhone?: string; heading?: boolean; onDone?: () => void }) {
   const s = useShop();
   const [order, setOrder] = useState(initialOrder);
   const payLabel = s.t(payLabelKey(order.paymentMethod));
-  const message = [
-    'IONARA TUNISIA — ' + s.t('reference') + ': ' + order.orderNumber,
-    ...order.items.map(i => '• ' + i.title + ' × ' + i.quantity),
-    s.t('paymentMethod') + ': ' + payLabel,
-    ...(order.playerAccount ? [s.t('playerFieldLabel') + ': ' + order.playerAccount] : []),
-    ...(order.paymentProof ? [s.t('paymentProofLabel') + ': ' + order.paymentProof] : []),
-    ...(order.receipt ? [s.t('receiptLabel') + ': ' + s.t('receiptAttached')] : []),
-    ...(order.isGift && order.giftRecipientName ? ['🎁 ' + s.t('giftRecipientLabel') + ': ' + order.giftRecipientName] : []),
-    ...(order.notes ? [s.t('orderNotes') + ': ' + order.notes] : []),
-    s.t('total') + ': ' + s.formatPrice(order.total, order.currency),
-  ].join('\n');
-  function copySummary() {
-    try { navigator.clipboard?.writeText(message); } catch {}
-    s.setToast(s.t('orderCopied'));
-  }
+  const unsent = needsSending(order);
   const [paying, setPaying] = useState(false);
   const canPayOnline = !guestPhone && s.onlinePayment.enabled && order.paymentStatus !== 'paid' && order.status !== 'cancelled' && order.currency === 'TND';
   async function payOnline() {
@@ -90,10 +77,11 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
     try { await redirectToPayment(order.orderNumber); }
     catch (err) { s.setToast(s.errorText(err)); setPaying(false); }
   }
-  const waHref = (s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/') + '?text=' + encodeURIComponent(message);
   return <div className="saved-order">
-    <CheckCircle2 size={40} className="accent" />
-    <p>{s.t('orderSaved')}</p>
+    {heading && <h1 className="co-done-title">{s.t(unsent ? 'orderUnsentTitle' : 'orderSuccess')}</h1>}
+    {unsent ? <Send size={40} className="unsent" /> : <CheckCircle2 size={40} className="accent" />}
+    <p role="status">{s.t(unsent ? 'orderUnsentText' : 'orderSaved')}</p>
+    {unsent && <SendRequest order={order} guestPhone={guestPhone} onUpdate={setOrder} />}
     <p><strong>{s.t('reference')}</strong><br /><span className="order-reference" dir="ltr">{order.orderNumber}</span></p>
     <DeliveryTrackerSteps order={order} />
     <ul>{order.items.map(i => <li key={i.productId}>{i.title} × {i.quantity}</li>)}</ul>
@@ -104,7 +92,7 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
       {order.giftRecipientName && <p><strong>{s.t('giftRecipientLabel')}:</strong> {order.giftRecipientName}</p>}
       {order.giftMessage && <p>« {order.giftMessage} »</p>}
     </div>}
-    <p className="notice">{order.paymentStatus === 'paid' ? s.t(('status_' + order.status) as MessageKey) : s.t('pending')}</p>
+    <p className="notice">{order.paymentStatus === 'paid' ? s.t(('status_' + order.status) as MessageKey) : s.t(unsent ? 'orderUnsentStatus' : 'pending')}</p>
     <strong>{s.formatPrice(order.total, order.currency)}</strong>
     {!!order.deliveredAccounts?.length && <div className="delivered-accounts">
       <strong><KeyRound size={16} className="accent" /> {s.t('deliveredAccountsTitle')}</strong>
@@ -118,18 +106,14 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
       <p className="muted">{s.t('deliveredAccountsHint')}</p>
     </div>}
     {!!order.hiddenAccounts && <p className="notice"><KeyRound size={16} className="accent" /> {s.t('accountsHiddenTrack')}</p>}
-    {!guestPhone && <Link className="button primary" href={'/mes-commandes/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Receipt size={17} />{s.t(order.deliveredAccounts?.length ? 'viewMyAccounts' : 'viewOrder')}</Link>}
+    {!guestPhone && !unsent && <Link className="button primary" href={'/mes-commandes/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Receipt size={17} />{s.t(order.deliveredAccounts?.length ? 'viewMyAccounts' : 'viewOrder')}</Link>}
     {order.cryptoPayment && !guestPhone && (order.paymentStatus === 'paid'
       ? <p className="notice crypto-paid"><CheckCircle2 size={16} className="accent" /> {s.t('trc20Paid')}</p>
       : <Link className="button primary" href={'/paiement/usdt/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Coins size={17} />{s.t('usdtOpenPage')}</Link>)}
     {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}><CreditCard size={17} />{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
     {order.paymentMethod !== 'online' && !(order.cryptoPayment && !guestPhone) && <ReceiptUpload order={order} guestPhone={guestPhone} onUpdate={setOrder} />}
-    <div className="button-row">
-      <a className="button primary" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />{s.t('whatsapp')}</a>
-      <a className="button secondary" href={s.config.instagram || 'https://www.instagram.com/ionara_shop/'} target="_blank" rel="noopener noreferrer" onClick={copySummary}><Instagram size={18} />{s.t('instagram')}</a>
-      <button type="button" className="button secondary" onClick={copySummary}><Copy size={17} />{s.t('copyOrder')}</button>
-    </div>
-    <button className="button secondary" onClick={onDone || s.close}>{s.t('continue')}</button>
+    {!unsent && order.paymentMethod !== 'online' && <SendRequest order={order} guestPhone={guestPhone} onUpdate={setOrder} />}
+    {!unsent && <button className="button secondary" onClick={onDone || s.close}>{s.t('continue')}</button>}
   </div>;
 }
 
@@ -155,7 +139,7 @@ export function phaseOf(order: Order): Phase {
 export function StatusPill({ order }: { order: Order }) {
   const s = useShop();
   const phase = phaseOf(order);
-  const label: MessageKey = phase === 'unpaid' ? 'orderAwaitingPayTitle' : ('status_' + order.status) as MessageKey;
+  const label: MessageKey = needsSending(order) ? 'orderUnsentStatus' : phase === 'unpaid' ? 'orderAwaitingPayTitle' : ('status_' + order.status) as MessageKey;
   const Icon = { delivered: CheckCircle2, preparing: Clock, unpaid: CreditCard, cancelled: XCircle }[phase];
   return <span className={'order-pill ' + phase}><Icon size={13} />{s.t(label)}</span>;
 }

@@ -187,3 +187,8 @@ CREATE TABLE IF NOT EXISTS order_receipts (
   data BYTEA NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- TRUE once the customer clicked to send the request on WhatsApp or Instagram (the shop cannot know whether the
+-- message really left). Orders placed before this step existed count as sent.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_sent BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE orders ALTER COLUMN request_sent SET DEFAULT FALSE;

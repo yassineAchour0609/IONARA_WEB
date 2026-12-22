@@ -60,6 +60,16 @@ router.post('/track/receipt', asyncRoute(async (req, res) => {
   res.json({ order: withoutCredentials(await attachReceipt(await Order.findByNumberAndPhone(orderNumber, phone), req.body)) });
 }));
 
+// The customer clicked to send the request on WhatsApp or Instagram.
+router.post('/track/sent', asyncRoute(async (req, res) => {
+  const orderNumber = typeof req.body.orderNumber === 'string' ? req.body.orderNumber.trim() : '';
+  const phone = normalizeTunisiaPhone(req.body.phone);
+  if (!orderNumber || !phone) throw new ApiError(400, 'INVALID_PHONE');
+  const order = await Order.updateByNumberAndPhone(orderNumber, phone, { requestSent: true });
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  res.json({ order: withoutCredentials(order) });
+}));
+
 router.use(protect);
 
 router.post('/', asyncRoute(async (req, res) => {
@@ -260,6 +270,13 @@ router.patch('/:orderNumber/proof', asyncRoute(async (req, res) => {
   if (!paymentProof) throw new ApiError(400, 'INVALID_ORDER');
   const [orderNumber, userId] = ownerFilter(req);
   const order = await Order.updateByNumber(orderNumber, { paymentProof }, userId);
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  res.json({ order });
+}));
+
+// Same from the shop: only the customer's own click counts, so an admin opening the order does not mark it sent.
+router.post('/:orderNumber/sent', asyncRoute(async (req, res) => {
+  const order = await Order.updateByNumber(req.params.orderNumber, { requestSent: true }, req.user._id);
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json({ order });
 }));

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
 import { AdminReceipt } from '../OrderReceipt';
+import { needsSending } from '../OrderSend';
 import { coverSrc } from '@/lib/covers';
 
 type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings' | 'security';
@@ -122,7 +123,7 @@ function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void })
     finally { setBusyId(''); }
   }
 
-  const visible = orders.filter(o => statusFilter === 'all' || o.status === statusFilter);
+  const visible = orders.filter(o => statusFilter === 'all' || (statusFilter === 'unsent' ? needsSending(o) : o.status === statusFilter));
   const pending = orders.filter(o => o.status === 'pending_confirmation').length;
   const confirmed = orders.filter(o => o.paymentStatus === 'paid' || o.status === 'delivered').length;
   const revenue = orders.filter(o => (o.paymentStatus === 'paid' || o.status === 'delivered') && o.currency === 'TND').reduce((sum, o) => sum + (o.total || 0), 0);
@@ -134,7 +135,7 @@ function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void })
       <div className="service-card"><span>{s.t('adminRevenue')}</span><h2>{s.formatPrice(revenue, 'TND')}</h2></div>
     </div>
     <div className="category-tabs">
-      {(['all', 'pending_confirmation', 'processing', 'delivered', 'cancelled'] as const).map(st => <button key={st} className={statusFilter === st ? 'active' : ''} onClick={() => setStatusFilter(st)}>{st === 'all' ? s.t('all') : s.t(('status_' + st) as MessageKey)}</button>)}
+      {(['all', 'unsent', 'pending_confirmation', 'processing', 'delivered', 'cancelled'] as const).map(st => <button key={st} className={statusFilter === st ? 'active' : ''} onClick={() => setStatusFilter(st)}>{st === 'all' ? s.t('all') : st === 'unsent' ? s.t('admUnsentTab') + ' (' + orders.filter(needsSending).length + ')' : s.t(('status_' + st) as MessageKey)}</button>)}
     </div>
     <div className="form-stack">
       {visible.map(ord => {
@@ -161,6 +162,7 @@ function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void })
             {ord.notes && <span><strong>{s.t('orderNotes')}:</strong> {ord.notes}</span>}
           </div>
           <AdminReceipt order={ord} />
+          {needsSending(ord) && <p className="admin-order-hint warn"><AlertTriangle size={16} /><span>{s.t('admUnsentHint')}</span></p>}
           {!!ord.deliveredAccounts?.length && <div className="admin-delivered"><KeyRound size={14} /> <strong>{s.t('deliveredAccountsTitle')}:</strong> {ord.deliveredAccounts.map(a => a.login).join(', ')}</div>}
           <OrderWorkflow order={ord} busy={busy} onUpdate={patch => updateOrder(ord.orderNumber, patch)} onAddAccounts={onAddAccounts}>
             {clientWa && <a className="button secondary" href={clientWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} />WhatsApp</a>}

@@ -89,3 +89,16 @@ test('other file types, oversized files and closed orders are refused', async ()
   await Order.updateById(_id, { paymentStatus: 'paid' });
   assert.equal((await put(dataUrl(PNG)).expect(409)).body.code, 'RECEIPT_CLOSED');
 });
+
+test('a request counts as sent once its customer clicked, not anyone else', async () => {
+  const { orderNumber, requestSent } = await newOrder();
+  assert.equal(requestSent, false);
+  await other.post('/api/orders/' + orderNumber + '/sent').send({}).expect(404);
+  await admin.post('/api/orders/' + orderNumber + '/sent').send({}).expect(404);
+  assert.equal((await Order.findByNumber(orderNumber)).requestSent, false);
+  assert.equal((await sami.post('/api/orders/' + orderNumber + '/sent').send({}).expect(200)).body.order.requestSent, true);
+  const tracked = await newOrder();
+  const send = phone => request(app).post('/api/orders/track/sent').send({ orderNumber: tracked.orderNumber, phone });
+  await send('+21699999999').expect(404);
+  assert.equal((await send('+21620123456').expect(200)).body.order.requestSent, true);
+});

@@ -267,7 +267,7 @@ export function CheckoutPage() {
   }
 
   if (order) return <CheckoutFrame step={3}>
-    <div className="co-done co-card"><h1 className="co-done-title">{s.t('orderSuccess')}</h1><SavedOrder order={order} onDone={() => router.push('/catalogue')} /></div>
+    <div className="co-done co-card"><SavedOrder order={order} heading onDone={() => router.push('/catalogue')} /></div>
   </CheckoutFrame>;
   if (!s.ready) return <CheckoutFrame step={2}><div className="co-loading" aria-busy="true" /></CheckoutFrame>;
   if (!s.lines.length) return <CheckoutFrame step={2}><EmptyCart /></CheckoutFrame>;
