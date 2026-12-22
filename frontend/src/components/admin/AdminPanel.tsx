@@ -1,6 +1,6 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import { CheckCircle2, FileUp, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { AlertTriangle, Check, CheckCircle2, FileUp, Info, Lock, RotateCcw, Truck, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
 import { RegionFlag } from '../RegionFlag';
 import { REGION_PRESETS } from '@/lib/regions';
 import { useShop } from '@/context/ShopContext';
@@ -39,7 +39,7 @@ export function AdminPage() {
       <div className="category-tabs admin-tabs" role="tablist">
         {TABS.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setAccountsFor(''); setTab(key); }}><Icon size={15} />{s.t(label)}</button>)}
       </div>
-      {tab === 'orders' && <OrdersTab />}
+      {tab === 'orders' && <OrdersTab onAddAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
       {tab === 'products' && <ProductsTab onManageAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
       {tab === 'accounts' && <AccountsTab key={accountsFor} initialProduct={accountsFor} />}
       {tab === 'users' && <UsersTab />}
@@ -50,23 +50,63 @@ export function AdminPage() {
 }
 
 /* ---------------- Orders ---------------- */
-function OrdersTab() {
+type OrderPatch = { status?: string; paymentStatus?: string };
+
+// Received → Paid → Delivered: one next step at a time. "Delivered" stays locked until the order is paid and
+// the stock covers it (the server refuses it too), and the line above the buttons says what to do next.
+function OrderWorkflow({ order, busy, onUpdate, onAddAccounts, children }: { order: Order; busy: boolean; onUpdate: (patch: OrderPatch) => void; onAddAccounts: (slug: string) => void; children: ReactNode }) {
+  const s = useShop();
+  const paid = order.paymentStatus === 'paid';
+  const delivered = order.status === 'delivered';
+  const cancelled = order.status === 'cancelled';
+  const pending = order.pendingDelivery || [];
+  const short = pending.filter(l => !l.manual && l.available < l.needed);
+  const manual = pending.filter(l => l.manual);
+  const open = !delivered && !cancelled;
+  const stockNote = s.t('admHintNoStock').replace('{items}', () => short.map(l => s.t('admStockCount').replace('{available}', String(l.available)).replace('{needed}', String(l.needed)).replace('{title}', () => l.title)).join(', '));
+  const manualNote = s.t('admHintManual').replace('{items}', () => manual.map(l => l.title).join(', '));
+  const hint = cancelled ? s.t('admHintCancelled') : delivered ? '' : !paid ? s.t('admHintUnpaid') : short.length ? '' : manual.length ? manualNote : s.t(pending.length ? 'admHintReady' : 'admHintHandedOver');
+  const hintId = 'order-hint-' + order.orderNumber;
+  const steps: [MessageKey, boolean][] = [['admStepReceived', true], ['admStepPaid', paid], ['admStepDelivered', delivered]];
+  const canDeliver = paid && !short.length;
+  return <>
+    {!cancelled && <ol className="order-flow" aria-label={s.t('admOrderProgress')}>
+      {steps.map(([label, done], i) => <li key={label} className={done ? 'done' : ''} aria-current={!done && steps[i - 1][1] ? 'step' : undefined}><span className="admin-step-dot">{done ? <Check size={13} /> : i + 1}</span>{s.t(label)}</li>)}
+    </ol>}
+    <div id={hintId} className="admin-order-hints">
+      {hint && <p className="admin-order-hint"><Info size={16} /><span>{hint}</span></p>}
+      {open && !!short.length && <p className="admin-order-hint warn"><AlertTriangle size={16} /><span>{stockNote}</span></p>}
+    </div>
+    <div className="button-row">
+      {open && !paid && <button type="button" className="button primary" disabled={busy} onClick={() => onUpdate({ paymentStatus: 'paid', status: 'processing' })}><CheckCircle2 size={16} />{s.t('adminMarkPaid')}</button>}
+      {open && <button type="button" className={canDeliver ? 'button primary' : 'button secondary'} disabled={busy || !canDeliver} aria-describedby={hintId} onClick={() => onUpdate({ status: 'delivered' })}>{canDeliver ? <Truck size={16} /> : <Lock size={16} />}{s.t('adminMarkDelivered')}</button>}
+      {open && !!short.length && <button type="button" className={paid ? 'button primary' : 'button secondary'} disabled={busy} onClick={() => onAddAccounts(short[0].slug)}><Plus size={16} />{s.t('admAddAccounts')}</button>}
+      {cancelled && <button type="button" className="button primary" disabled={busy} onClick={() => onUpdate({ status: paid ? 'processing' : 'pending_confirmation' })}><RotateCcw size={16} />{s.t('admReopen')}</button>}
+      {!cancelled && <button type="button" className="button secondary" disabled={busy} onClick={() => onUpdate({ status: 'cancelled' })}>{s.t('adminMarkCancelled')}</button>}
+      {children}
+    </div>
+  </>;
+}
+
+function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void }) {
   const s = useShop();
   const [orders, setOrders] = useState<Order[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [busyId, setBusyId] = useState('');
   const [confirmDelete, setConfirmDelete] = useState('');
-  useEffect(() => { api<{ orders: Order[] }>('/orders?scope=all').then(d => setOrders(d.orders || [])).catch(err => s.setToast(s.errorText(err))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => api<{ orders: Order[] }>('/orders?scope=all').then(d => setOrders(d.orders || [])).catch(err => s.setToast(s.errorText(err))), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
 
-  async function updateOrder(orderNumber: string, patch: { status?: string; paymentStatus?: string }) {
+  async function updateOrder(orderNumber: string, patch: OrderPatch) {
     setBusyId(orderNumber);
     try {
-      const res = await api<{ order: Order; missingAccounts?: number }>('/orders/' + encodeURIComponent(orderNumber), patch, 'PATCH');
-      setOrders(old => old.map(o => o.orderNumber === orderNumber ? res.order : o));
+      await api('/orders/' + encodeURIComponent(orderNumber), patch, 'PATCH');
       s.refreshCatalog();
-      s.setToast(res.missingAccounts ? s.t('admMissingAccounts').replace('{n}', String(res.missingAccounts)) : s.t('admSaved'));
+      s.setToast(s.t('admSaved'));
     } catch (err) { s.setToast(s.errorText(err)); }
-    finally { setBusyId(''); }
+    // Reloads every order: accounts handed over here are no longer available for the others.
+    await load();
+    setBusyId('');
   }
 
   async function removeOrder(orderNumber: string) {
@@ -122,14 +162,10 @@ function OrdersTab() {
           </div>
           <AdminReceipt order={ord} />
           {!!ord.deliveredAccounts?.length && <div className="admin-delivered"><KeyRound size={14} /> <strong>{s.t('deliveredAccountsTitle')}:</strong> {ord.deliveredAccounts.map(a => a.login).join(', ')}</div>}
-          <div className="button-row">
-            <button type="button" className="button primary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'processing' })}><CheckCircle2 size={16} />{s.t('adminMarkPaid')}</button>
-            <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'delivered' })}>{s.t('adminMarkDelivered')}</button>
-            <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { status: 'processing' })}>{s.t('adminMarkProcessing')}</button>
-            <button type="button" className="button secondary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { status: 'cancelled' })}>{s.t('adminMarkCancelled')}</button>
+          <OrderWorkflow order={ord} busy={busy} onUpdate={patch => updateOrder(ord.orderNumber, patch)} onAddAccounts={onAddAccounts}>
             {clientWa && <a className="button secondary" href={clientWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} />WhatsApp</a>}
             <button type="button" className={confirmDelete === ord.orderNumber ? 'button danger' : 'button secondary'} disabled={busy} onClick={() => removeOrder(ord.orderNumber)} onBlur={() => confirmDelete === ord.orderNumber && setConfirmDelete('')}><Trash2 size={16} />{confirmDelete === ord.orderNumber ? s.t('admConfirmDelete') : s.t('admDelete')}</button>
-          </div>
+          </OrderWorkflow>
         </article>;
       })}
       {!visible.length && <div className="empty-state"><p>{s.t('noResults')}</p></div>}

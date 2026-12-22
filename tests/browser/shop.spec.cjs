@@ -243,3 +243,45 @@ test('header search shows live database results, supports the keyboard and opens
   await box.fill('zzzqqq');
   await expect(page.locator('.search-empty')).toContainText('Aucun résultat');
 });
+
+// Signs in with the admin account created by the test above.
+test('admin orders: delivered opens once the order is paid and its accounts are in stock', async ({ page }) => {
+  await page.goto('/admin');
+  await page.getByRole('combobox',{name:'Langue',exact:true}).selectOption('en');
+  await page.locator('.admin-page').getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('textbox',{name:'Email address',exact:true}).fill('admin@example.com');
+  await page.getByLabel('Password',{exact:true}).fill('browser-password-123');
+  await page.getByRole('dialog').locator('form').getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const call = (path, body) => page.evaluate(async ([path, body]) => {
+    const res = await fetch('/api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(path + ' ' + res.status + ' ' + await res.text());
+    return res.json();
+  }, [path, body]);
+  await call('/admin/products', { slug: 'workflow-game', title: 'Workflow Game', image: '/assets/games/gta-6.png', platform: 'Steam', category: 'nouveautes', inStock: true, active: true, prices: { TND: 30, EUR: null, USD: null } });
+  const { order } = await call('/orders', { customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: crypto.randomUUID(), items: [{ slug: 'workflow-game', quantity: 1 }] });
+  await page.reload();
+  const card = page.locator('.admin-order-card').filter({ hasText: order.orderNumber });
+  const deliver = card.getByRole('button',{name:'Mark Delivered'});
+  await expect(deliver).toBeDisabled();
+  await page.screenshot({path:'test-results/orders-1-unpaid.png'});
+  await card.getByRole('button',{name:'Mark paid'}).click();
+  await expect(card.locator('.order-flow [aria-current]')).toContainText('Delivered');
+  await expect(card.locator('.warn')).toContainText('Workflow Game (0 of 1)');
+  await expect(deliver).toBeDisabled();
+  await page.screenshot({path:'test-results/orders-2-no-stock.png'});
+  // The shortcut opens the stock tab on the missing game.
+  await card.getByRole('button',{name:'Add accounts'}).click();
+  await expect(page.getByRole('combobox',{name:'Product',exact:true})).toHaveValue('workflow-game');
+  await page.locator('.admin-form').getByRole('tab').last().click();
+  await page.locator('.admin-form textarea').fill('wf-player | secret');
+  await page.getByRole('button',{name:'Add accounts (1)'}).click();
+  await expect(page.locator('.admin-stock-summary')).toContainText('1 available');
+  await page.getByRole('tab',{name:'Orders'}).click();
+  await expect(deliver).toBeEnabled();
+  await page.screenshot({path:'test-results/orders-3-ready.png'});
+  await deliver.click();
+  await expect(card.locator('.admin-delivered')).toContainText('wf-player');
+  await expect(deliver).toHaveCount(0);
+  await page.screenshot({path:'test-results/orders-4-delivered.png'});
+});

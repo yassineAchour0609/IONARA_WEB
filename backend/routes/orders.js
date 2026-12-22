@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { randomUUID } = require('crypto');
 const Order = require('../models/Order');
 const Receipt = require('../models/Receipt');
+const Account = require('../models/Account');
 const { protect } = require('../middleware/auth');
 const { quoteOrder } = require('../lib/catalog');
 const { ApiError, asyncRoute } = require('../lib/errors');
@@ -12,7 +13,7 @@ const trc20 = require('../lib/payments/trc20');
 const trc20Watcher = require('../lib/payments/trc20Watcher');
 const settings = require('../lib/settings');
 const { cryptoEnabled, CRYPTO_METHODS } = require('../lib/shopOptions');
-const { fulfillOrder } = require('../lib/fulfillment');
+const { fulfillOrder, deliverOrder } = require('../lib/fulfillment');
 const audit = require('../lib/audit');
 
 // Credentials are only shown to the signed-in owner: the phone-based tracking gets how many are ready, not what they are.
@@ -131,8 +132,12 @@ router.post('/', asyncRoute(async (req, res) => {
 }));
 
 router.get('/', asyncRoute(async (req, res) => {
-  const orders = await Order.list(req.user.role === 'admin' && req.query.scope === 'all' ? null : req.user._id, 100);
-  res.json({ orders });
+  const all = req.user.role === 'admin' && req.query.scope === 'all';
+  const orders = await Order.list(all ? null : req.user._id, 100);
+  if (!all) return res.json({ orders });
+  // The admin sees what each order still needs from the stock before it can be delivered.
+  const pending = await Account.pendingFor(orders);
+  res.json({ orders: orders.map((order, i) => ({ ...order, pendingDelivery: pending[i] })) });
 }));
 
 router.get('/:orderNumber', asyncRoute(async (req, res) => {
@@ -289,15 +294,21 @@ router.patch('/:orderNumber', asyncRoute(async (req, res) => {
   if (typeof req.body.paymentProof === 'string') {
     updates.paymentProof = req.body.paymentProof.trim().slice(0, 200);
   }
-  const willBeConfirmed = (updates.paymentStatus === 'paid' || existing.paymentStatus === 'paid') || (updates.status === 'delivered' || existing.status === 'delivered');
-  if (willBeConfirmed) {
-    const earnedPoints = await awardOrderPoints(existing);
-    if (earnedPoints) updates.pointsAwarded = earnedPoints;
+  // A delivered order stays paid: its accounts are already with the customer.
+  if (updates.paymentStatus === 'unpaid' && (updates.status ?? existing.status) === 'delivered') throw new ApiError(409, 'ORDER_NOT_PAID');
+  let order, missingAccounts = 0;
+  if (updates.status === 'delivered') {
+    order = await deliverOrder(existing, updates);
+  } else {
+    order = await Order.updateByNumber(req.params.orderNumber, updates);
+    // Only the payment is confirmed: the order gets what the stock has and is delivered right away when that covers
+    // everything. When the admin picks a status, the accounts stay in stock until they mark the order delivered.
+    if (updates.status === undefined) ({ order, missingAccounts } = await fulfillOrder(order));
   }
-  const updated = await Order.updateByNumber(req.params.orderNumber, updates);
-  // A paid (or delivered) order gets the game accounts / codes in stock for its products. When the admin
-  // only confirms the payment and the stock covers everything, the order is delivered right away.
-  const { order, missingAccounts } = await fulfillOrder(updated, { autoDeliver: req.body.status === undefined });
+  if (order.paymentStatus === 'paid' || order.status === 'delivered') {
+    const earnedPoints = await awardOrderPoints(existing);
+    if (earnedPoints) order = await Order.updateById(order._id, { pointsAwarded: earnedPoints });
+  }
   await audit.record(req, 'order.update', req.params.orderNumber, JSON.stringify({ status: updates.status, paymentStatus: updates.paymentStatus }));
   res.json({ order, missingAccounts });
 }));

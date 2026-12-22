@@ -166,6 +166,49 @@ test('paid orders wait in processing when the stock runs out or the product is d
   assert.deepEqual(manualPaid.deliveredAccounts, []);
 });
 
+test('an order is delivered only once paid, and only when the stock covers it', async () => {
+  const slug = 'workflow-game';
+  await admin.post('/api/admin/products').send({ ...newProduct, slug, title: 'Workflow game' }).expect(201);
+  const place = async items => (await customer.post('/api/orders').send({
+    customer: { name: 'Client', phone: '+21622123456' }, currency: 'TND', requestId: randomUUID(), items,
+  }).expect(201)).body.order;
+  const patch = (order, body) => admin.patch('/api/orders/' + order.orderNumber).send(body);
+  const pending = async order => (await admin.get('/api/orders?scope=all').expect(200)).body.orders.find(o => o.orderNumber === order.orderNumber).pendingDelivery;
+  const available = async () => (await admin.get('/api/admin/accounts').expect(200)).body.stock[slug]?.available || 0;
+
+  const order = await place([{ slug, quantity: 2 }]);
+  assert.equal((await patch(order, { status: 'delivered' }).expect(409)).body.code, 'ORDER_NOT_PAID');
+  // Paid, but no account was ever stocked.
+  assert.equal((await patch(order, { paymentStatus: 'paid', status: 'processing' }).expect(200)).body.order.status, 'processing');
+  assert.equal((await patch(order, { status: 'delivered' }).expect(409)).body.code, 'NO_ACCOUNT_IN_STOCK');
+  // One account for two units: still refused, and the account stays in stock.
+  await admin.post('/api/admin/accounts').send({ productSlug: slug, accounts: [{ login: 'w1' }] }).expect(201);
+  await patch(order, { status: 'delivered' }).expect(409);
+  assert.equal(await available(), 1);
+  assert.deepEqual(await pending(order), [{ slug, title: 'Workflow game', needed: 2, available: 1, manual: false }]);
+  await admin.post('/api/admin/accounts').send({ productSlug: slug, accounts: [{ login: 'w2' }, { login: 'w3' }] }).expect(201);
+  // Two clicks at once hand over the accounts only once.
+  await Promise.all([patch(order, { status: 'delivered' }), patch(order, { status: 'delivered' })]);
+  const done = (await admin.get('/api/orders?scope=all').expect(200)).body.orders.find(o => o.orderNumber === order.orderNumber);
+  assert.equal(done.status, 'delivered');
+  assert.equal(done.deliveredAccounts.length, 2);
+  assert.deepEqual(done.pendingDelivery, []);
+  assert.equal(await available(), 1);
+  assert.equal((await patch(order, { paymentStatus: 'unpaid' }).expect(409)).body.code, 'ORDER_NOT_PAID');
+
+  // Marking an order paid leaves its account in stock until the admin delivers it.
+  const next = await place([{ slug, quantity: 1 }]);
+  assert.deepEqual((await patch(next, { paymentStatus: 'paid', status: 'processing' }).expect(200)).body.order.deliveredAccounts, []);
+  assert.equal(await available(), 1);
+
+  // Top-ups are served on the player's account: no stock needed, but the payment still is.
+  const topUp = await place([{ slug: 'valorant-points', planId: 'vp-1000', quantity: 1 }]);
+  assert.equal((await pending(topUp))[0].manual, true);
+  await patch(topUp, { status: 'delivered' }).expect(409);
+  await patch(topUp, { paymentStatus: 'paid', status: 'processing' }).expect(200);
+  assert.equal((await patch(topUp, { status: 'delivered' }).expect(200)).body.order.status, 'delivered');
+});
+
 test('a free product is ordered without payment and its accounts are delivered at once', async () => {
   await admin.post('/api/admin/products').send({ ...newProduct, slug: 'free-test-game', title: 'Free test game', prices: { TND: 0, EUR: 0, USD: 0 } }).expect(201);
   await admin.post('/api/admin/accounts').send({ productSlug: 'free-test-game', accounts: [{ login: 'free1', secret: 'pw' }] }).expect(201);

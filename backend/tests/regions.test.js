@@ -66,6 +66,6 @@ test('codes in stock are not handed over automatically when a card has several r
   const order = { _id: randomUUID(), items: [{ productId: 'carte-psn:20:fr', quantity: 1 }] };
   await Product.update('carte-psn', parseProduct(cards.find(c => c.slug === 'carte-psn')));
   await Account.addMany('carte-psn', [{ login: 'CODE-FR', secret: '', email: '', emailPassword: '', notes: '' }]);
-  assert.deepEqual(await Account.assignToOrder(order), { missing: 1, untracked: 0 });
+  assert.deepEqual(await Account.assignToOrder(order), { missing: 0, manual: 1 });
   assert.equal((await Account.stock())['carte-psn'].available, 1);
 });
