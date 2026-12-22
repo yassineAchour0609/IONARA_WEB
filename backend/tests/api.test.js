@@ -76,6 +76,7 @@ test('order ownership is enforced and records survive database reconnect', async
   await bob.patch('/api/orders/' + saved.orderNumber).send({ status: 'delivered', paymentStatus: 'paid' }).expect(403);
   await User.setRole('alice@example.com', 'admin');
   const beforeProd = await request(app).get('/api/products/' + products[0].slug).expect(200);
+  await alice.post('/api/admin/accounts').send({ productSlug: products[0].slug, accounts: [{ login: 'a1' }, { login: 'a2' }] }).expect(201);
   const updated = await alice.patch('/api/orders/' + saved.orderNumber).send({ status: 'delivered', paymentStatus: 'paid' }).expect(200);
   assert.equal(updated.body.order.status, 'delivered');
   assert.equal(updated.body.order.paymentStatus, 'paid');
