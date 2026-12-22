@@ -2,6 +2,7 @@ const path = require('path');
 const db = require('../config/db');
 const Product = require('../models/Product');
 const { ApiError } = require('./errors');
+const { currencies } = require('./shopOptions');
 const discounts = { IONARA10: 0.1, GAMER10: 0.1, VIP20: 0.2, PARRAIN5: 0.05, COINS10: 0.1, BUNDLE3: 0.15, BUNDLE5: 0.25 };
 
 // The catalog lives in the database and is edited from the admin panel. shared/catalog.json only seeds an
@@ -70,6 +71,7 @@ const REFERRAL_CODE = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/;
 // Prices the order against the current database catalog. A referral code gives its discount only if it
 // belongs to an existing account, and never to that account itself.
 async function quoteOrder(items, currency, promoCode = '', buyerId = null) {
+  if (!currencies().includes(currency)) throw new ApiError(400, 'INVALID_ORDER');
   const code = typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : '';
   if (REFERRAL_CODE.test(code)) {
     const referrer = await require('../models/User').findByReferralCode(code);

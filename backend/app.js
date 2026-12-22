@@ -37,12 +37,13 @@ const smallJson = express.json({ limit: '32kb' });
 const imageJson = express.json({ limit: '6mb' });
 const documentJson = express.json({ limit: '16mb' });
 const productJson = express.json({ limit: '4mb' });
-// Product images and documents are uploaded as base64 from the admin panel, and products can carry a long
-// game list; every other request stays small.
+// Product images and documents are uploaded as base64 from the admin panel, payment receipts by customers,
+// and products can carry a long game list; every other request stays small.
 function bodyParser(req) {
   if (req.method === 'POST' && req.path === '/api/admin/images') return imageJson;
   if (req.method === 'POST' && req.path === '/api/admin/products/import') return documentJson;
   if (['POST', 'PUT'].includes(req.method) && /^\/api\/admin\/products(\/[^/]+)?$/.test(req.path)) return productJson;
+  if (['POST', 'PUT'].includes(req.method) && /^\/api\/orders\/(track|[^/]+)\/receipt$/.test(req.path)) return imageJson;
   return smallJson;
 }
 app.use((req, res, next) => bodyParser(req)(req, res, next));

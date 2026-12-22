@@ -59,7 +59,7 @@ beforeEach(() => { gateway.calls = []; });
 test('online payment is off and refused until a provider is configured', async () => {
   useProvider(null);
   const config = await request(app).get('/api/payments/config').expect(200);
-  assert.deepEqual(config.body, { enabled: false, provider: null, currency: 'TND', trc20: { enabled: false, address: null, currency: 'USD' } });
+  assert.deepEqual(config.body, { enabled: false, provider: null, currency: 'TND', currencies: ['TND', 'EUR', 'USD'], crypto: true, trc20: { enabled: false, address: null, currency: 'USD' } });
   await sami.post('/api/orders').send(orderBody()).expect(400);
   Object.assign(process.env, { PAYMENT_PROVIDER: 'konnect' }); // provider named but no credentials
   assert.equal((await request(app).get('/api/payments/config')).body.enabled, false);
@@ -86,7 +86,7 @@ test('card payments stay hidden and refused while CARD_PAYMENTS_ENABLED is off, 
 
 test('Konnect: pay link, owner-only, webhook re-verifies with the gateway before marking paid', async () => {
   useProvider('konnect');
-  assert.deepEqual((await request(app).get('/api/payments/config')).body, { enabled: true, provider: 'konnect', currency: 'TND', trc20: { enabled: false, address: null, currency: 'USD' } });
+  assert.deepEqual((await request(app).get('/api/payments/config')).body, { enabled: true, provider: 'konnect', currency: 'TND', currencies: ['TND', 'EUR', 'USD'], crypto: true, trc20: { enabled: false, address: null, currency: 'USD' } });
   await sami.post('/api/orders').send(orderBody({ currency: 'EUR' })).expect(400);
   const { order } = (await sami.post('/api/orders').send(orderBody()).expect(201)).body;
   assert.equal(order.paymentMethod, 'online');

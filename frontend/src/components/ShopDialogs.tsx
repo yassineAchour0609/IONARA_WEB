@@ -9,6 +9,7 @@ import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 import Dialog from './Dialog';
 import AuthDialog from './AuthDialog';
+import { ReceiptUpload } from './OrderReceipt';
 
 const PAY_LABEL_KEYS: Record<string, MessageKey> = {
   d17: 'payD17',
@@ -66,8 +67,6 @@ export function DeliveryTrackerSteps({ order }: { order: Order }) {
 export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order: Order; guestPhone?: string; onDone?: () => void }) {
   const s = useShop();
   const [order, setOrder] = useState(initialOrder);
-  const [proof, setProof] = useState(initialOrder.paymentProof || '');
-  const [savingProof, setSavingProof] = useState(false);
   const payLabel = s.t(payLabelKey(order.paymentMethod));
   const message = [
     'IONARA TUNISIA — ' + s.t('reference') + ': ' + order.orderNumber,
@@ -75,6 +74,7 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
     s.t('paymentMethod') + ': ' + payLabel,
     ...(order.playerAccount ? [s.t('playerFieldLabel') + ': ' + order.playerAccount] : []),
     ...(order.paymentProof ? [s.t('paymentProofLabel') + ': ' + order.paymentProof] : []),
+    ...(order.receipt ? [s.t('receiptLabel') + ': ' + s.t('receiptAttached')] : []),
     ...(order.isGift && order.giftRecipientName ? ['🎁 ' + s.t('giftRecipientLabel') + ': ' + order.giftRecipientName] : []),
     ...(order.notes ? [s.t('orderNotes') + ': ' + order.notes] : []),
     s.t('total') + ': ' + s.formatPrice(order.total, order.currency),
@@ -82,22 +82,6 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
   function copySummary() {
     try { navigator.clipboard?.writeText(message); } catch {}
     s.setToast(s.t('orderCopied'));
-  }
-  async function savePaymentProof(e: FormEvent) {
-    e.preventDefault();
-    if (!proof.trim()) return;
-    setSavingProof(true);
-    try {
-      const updated = guestPhone
-        ? await api<{ order: Order }>('/orders/track/proof', { orderNumber: order.orderNumber, phone: guestPhone, paymentProof: proof.trim() })
-        : await api<{ order: Order }>('/orders/' + encodeURIComponent(order.orderNumber) + '/proof', { paymentProof: proof.trim() }, 'PATCH');
-      setOrder(updated.order);
-      s.setToast(s.t('paymentProofSaved'));
-    } catch (err) {
-      s.setToast(s.errorText(err));
-    } finally {
-      setSavingProof(false);
-    }
   }
   const [paying, setPaying] = useState(false);
   const canPayOnline = !guestPhone && s.onlinePayment.enabled && order.paymentStatus !== 'paid' && order.status !== 'cancelled' && order.currency === 'TND';
@@ -139,10 +123,7 @@ export function SavedOrder({ order: initialOrder, guestPhone, onDone }: { order:
       ? <p className="notice crypto-paid"><CheckCircle2 size={16} className="accent" /> {s.t('trc20Paid')}</p>
       : <Link className="button primary" href={'/paiement/usdt/' + encodeURIComponent(order.orderNumber)} onClick={() => s.close()}><Coins size={17} />{s.t('usdtOpenPage')}</Link>)}
     {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={paying}><CreditCard size={17} />{s.t(paying ? 'redirectingToPayment' : 'payNow')}</button>}
-    {order.paymentMethod !== 'online' && !(order.cryptoPayment && !guestPhone) && <form className="promo-form" onSubmit={savePaymentProof}>
-      <input aria-label={s.t('paymentProofLabel')} placeholder={s.t('paymentProofHint')} value={proof} maxLength={200} onChange={e => setProof(e.target.value)} />
-      <button className="button secondary" disabled={savingProof}>{s.t('saveProof')}</button>
-    </form>}
+    {order.paymentMethod !== 'online' && !(order.cryptoPayment && !guestPhone) && <ReceiptUpload order={order} guestPhone={guestPhone} onUpdate={setOrder} />}
     <div className="button-row">
       <a className="button primary" href={waHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />{s.t('whatsapp')}</a>
       <a className="button secondary" href={s.config.instagram || 'https://www.instagram.com/ionara_shop/'} target="_blank" rel="noopener noreferrer" onClick={copySummary}><Instagram size={18} />{s.t('instagram')}</a>

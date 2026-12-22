@@ -169,7 +169,7 @@ export function ProductPage({ slug }: { slug: string }) {
             <p className="buy-note"><PackageCheck size={16} aria-hidden="true" />{s.t('buyBoxNote')}</p>
             <div className="pdp-pay">
               <span>{s.t('acceptedPayments')}</span>
-              <ul className="pay-logos">{PAYMENT_LOGOS.filter(k => k !== 'visa' || s.onlinePayment.enabled).map(k => <li key={k}><img src={paymentLogo(k)} alt={k} width="34" height="22" /></li>)}</ul>
+              <ul className="pay-logos">{PAYMENT_LOGOS.filter(k => k === 'crypto' ? s.onlinePayment.crypto : k !== 'visa' || s.onlinePayment.enabled).map(k => <li key={k}><img src={paymentLogo(k)} alt={k} width="34" height="22" /></li>)}</ul>
             </div>
           </div>
 

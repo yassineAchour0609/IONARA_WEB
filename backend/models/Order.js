@@ -1,8 +1,9 @@
 const { randomUUID } = require('crypto');
 const db = require('../config/db');
 const Account = require('./Account');
+const Receipt = require('./Receipt');
 
-function fromRow(row, items = [], accounts = []) {
+function fromRow(row, items = [], accounts = [], receipt = null) {
   if (!row) return null;
   const order = {
     _id: row.id,
@@ -27,6 +28,7 @@ function fromRow(row, items = [], accounts = []) {
     notes: row.notes,
     playerAccount: row.player_account,
     paymentProof: row.payment_proof,
+    receipt,
     isGift: Boolean(row.is_gift),
     giftRecipientName: row.gift_recipient_name,
     giftMessage: row.gift_message,
@@ -68,11 +70,12 @@ function fromRow(row, items = [], accounts = []) {
 async function hydrate(rows) {
   if (!rows.length) return [];
   const ids = rows.map(r => r.id);
-  const [{ rows: items }, accounts] = await Promise.all([
+  const [{ rows: items }, accounts, receipts] = await Promise.all([
     db.query('SELECT * FROM order_items WHERE order_id = ANY($1::uuid[]) ORDER BY id', [ids]),
     Account.forOrders(ids),
+    Receipt.forOrders(ids),
   ]);
-  return rows.map(row => fromRow(row, items.filter(item => item.order_id === row.id), accounts[row.id] || []));
+  return rows.map(row => fromRow(row, items.filter(item => item.order_id === row.id), accounts[row.id] || [], receipts[row.id] || null));
 }
 
 async function findWhere(where, params) {

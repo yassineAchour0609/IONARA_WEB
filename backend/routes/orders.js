@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const { randomUUID } = require('crypto');
 const Order = require('../models/Order');
+const Receipt = require('../models/Receipt');
 const { protect } = require('../middleware/auth');
 const { quoteOrder } = require('../lib/catalog');
 const { ApiError, asyncRoute } = require('../lib/errors');
@@ -10,6 +11,7 @@ const { startPayment, syncPayment, requireProvider } = require('../lib/payments/
 const trc20 = require('../lib/payments/trc20');
 const trc20Watcher = require('../lib/payments/trc20Watcher');
 const settings = require('../lib/settings');
+const { cryptoEnabled, CRYPTO_METHODS } = require('../lib/shopOptions');
 const { fulfillOrder } = require('../lib/fulfillment');
 const audit = require('../lib/audit');
 
@@ -43,6 +45,20 @@ router.post('/track/proof', asyncRoute(async (req, res) => {
   res.json({ order: withoutCredentials(order) });
 }));
 
+async function attachReceipt(order, body) {
+  if (!order) throw new ApiError(404, 'NOT_FOUND');
+  if (!await Receipt.save(order._id, Receipt.parse(body))) throw new ApiError(409, 'RECEIPT_CLOSED');
+  return Order.findById(order._id);
+}
+
+// Receipt sent from the phone-based tracking: it can be added there, but only opened by the signed-in owner.
+router.post('/track/receipt', asyncRoute(async (req, res) => {
+  const orderNumber = typeof req.body.orderNumber === 'string' ? req.body.orderNumber.trim() : '';
+  const phone = normalizeTunisiaPhone(req.body.phone);
+  if (!orderNumber || !phone) throw new ApiError(400, 'INVALID_PHONE');
+  res.json({ order: withoutCredentials(await attachReceipt(await Order.findByNumberAndPhone(orderNumber, phone), req.body)) });
+}));
+
 router.use(protect);
 
 router.post('/', asyncRoute(async (req, res) => {
@@ -56,6 +72,7 @@ router.post('/', asyncRoute(async (req, res) => {
   // RedotPay is set aside for now: add 'redotpay' back to this list (and to the checkout) to accept it again.
   const paymentMethod = typeof req.body.paymentMethod === 'string' ? req.body.paymentMethod.trim().toLowerCase() : 'd17';
   if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'online', 'usdt_trc20'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  if (CRYPTO_METHODS.includes(paymentMethod) && !cryptoEnabled()) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   if (paymentMethod === 'online' && (currency !== 'TND' || !await getCardProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   // USDT is pegged to the dollar, so TRC20 orders are priced in USD and paid 1 USD = 1 USDT.
   const trc20Address = paymentMethod === 'usdt_trc20' ? await settings.get('trc20Address') : '';
@@ -240,6 +257,20 @@ router.patch('/:orderNumber/proof', asyncRoute(async (req, res) => {
   const order = await Order.updateByNumber(orderNumber, { paymentProof }, userId);
   if (!order) throw new ApiError(404, 'NOT_FOUND');
   res.json({ order });
+}));
+
+// Payment receipt (photo, screenshot or PDF): the order's owner and the admins only.
+router.put('/:orderNumber/receipt', asyncRoute(async (req, res) => {
+  res.json({ order: await attachReceipt(await Order.findByNumber(...ownerFilter(req)), req.body) });
+}));
+
+router.get('/:orderNumber/receipt', asyncRoute(async (req, res) => {
+  const order = await Order.findByNumber(...ownerFilter(req));
+  const receipt = order && await Receipt.find(order._id);
+  if (!receipt) throw new ApiError(404, 'NOT_FOUND');
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[receipt.mime];
+  res.setHeader('Content-Disposition', `inline; filename="recu-${order.orderNumber.slice(0, 12)}.${extension}"`);
+  res.type(receipt.mime).send(receipt.data);
 }));
 
 router.patch('/:orderNumber', asyncRoute(async (req, res) => {

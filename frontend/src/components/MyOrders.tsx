@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, CheckCircle2, ClipboardList, Clock, Coins, Copy, CopyCheck, CreditCard, Eye, EyeOff, Gift, KeyRound, LifeBuoy, Mail, MessageCircle, PackageOpen, Search, ShieldCheck, ShoppingBag, Wallet, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, CheckCircle2, ClipboardList, Clock, Coins, Copy, CopyCheck, CreditCard, Eye, EyeOff, Gift, KeyRound, LifeBuoy, Mail, MessageCircle, PackageOpen, Paperclip, Search, ShieldCheck, ShoppingBag, Wallet, XCircle } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import { intlLocale, type MessageKey } from '@/i18n';
 import type { DeliveredAccount, Order, Product } from '@/types';
 import { payLabelKey, redirectToPayment, phaseOf, StatusPill, type Phase } from './ShopDialogs';
+import { ReceiptLink, ReceiptUpload } from './OrderReceipt';
 import { regionName } from '@/lib/regions';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
@@ -267,7 +268,6 @@ function OrderProgress({ order, phase }: { order: Order; phase: Phase }) {
 
 function PaymentActions({ order, onUpdate }: { order: Order; onUpdate: (order: Order) => void }) {
   const s = useShop();
-  const [proof, setProof] = useState(order.paymentProof || '');
   const [busy, setBusy] = useState(false);
   const canPayOnline = s.onlinePayment.enabled && order.currency === 'TND' && !order.cryptoPayment;
   async function payOnline() {
@@ -275,24 +275,10 @@ function PaymentActions({ order, onUpdate }: { order: Order; onUpdate: (order: O
     try { await redirectToPayment(order.orderNumber); }
     catch (err) { s.setToast(s.errorText(err)); setBusy(false); }
   }
-  async function saveProof(e: FormEvent) {
-    e.preventDefault();
-    if (!proof.trim()) return;
-    setBusy(true);
-    try {
-      const res = await api<{ order: Order }>('/orders/' + encodeURIComponent(order.orderNumber) + '/proof', { paymentProof: proof.trim() }, 'PATCH');
-      onUpdate(res.order);
-      s.setToast(s.t('paymentProofSaved'));
-    } catch (err) { s.setToast(s.errorText(err)); }
-    finally { setBusy(false); }
-  }
   if (order.cryptoPayment) return <Link className="button primary" href={'/paiement/usdt/' + encodeURIComponent(order.orderNumber)}><Coins size={17} />{s.t('usdtOpenPage')}</Link>;
   return <div className="form-stack">
     {canPayOnline && <button type="button" className="button primary" onClick={payOnline} disabled={busy}><CreditCard size={17} />{s.t(busy ? 'redirectingToPayment' : 'payNow')}</button>}
-    {order.paymentMethod !== 'online' && <form className="promo-form" onSubmit={saveProof}>
-      <input aria-label={s.t('paymentProofLabel')} placeholder={s.t('paymentProofHint')} value={proof} maxLength={200} onChange={e => setProof(e.target.value)} />
-      <button className="button secondary" disabled={busy || !proof.trim()}>{s.t('saveProof')}</button>
-    </form>}
+    {order.paymentMethod !== 'online' && <ReceiptUpload order={order} onUpdate={onUpdate} />}
   </div>;
 }
 
@@ -445,6 +431,7 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
           <h2>{s.t('orderDetailsTitle')}</h2>
           <dl className="order-facts">
             <div><dt><Wallet size={15} />{s.t('paymentMethod')}</dt><dd>{payLabel} <span className={'od-pay ' + (order.paymentStatus === 'paid' ? 'paid' : 'unpaid')}>{s.t(order.paymentStatus === 'paid' ? 'paidBadge' : 'unpaidBadge')}</span></dd></div>
+            {order.receipt && <div><dt><Paperclip size={15} />{s.t('receiptLabel')}</dt><dd><ReceiptLink order={order} /></dd></div>}
             {order.playerAccount && <div><dt><KeyRound size={15} />{s.t('playerFieldLabel')}</dt><dd dir="ltr">{order.playerAccount}</dd></div>}
             {order.customer?.email && <div><dt><Mail size={15} />{s.t('email')}</dt><dd dir="ltr">{order.customer.email}</dd></div>}
           </dl>

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { Order } from '@/types';
 import { SavedOrder, playerFieldKeyFor, redirectToPayment } from './ShopDialogs';
+import { ReceiptField, sendReceipt } from './OrderReceipt';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
 
@@ -164,7 +165,7 @@ export function CartPage() {
 
 function PaymentLogos() {
   const s = useShop();
-  const logos = ['visa', 'mastercard', 'usdt', 'd17', 'flouci', 'wafacash', 'izi'].filter(l => s.onlinePayment.enabled || (l !== 'visa' && l !== 'mastercard'));
+  const logos = ['visa', 'mastercard', 'usdt', 'd17', 'flouci', 'wafacash', 'izi'].filter(l => l === 'usdt' ? s.onlinePayment.crypto : s.onlinePayment.enabled || (l !== 'visa' && l !== 'mastercard'));
   return <div className="co-logos" aria-hidden="true">
     {logos.map(l => <img key={l} src={paymentLogo(l)} alt="" width="38" height="24" />)}
   </div>;
@@ -192,10 +193,11 @@ export function CheckoutPage() {
   const router = useRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
+  const [receipt, setReceipt] = useState<File | null>(null);
   const [isGift, setIsGift] = useState(false);
   const [channel, setChannel] = useState<'whatsapp' | 'instagram'>('whatsapp');
   const cardAvailable = s.onlinePayment.enabled;
-  const trc20Available = s.onlinePayment.trc20.enabled;
+  const trc20Available = s.onlinePayment.crypto && s.onlinePayment.trc20.enabled && s.onlinePayment.currencies.includes('USD');
   const [chosenMethod, setPayMethod] = useState('');
   const fallback = cardAvailable && s.currency === 'TND' ? 'online' : trc20Available && s.currency === 'USD' ? 'usdt_trc20' : 'd17';
   // If the customer changes the currency in the header afterwards, fall back to a method that works in it.
@@ -226,7 +228,6 @@ export function CheckoutPage() {
       paymentMethod: payMethod,
       confirmationChannel: channel,
       playerAccount: String(data.playerAccount || '').trim(),
-      paymentProof: String(data.paymentProof || '').trim(),
       isGift,
       giftRecipientName: isGift ? String(data.giftRecipientName || '').trim() : '',
       giftMessage: isGift ? String(data.giftMessage || '').trim() : '',
@@ -254,7 +255,13 @@ export function CheckoutPage() {
       }
       // Free orders are confirmed at once: go straight to the order page where the accounts are.
       if (result.order.paymentStatus === 'paid') { router.push('/mes-commandes/' + encodeURIComponent(result.order.orderNumber)); return; }
-      setOrder(result.order);
+      // The order is saved at this point: if the receipt does not go through, it can be sent again from the next screen.
+      let saved = result.order;
+      if (receipt && !payingOnline && !payingTrc20) {
+        try { saved = await sendReceipt(saved, receipt); }
+        catch (err) { s.setToast(s.t('receiptNotSent') + ' ' + s.errorText(err)); }
+      }
+      setOrder(saved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
   }
@@ -268,14 +275,14 @@ export function CheckoutPage() {
   const methods: PayOption[] = [
     ...(cardAvailable ? [{ id: 'online', label: 'payCard' as MessageKey, logos: ['visa', 'mastercard'], auto: true, recommended: true }] : []),
     ...(trc20Available ? [{ id: 'usdt_trc20', label: 'payTrc20' as MessageKey, logos: ['usdt'], auto: true, recommended: !cardAvailable }] : []),
-    ...MANUAL_METHODS,
+    ...MANUAL_METHODS.filter(m => m.id !== 'crypto' || s.onlinePayment.crypto),
   ];
 
   function methodDetails(id: string) {
     if (id === 'online') return <><p>{s.t('payCardInfo')}</p><small>{s.t('payInTnd')}</small></>;
     if (id === 'usdt_trc20') return <><p>{s.t('payTrc20Info')}</p><small>{s.t('payInUsd')}</small><p className="co-warn"><Info size={15} />{s.t('cryptoScamWarning')}</p></>;
     return <><p>{s.t('manualInfo')}</p>
-      <label className="co-field">{s.t('paymentProofLabel')}<input name="paymentProof" maxLength={200} placeholder={s.t('paymentProofHint')} /></label></>;
+      <ReceiptField file={receipt} onChange={setReceipt} /></>;
   }
 
   return <CheckoutFrame step={2}>

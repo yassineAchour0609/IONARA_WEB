@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { CheckCircle2, FileUp, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
 import { RegionFlag } from '../RegionFlag';
 import { REGION_PRESETS } from '@/lib/regions';
@@ -7,13 +7,13 @@ import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
 import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
+import { AdminReceipt } from '../OrderReceipt';
 import { coverSrc } from '@/lib/covers';
 
 type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings' | 'security';
 const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings], ['security', 'admTabSecurity', ShieldCheck]];
 const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'] as const;
 const ACCOUNT_FIELDS: [string, MessageKey][] = [['', 'admFieldNone'], ['consoleId', 'playerField_consoleId'], ['eaId', 'playerField_eaId'], ['microsoftEmail', 'playerField_microsoftEmail'], ['riotId', 'playerField_riotId'], ['giftRecipient', 'playerField_giftRecipient']];
-const CURRENCIES: CurrencyCode[] = ['TND', 'EUR', 'USD'];
 
 export function AdminPage() {
   const s = useShop();
@@ -120,6 +120,7 @@ function OrdersTab() {
             {ord.isGift && <span><Gift size={14} /> <strong>{s.t('giftRecipientLabel')}:</strong> {ord.giftRecipientName} {ord.giftMessage ? `("${ord.giftMessage}")` : ''}</span>}
             {ord.notes && <span><strong>{s.t('orderNotes')}:</strong> {ord.notes}</span>}
           </div>
+          <AdminReceipt order={ord} />
           {!!ord.deliveredAccounts?.length && <div className="admin-delivered"><KeyRound size={14} /> <strong>{s.t('deliveredAccountsTitle')}:</strong> {ord.deliveredAccounts.map(a => a.login).join(', ')}</div>}
           <div className="button-row">
             <button type="button" className="button primary" disabled={busy} onClick={() => updateOrder(ord.orderNumber, { paymentStatus: 'paid', status: 'processing' })}><CheckCircle2 size={16} />{s.t('adminMarkPaid')}</button>
@@ -282,7 +283,8 @@ async function compressImage(file: File): Promise<string> {
 }
 
 function PriceFields({ value, onChange, prefix }: { value: PriceInput; onChange: (v: PriceInput) => void; prefix: string }) {
-  return <>{CURRENCIES.map(c => <label key={c}><span>{prefix} {c}</span><input type="number" min="0" step="0.001" inputMode="decimal" value={value[c]} onChange={e => onChange({ ...value, [c]: e.target.value })} /></label>)}</>;
+  const { onlinePayment } = useShop();
+  return <>{onlinePayment.currencies.map(c => <label key={c}><span>{prefix} {c}</span><input type="number" min="0" step="0.001" inputMode="decimal" value={value[c]} onChange={e => onChange({ ...value, [c]: e.target.value })} /></label>)}</>;
 }
 
 function ProductForm({ product, draft, report, onClose, onSaved }: { product?: Product; draft?: Product; report?: ImportReport; onClose: () => void; onSaved: () => void }) {
@@ -366,10 +368,10 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
       <fieldset className="span-3 admin-fieldset">
         <legend>{s.t('admPlans')}</legend>
         <p className="muted small">{s.t('admPlansHint')}</p>
-        {f.plans.map((pl, i) => <div className={f.regions.length || pl.region ? 'admin-subrow with-region' : 'admin-subrow'} key={i}>
+        {f.plans.map((pl, i) => <div className={f.regions.length || pl.region ? 'admin-subrow with-region' : 'admin-subrow'} style={{ '--price-columns': s.onlinePayment.currencies.length } as CSSProperties} key={i}>
           <input aria-label={s.t('admPlanId')} placeholder={s.t('admPlanId')} dir="ltr" value={pl.id} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} />
           <input aria-label={s.t('admPlanLabel')} placeholder={s.t('admPlanLabel')} value={pl.label} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
-          {CURRENCIES.map(c => <input key={c} type="number" min="0" step="0.001" aria-label={c} placeholder={c} value={pl.prices[c]} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, prices: { ...x.prices, [c]: e.target.value } } : x))} />)}
+          {s.onlinePayment.currencies.map(c => <input key={c} type="number" min="0" step="0.001" aria-label={c} placeholder={c} value={pl.prices[c]} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, prices: { ...x.prices, [c]: e.target.value } } : x))} />)}
           {(f.regions.length > 0 || pl.region) && <select aria-label={s.t('admPlanRegion')} value={pl.region} onChange={e => set('plans', f.plans.map((x, j) => j === i ? { ...x, region: e.target.value } : x))}>
             <option value="">{s.t('admAllRegions')}</option>
             {f.regions.filter(r => r.id).map((r, j) => <option key={j} value={r.id}>{r.label || r.id}</option>)}
@@ -657,7 +659,7 @@ function SettingsTab() {
     <TurnstileSettings info={info} save={save} />
     <EmailSettings info={info} save={save} />
     <CardSettings info={info} save={save} />
-    <Trc20Settings info={info} save={save} />
+    {s.onlinePayment.crypto && <Trc20Settings info={info} save={save} />}
   </div>;
 }
 

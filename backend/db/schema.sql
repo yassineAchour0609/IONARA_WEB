@@ -178,3 +178,12 @@ ALTER TABLE users ALTER COLUMN referral_rewarded SET DEFAULT FALSE;
 DELETE FROM reviews r USING reviews n
   WHERE r.product_slug = n.product_slug AND r.user_id = n.user_id AND (r.created_at, r.id) < (n.created_at, n.id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_product_user ON reviews (product_slug, user_id);
+
+-- Payment receipt (photo, screenshot or PDF) attached by the customer, read only by the order's owner and the admins.
+CREATE TABLE IF NOT EXISTS order_receipts (
+  order_id UUID PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  mime VARCHAR(40) NOT NULL,
+  name VARCHAR(120) NOT NULL DEFAULT '',
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
