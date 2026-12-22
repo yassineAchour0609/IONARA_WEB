@@ -117,6 +117,7 @@ export interface Order {
   notes?: string;
   playerAccount?: string; 
   paymentProof?: string;
+  receipt?: { mime: string; name: string; uploadedAt: string } | null;
   isGift?: boolean; 
   giftRecipientName?: string; 
   giftMessage?: string;

@@ -21,9 +21,9 @@ function LocaleControls() {
     <label className="select-label"><Globe2 size={15} aria-hidden="true" /><span className="sr-only">{s.t('language')}</span>
       <select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
     </label>
-    <label className="select-label"><span className="sr-only">{s.t('currency')}</span>
-      <select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}><option>TND</option><option>EUR</option><option>USD</option></select>
-    </label>
+    {s.onlinePayment.currencies.length > 1 && <label className="select-label"><span className="sr-only">{s.t('currency')}</span>
+      <select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}>{s.onlinePayment.currencies.map(c => <option key={c}>{c}</option>)}</select>
+    </label>}
   </div>;
 }
 
@@ -151,7 +151,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
       </div>
       <div className="container footer-pay">
         <span>{s.t('acceptedPayments')}</span>
-        <ul className="pay-logos">{FOOTER_PAYMENTS.filter(k => (k !== 'visa' && k !== 'mastercard') || s.onlinePayment.enabled).map(k => <li key={k}><img src={paymentLogo(k)} alt={k} width="40" height="26" loading="lazy" /></li>)}</ul>
+        <ul className="pay-logos">{FOOTER_PAYMENTS.filter(k => k === 'usdt' ? s.onlinePayment.crypto : (k !== 'visa' && k !== 'mastercard') || s.onlinePayment.enabled).map(k => <li key={k}><img src={paymentLogo(k)} alt={k} width="40" height="26" loading="lazy" /></li>)}</ul>
       </div>
       <div className="container footer-bottom">
         <small>© {new Date().getFullYear()} IONARA. {s.t('rights')}</small>

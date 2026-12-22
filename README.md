@@ -18,6 +18,8 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 
 ## Tunisia configuration
 - TND is the default currency, formatted to three decimal places (`fr-TN`, `en-GB`, `ar-TN`).
+- **Dinars only, no crypto (for now).** The shop shows and accepts TND only, and crypto payments (USDT TRC20 and "Crypto") are hidden and refused. To bring them back, set `SHOP_CURRENCIES=TND,EUR,USD` and/or `CRYPTO_PAYMENTS_ENABLED=true` in `backend/.env` and restart. EUR/USD prices and the wallet address already saved are kept, and USDT orders placed earlier can still be paid and checked.
+- **Payment receipt:** at checkout, or later from the order page or the order tracking, the customer attaches a JPG, PNG, WebP or PDF receipt (4 MB maximum). It is stored in the database (`order_receipts`), shown on the order in /admin, and readable only by the order's owner and the admins. It can be replaced until the order is paid or cancelled.
 - **The catalog is dynamic.** Products live in the PostgreSQL `products` table and are managed from the admin panel at `/admin`: create, edit, hide, delete, prices (TND/EUR/USD), amounts/plans, regions, images (uploaded images are stored in the database). Changes show on the site immediately, without rebuilding. The shop starts with an empty catalog (`shared/catalog.json` is empty); the former demo products and sample reviews are removed once from existing databases. Ratings, review counts and sales shown on the site come only from real reviews and confirmed orders.
 - **Admin access:** set `ADMIN_EMAILS=you@example.com` (comma separated) in `backend/.env`, restart, then sign in with that email (password or Google). Or run `npm run make-admin -- you@example.com` for an existing account. Admins can promote other customers from the Clients tab.
 - **Import a product from a document:** in the Produits tab, "Importer un document" reads a Word (.docx), PDF, Excel (.xlsx/.ods), OpenDocument text, CSV, text, RTF, HTML or JSON file. It finds the title (`Titre :` line or the heading before the list), the price (`Prix : 30 DT / 9 €`), the platform and a description, keeps the game list, picks the best-known games as highlights and writes a sales description. The draft opens in the product form to be checked before saving. Without an image, the cover is drawn automatically (`/api/products/<slug>/cover.svg`). The product page then shows the number of games, the top games and a searchable A–Z list.
@@ -64,7 +66,8 @@ The destructive public product-seed endpoint has been removed.
 - POST /api/auth/forgot and /api/auth/reset — password reset by e-mail link
 - POST /api/orders — authenticated order request
 - GET /api/orders/:orderNumber — authenticated owner only
-- GET /api/payments/config — whether online payment is enabled and which provider
+- PUT /api/orders/:orderNumber/receipt — attaches the payment receipt; GET returns the file (owner and admins); POST /api/orders/track/receipt — same from the phone-based tracking
+- GET /api/payments/config — whether online payment is enabled and which provider, the offered currencies and whether crypto is on
 - POST /api/orders/:orderNumber/pay — owner starts an online payment, returns `payUrl`
 - POST /api/orders/:orderNumber/pay/verify — owner re-checks payment status after returning from the gateway
 - GET /api/payments/webhook/:provider — gateway notification; status is always re-verified with the gateway API

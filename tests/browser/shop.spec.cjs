@@ -70,7 +70,13 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
     await page.locator(`input[name="paymentMethod"][value="${method}"]`).check({force:true});
     await expect(page.locator(`input[name="paymentMethod"][value="${method}"]`)).toBeChecked();
   }
+  // Crypto and the other currencies are set aside for now.
+  await expect(page.locator('input[name="paymentMethod"][value="crypto"], input[name="paymentMethod"][value="usdt_trc20"]')).toHaveCount(0);
+  await expect(page.getByRole('combobox',{name:'Currency',exact:true})).toHaveCount(0);
   await page.locator('input[name="paymentMethod"][value="flouci"]').check({force:true});
+  const receipt={name:'flouci-receipt.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')};
+  await page.locator('.receipt-field input[type="file"]').setInputFiles(receipt);
+  await expect(page.locator('.receipt-field')).toContainText('flouci-receipt.png');
   await page.getByRole('radio',{name:/Instagram/}).click();
   await page.locator('input[name="acceptTerms"]').check();
   await page.route('**/api/orders', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'SERVICE_UNAVAILABLE'})}));
@@ -83,6 +89,9 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
   await expect(page.getByRole('heading',{name:'Order request saved',exact:true})).toBeVisible();
   const done=page.locator('.co-done');
   await expect(done).toContainText('Awaiting confirmation · Unpaid');
+  await expect(done.locator('.receipt-field')).toContainText('Receipt attached');
+  const receiptAddress=await done.getByRole('link',{name:'Open the receipt',exact:true}).getAttribute('href');
+  expect((await page.request.get(receiptAddress)).headers()['content-type']).toContain('image/png');
   await expect(done.getByRole('link',{name:'Confirm on WhatsApp',exact:true})).toBeVisible();
   await expect(done.getByRole('link',{name:'Confirm on Instagram',exact:true})).toBeVisible();
   await expect(done.getByRole('button',{name:'Copy order summary',exact:true})).toBeVisible();
@@ -151,8 +160,8 @@ test('admin creates a product and stocks accounts, and the shop shows it without
   await page.getByLabel('Platform',{exact:true}).fill('Steam');
   await page.getByLabel('Image (address or file upload)').fill('/assets/games/gta-6.png');
   await page.getByLabel('Price TND').fill('42');
-  await page.getByLabel('Price EUR').fill('14');
-  await page.getByLabel('Price USD').fill('15');
+  // Dinars only for now: no other price to fill in.
+  await expect(page.getByLabel('Price EUR')).toHaveCount(0);
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.locator('.admin-table')).toContainText('Browser Test Game');
   await page.getByRole('tab',{name:'Accounts in stock'}).click();

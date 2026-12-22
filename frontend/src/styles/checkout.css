@@ -183,3 +183,17 @@
   .co-block, .co-card { padding: 16px; }
   .co-step + .co-step::before { width: 16px; }
 }
+
+/* ---------- Payment receipt ---------- */
+.receipt-field { display: grid; gap: 8px; width: 100%; text-align: start; }
+.receipt-field > strong { color: var(--text); font: 600 0.875rem/1.3 var(--font-head); }
+.receipt-field > small { color: var(--muted); font-size: 0.8125rem; }
+.receipt-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r); background: var(--bg); }
+.receipt-drop.filled { border-style: solid; border-color: var(--brand-line); }
+.receipt-drop img { width: 52px; height: 52px; border-radius: var(--r-sm); object-fit: cover; }
+.receipt-drop > svg { flex: none; color: var(--brand-text); }
+.receipt-name { flex: 1 1 140px; min-width: 0; color: var(--text); font-size: 0.875rem; overflow-wrap: anywhere; }
+.receipt-drop .receipt-pick { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.receipt-pick:focus-within { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.receipt-link { display: inline-flex; align-items: center; gap: 6px; }
+.saved-order .receipt-field { max-width: 440px; }

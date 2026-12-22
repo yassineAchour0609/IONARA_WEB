@@ -78,9 +78,9 @@
 .admin-fieldset { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); }
 .admin-fieldset legend { padding: 0 6px; font: 600 0.9375rem var(--font-head); }
 .admin-fieldset > .button { justify-self: start; }
-.admin-subrow { display: grid; grid-template-columns: 1fr 1.6fr repeat(3, 0.9fr) auto; gap: 8px; align-items: center; }
+.admin-subrow { display: grid; grid-template-columns: 1fr 1.6fr repeat(var(--price-columns, 3), 0.9fr) auto; gap: 8px; align-items: center; }
 .admin-subrow.regions { grid-template-columns: 1fr 2fr 0.8fr auto; }
-.admin-subrow.with-region { grid-template-columns: 0.9fr 1.3fr repeat(3, 0.8fr) 1.3fr auto; }
+.admin-subrow.with-region { grid-template-columns: 0.9fr 1.3fr repeat(var(--price-columns, 3), 0.8fr) 1.3fr auto; }
 .admin-region-presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-more { padding-top: 14px; border-top: 1px solid var(--line); }
 .admin-more summary { width: fit-content; cursor: pointer; color: var(--text-2); font: 500 0.9375rem var(--font-head); }
@@ -139,3 +139,12 @@ ol.admin-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style
 .admin-account-remove { position: absolute; top: 6px; inset-inline-end: 8px; }
 @media (max-width: 900px) { .admin-account-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .admin-account-fields { grid-template-columns: 1fr; } }
+
+/* Payment receipt on an order card */
+.admin-receipt { display: inline-flex; align-items: center; justify-self: start; gap: 12px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--text); font-size: 0.875rem; }
+a.admin-receipt:hover { border-color: var(--brand-line); }
+.admin-receipt img { width: 64px; height: 64px; border-radius: var(--r-sm); object-fit: cover; }
+.admin-receipt span { display: grid; gap: 2px; min-width: 0; }
+.admin-receipt small { color: var(--muted); overflow-wrap: anywhere; }
+.admin-receipt svg { flex: none; }
+.admin-receipt.none { margin: 0; padding: 0; border: 0; color: var(--warning); gap: 8px; }

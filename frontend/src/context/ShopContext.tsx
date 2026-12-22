@@ -12,7 +12,7 @@ const itemKey = (i: { slug: string; planId?: string; region?: string }) => [i.sl
 function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const router = useRouter();
   const [locale, setLocaleState] = useState(initialLocale);
-  const [currency, setCurrencyState] = useState<CurrencyCode>('TND');
+  const [chosenCurrency, setCurrencyState] = useState<CurrencyCode>('TND');
   const [catalog, setCatalog] = useState<Product[]>(initialCatalog);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
@@ -29,9 +29,11 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [resetToken, setResetToken] = useState('');
   const [authError, setAuthError] = useState('');
   const [config, setConfig] = useState({ googleClientId: '', discordEnabled: false, turnstileSiteKey: '', passwordReset: false, contactEmail: 'IonaraShop@outlook.fr', whatsapp: '21627031500', instagram: 'https://www.instagram.com/ionara_shop/' });
-  const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null; trc20: { enabled: boolean; address: string | null } }>({ enabled: false, provider: null, trc20: { enabled: false, address: null } });
+  const [onlinePayment, setOnlinePayment] = useState<{ enabled: boolean; provider: string | null; currencies: CurrencyCode[]; crypto: boolean; trc20: { enabled: boolean; address: string | null } }>({ enabled: false, provider: null, currencies: ['TND'], crypto: false, trc20: { enabled: false, address: null } });
   const t = (key: MessageKey): string => dictionaries[locale][key];
   const errorText = (error: unknown) => t(error instanceof ApiError && error.code in dictionaries.fr ? error.code as MessageKey : 'SERVICE_UNAVAILABLE');
+  // The API says which currencies are offered (TND only for now): a currency saved earlier is ignored until it is back.
+  const currency: CurrencyCode = onlinePayment.currencies.includes(chosenCurrency) ? chosenCurrency : 'TND';
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : value === 0 ? t('freePrice') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
   const title = (p: Product) => p.slug === 'pack-1000-games' ? t('packTitle') : p.slug === 'xbox-game-pass-ultimate-1year' ? t('passYear') : p.slug === 'xbox-game-pass-ultimate-6months' ? t('passHalf') : p.slug === 'ionara-gift-card' ? t('giftCardTitle') : p.title;
   const description = (p: Product) => p.description || t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc', giftcards: 'giftcardsDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
@@ -73,7 +75,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     refreshUser();
     refreshCatalog();
     api<typeof config>('/config').then(c => setConfig(old => ({ ...old, ...c }))).catch(() => {});
-    api<typeof onlinePayment>('/payments/config').then(c => setOnlinePayment({ ...c, trc20: c.trc20 || { enabled: false, address: null } })).catch(() => {});
+    api<typeof onlinePayment>('/payments/config').then(c => setOnlinePayment({ ...c, currencies: c.currencies || ['TND'], crypto: Boolean(c.crypto), trc20: c.trc20 || { enabled: false, address: null } })).catch(() => {});
   }, [refreshCatalog, refreshUser]);
   useEffect(() => {
     // Links that land on the shop: password reset e-mail (?reset=…) and the Discord sign-in return (?auth=… / ?auth_error=…).
@@ -112,9 +114,9 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     try {
       localStorage.setItem('ionara_cart_v2', JSON.stringify(cart));
       localStorage.setItem('ionara_favorites_v1', JSON.stringify(favorites));
-      localStorage.setItem('ionara_currency_v2', currency);
+      localStorage.setItem('ionara_currency_v2', chosenCurrency);
     } catch { /* Private browsing may disable storage. */ }
-  }, [cart, favorites, currency, ready]);
+  }, [cart, favorites, chosenCurrency, ready]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(''), 4500);
