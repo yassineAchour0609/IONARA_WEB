@@ -48,7 +48,6 @@
 .auth-eye:hover { background: var(--surface-3); color: var(--text); }
 .auth-link { display: inline-flex; align-items: center; gap: 6px; color: var(--brand-text); font: 600 0.8125rem/1.3 var(--font-head); }
 .auth-link:hover { color: #b4bdff; text-decoration: underline; text-underline-offset: 3px; }
-.referral-toggle { justify-self: start; }
 
 .pw-meter { display: grid; gap: 6px; margin-top: -4px; }
 .pw-bars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -73,10 +72,6 @@
 .auth-contact .button { flex: 1 1 auto; overflow-wrap: anywhere; }
 
 /* ---------- Account dialog ---------- */
-.loyalty-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-raised); }
-.loyalty-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.loyalty-head h3 { margin-top: 4px; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.loyalty-card > p { font-size: 0.875rem; }
 .plan-selector { display: grid; gap: 10px; }
 .plan-selector h3 { font-size: 0.9375rem; }
 .plan-selector .form-stack { gap: 8px; }
@@ -364,7 +359,6 @@ ol.cred-steps li > span { display: grid; place-items: center; width: 26px; heigh
 .od-pay { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--r-pill); font: 600 0.75rem/1.5 var(--font-head); }
 .od-pay.paid { background: var(--success-soft); color: var(--success); }
 .od-pay.unpaid { background: var(--brand-soft); color: var(--brand-text); }
-.od-coins { color: var(--star); font-weight: 600; }
 .od-help { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 12px 14px; border-color: var(--brand-line); background: linear-gradient(160deg, var(--brand-soft), var(--surface) 70%); }
 .od-help strong { font: 600 1rem var(--font-head); }
 .od-help p { margin-top: 2px; color: var(--text-2); font-size: 0.875rem; }

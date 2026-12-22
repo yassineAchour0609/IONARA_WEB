@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Gift, LockKeyhole, Mail, MailCheck, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, MailCheck, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
 import { useShop, type AuthView } from '@/context/ShopContext';
 import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -158,13 +158,12 @@ export default function AuthDialog() {
   const [captcha, setCaptcha] = useState('');
   const captchaRef = useRef<CaptchaHandle>(null);
   const [password, setPassword] = useState('');
-  const [referral, setReferral] = useState(false);
   const [sent, setSent] = useState(false);
   const siteKey = s.config.turnstileSiteKey;
   const social = Boolean(s.config.googleClientId) || s.config.discordEnabled;
   const usesCaptcha = Boolean(siteKey) && view !== 'reset' && !(view === 'forgot' && (!s.config.passwordReset || sent));
 
-  function go(next: AuthView) { s.setAuthView(next); setError(''); setPassword(''); setSent(false); setCaptcha(''); setReferral(false); }
+  function go(next: AuthView) { s.setAuthView(next); setError(''); setPassword(''); setSent(false); setCaptcha(''); }
   const failed = useCallback((err: unknown) => { setError(s.errorText(err)); captchaRef.current?.reset(); }, [s]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -224,11 +223,6 @@ export default function AuthDialog() {
             : <PasswordInput key="current" id="auth-password" name="password" autoComplete="current-password" label={s.t('password')} placeholder={s.t('passwordPlaceholder')} />}
         </Field>
         {view === 'register' && <StrengthMeter password={password} />}
-        {view === 'register' && (referral
-          ? <Field id="auth-referral" label={s.t('referredByLabel')} icon={<Gift size={17} />}>
-            <input id="auth-referral" name="referredBy" maxLength={24} placeholder="ION-…" dir="ltr" autoFocus />
-          </Field>
-          : <button type="button" className="auth-link referral-toggle" onClick={() => setReferral(true)}><Gift size={15} />{s.t('haveReferral')}</button>)}
         {captchaBlock}
         {errorBlock}
         <button disabled={busy} className="button primary auth-submit" type="submit">

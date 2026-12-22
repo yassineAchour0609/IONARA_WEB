@@ -446,7 +446,6 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
             <div><dt><Wallet size={15} />{s.t('paymentMethod')}</dt><dd>{payLabel} <span className={'od-pay ' + (order.paymentStatus === 'paid' ? 'paid' : 'unpaid')}>{s.t(order.paymentStatus === 'paid' ? 'paidBadge' : 'unpaidBadge')}</span></dd></div>
             {order.playerAccount && <div><dt><KeyRound size={15} />{s.t('playerFieldLabel')}</dt><dd dir="ltr">{order.playerAccount}</dd></div>}
             {order.customer?.email && <div><dt><Mail size={15} />{s.t('email')}</dt><dd dir="ltr">{order.customer.email}</dd></div>}
-            {!!order.pointsAwarded && <div><dt><Coins size={15} />{s.t('loyaltyTitle')}</dt><dd className="od-coins">+{order.pointsAwarded} IONARA Coins</dd></div>}
           </dl>
           {order.isGift && <div className="gift-voucher">
             <div className="gift-voucher-head"><Gift size={18} className="accent" /><strong>{s.t('giftVoucherBadge')}</strong></div>
