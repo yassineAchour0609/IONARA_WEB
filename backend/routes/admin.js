@@ -225,6 +225,7 @@ const SETTING_RULES = {
   smtpUser: [v => v.length <= 254 && !/[\r\n]/.test(v), 'INVALID_SETTING'],
   smtpPass: [v => v.length <= 254 && !/[\r\n]/.test(v), 'INVALID_SETTING'],
   smtpFrom: [v => v.length <= 254 && !/[\r\n]/.test(v) && /[^\s@<]+@[^\s@>]+\.[^\s@>]+/.test(v), 'INVALID_SETTING'],
+  warrantyDays: [v => /^\d{1,4}$/.test(v) && Number(v) <= 3650, 'INVALID_SETTING'],
   reviewRequestDays: [v => DELAY_CHOICES.includes(v), 'INVALID_SETTING'],
 };
 router.put('/settings', asyncRoute(async (req, res) => {

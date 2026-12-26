@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronRight, Cpu, Headset, Heart, PlayCircle, ShieldCheck, ShoppingCart, Star, Zap, PackageCheck, Gamepad2, Check, Library } from 'lucide-react';
+import { ChevronRight, Cpu, Headset, Heart, PlayCircle, BookOpen, ShieldCheck, ShoppingCart, Star, Zap, PackageCheck, Gamepad2, Check, Library } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
@@ -13,6 +13,7 @@ import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
 import { RegionFlag } from './RegionFlag';
 import { plansFor, regionName } from '@/lib/regions';
+import { guideFor } from '@/lib/guides';
 import { LibraryShowcase, formatCount } from './GameLibrary';
 import { Countdown, OldPrice } from './Price';
 
@@ -78,6 +79,7 @@ export function ProductPage({ slug }: { slug: string }) {
   const related = s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category === product.category)
     .concat(s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category !== product.category && p.featured)).slice(0, 5);
   const libraryCount = product.libraryCount || 0;
+  const guide = guideFor(product);
   const showIncluded = !libraryCount && product.keyGames.length > 0 && !product.plans?.length;
   // The store cover first, then the original visual when it differs (the Instagram poster).
   const images = [...new Set([coverSrc(product.image), product.image])];
@@ -181,9 +183,10 @@ export function ProductPage({ slug }: { slug: string }) {
             </div>
           </div>
 
-          {(product.trailerUrl || libraryCount > 0) && <div className="pdp-links">
+          {(product.trailerUrl || libraryCount > 0 || guide) && <div className="pdp-links">
             {product.trailerUrl && <a className="text-link" href={product.trailerUrl} target="_blank" rel="noopener noreferrer"><PlayCircle size={18} aria-hidden="true" />{s.t('watchTrailer')}</a>}
             {libraryCount > 0 && <a className="text-link" href="#library"><Library size={18} aria-hidden="true" />{s.t('library')}</a>}
+            {guide && <Link className="text-link" href={'/guides#' + guide}><BookOpen size={18} aria-hidden="true" />{s.t('guideLink')}</Link>}
           </div>}
 
           <ul className="pdp-perks">

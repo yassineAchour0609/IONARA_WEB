@@ -535,3 +535,31 @@ ol.usdt-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style:
 @media (max-width: 599px) {
   .profile-save { justify-self: stretch; }
 }
+
+/* ---------- Warranty left on a delivered account ---------- */
+.warranty-badge { display: inline-flex; flex-wrap: wrap; align-items: center; justify-self: start; gap: 4px 8px; padding: 7px 12px; border-radius: var(--r); background: var(--success-soft); color: var(--success); font-size: 0.875rem; }
+.warranty-badge strong { font: 600 0.875rem var(--font-head); }
+.warranty-badge span { color: var(--text-2); }
+.warranty-badge.ended { background: var(--surface-3); color: var(--text-2); }
+.admin-table .warranty-badge { display: flex; width: fit-content; margin-top: 6px; padding: 3px 8px; }
+
+/* ---------- Activation guides (/guides and order page) ---------- */
+.guide-groups { display: grid; gap: 48px; min-width: 0; }
+.guide-groups > section { display: grid; gap: 16px; }
+.guide-group-title { display: flex; align-items: center; gap: 12px; }
+.guide-card { display: grid; gap: 18px; padding: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); scroll-margin-top: calc(var(--header-offset) + 8px); }
+.guide-card:target { border-color: var(--brand); }
+.guide-body { display: grid; justify-items: start; gap: 16px; }
+ol.guide-steps { display: grid; gap: 12px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.guide-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; }
+.guide-steps li > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); font: 700 0.8125rem var(--font-head); }
+.guide-steps li > p { padding-top: 2px; color: var(--text); overflow-wrap: anywhere; }
+.guide-notes { display: grid; gap: 6px; width: 100%; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); color: var(--text-2); font-size: 0.9375rem; }
+.guide-notes strong { display: flex; align-items: center; gap: 8px; color: var(--text); font-family: var(--font-head); font-weight: 600; }
+.guide-notes ul { display: grid; gap: 4px; margin: 0; padding-inline-start: 24px; list-style: disc; }
+.guide-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border: 1px solid var(--brand-line); border-radius: var(--r-lg); background: var(--brand-soft); }
+.guide-help p { flex: 1 1 320px; }
+.order-guides details { border-top: 1px solid var(--line); }
+.order-guides summary { padding: 14px 0; cursor: pointer; font: 600 1rem var(--font-head); }
+.order-guides details[open] { padding-bottom: 12px; }
+@media (max-width: 600px) { .guide-card { padding: 18px 16px; } }

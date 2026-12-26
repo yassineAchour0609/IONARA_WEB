@@ -212,6 +212,10 @@ INSERT INTO promo_codes (code, percent, created_at)
   ON CONFLICT (code) DO NOTHING;
 INSERT INTO settings (key, value) VALUES ('promo_codes_imported', '1') ON CONFLICT (key) DO NOTHING;
 
+-- Warranty length in days, fixed when the account is delivered so that later changes do not affect past sales.
+-- NULL: not delivered yet, or delivered before warranties existed (the current length then applies).
+ALTER TABLE product_accounts ADD COLUMN IF NOT EXISTS warranty_days INTEGER;
+
 -- Review request e-mail, sent once some time after the delivery (lib/reviewRequests.js). Only orders delivered from
 -- now on become 'pending', so older customers are never written to.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;

@@ -92,6 +92,12 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   if (promotion) product.sale = promotion;
   const trailerUrl = text(body.trailerUrl, 'trailerUrl', { optional: true, max: 500 });
   if (trailerUrl) { if (!/^https:\/\/\S+$/.test(trailerUrl)) throw bad('trailerUrl'); product.trailerUrl = trailerUrl; }
+  // Warranty of each account sold, in days (0 = none). Left out: the shop's default length applies.
+  if (body.warrantyDays !== undefined && body.warrantyDays !== null && body.warrantyDays !== '') {
+    const days = Number(body.warrantyDays);
+    if (!Number.isInteger(days) || days < 0 || days > 3650) throw bad('warrantyDays');
+    product.warrantyDays = days;
+  }
   // Sales, ratings and review counts are never typed in: they come from real orders and customer reviews.
   const games = library(body.library);
   if (games.length) product.library = games;
