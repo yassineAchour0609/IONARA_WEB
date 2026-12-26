@@ -16,3 +16,7 @@ export const coverSrc = (image: string) => find(image)?.src || image;
 
 /** Dark accent colour of the cover, used to tint the home spotlight. */
 export const coverColor = (image: string) => find(image)?.color;
+
+const colors = new Map(Object.values(covers).map(cover => [cover.src, cover.color]));
+/** Same colour, from the cover itself as an <img> shows it. */
+export const colorOfCover = (src: string) => colors.get(src);
