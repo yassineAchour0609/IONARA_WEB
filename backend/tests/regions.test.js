@@ -49,15 +49,15 @@ test('the PSN card moves once from its five euro regions to the four sold ones, 
 
 test('an amount tied to a region is refused for another region, and must name a region of the product', () => {
   const list = cards.map(c => parseProduct({ ...c }));
-  assert.throws(() => catalog.quote([{ slug: 'carte-psn', planId: '20', region: 'us', quantity: 1 }], 'TND', '', list), { code: 'INVALID_ORDER' });
-  assert.throws(() => catalog.quote([{ slug: 'carte-psn', region: 'us', quantity: 1 }], 'TND', '', list), { code: 'PRICE_UNAVAILABLE' });
-  assert.equal(catalog.quote([{ slug: 'carte-psn', planId: 'us-20', region: 'us', quantity: 1 }], 'TND', '', list).total, 80);
+  assert.throws(() => catalog.quote([{ slug: 'carte-psn', planId: '20', region: 'us', quantity: 1 }], 'TND', null, list), { code: 'INVALID_ORDER' });
+  assert.throws(() => catalog.quote([{ slug: 'carte-psn', region: 'us', quantity: 1 }], 'TND', null, list), { code: 'PRICE_UNAVAILABLE' });
+  assert.equal(catalog.quote([{ slug: 'carte-psn', planId: 'us-20', region: 'us', quantity: 1 }], 'TND', null, list).total, 80);
   const psn = cards.find(c => c.slug === 'carte-psn');
   assert.throws(() => parseProduct({ ...psn, regions: psn.regions.slice(1) }), { code: 'INVALID_PRODUCT' });
 });
 
 test('the chosen region is written on the order line', () => {
-  const { items } = catalog.quote([{ slug: 'carte-psn', planId: '20', region: 'fr', quantity: 1 }], 'TND', '', cards.map(c => parseProduct({ ...c })));
+  const { items } = catalog.quote([{ slug: 'carte-psn', planId: '20', region: 'fr', quantity: 1 }], 'TND', null, cards.map(c => parseProduct({ ...c })));
   assert.equal(items[0].title, 'Carte PSN (20 € · France)');
   assert.equal(items[0].price, 80);
 });

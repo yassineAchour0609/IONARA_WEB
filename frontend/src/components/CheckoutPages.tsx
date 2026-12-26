@@ -4,15 +4,14 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Gift, Info, LockKeyhole, Mail, Minus, PackageSearch, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, MessageCircle, Instagram, UserRound } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
-import type { Order } from '@/types';
+import type { Order, Promo } from '@/types';
 import { SavedOrder, playerFieldKeyFor, redirectToPayment } from './ShopDialogs';
 import { ReceiptField, sendReceipt } from './OrderReceipt';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
-
-const PROMO_CODES = ['IONARA10', 'GAMER10', 'VIP20', 'PARRAIN5', 'COINS10', 'BUNDLE3', 'BUNDLE5'];
+import { OldPrice } from './Price';
 
 type PayOption = { id: string; label: MessageKey; logos: string[]; auto?: boolean; recommended?: boolean };
 const MANUAL_METHODS: PayOption[] = [
@@ -53,24 +52,31 @@ function QuantityStepper({ lineKey, quantity, title }: { lineKey: string; quanti
 
 function PromoBox({ startOpen }: { startOpen?: boolean }) {
   const s = useShop();
-  const [open, setOpen] = useState(Boolean(startOpen || s.promoCode));
-  const [promo, setPromo] = useState(s.promoCode);
-  function apply(event: FormEvent) {
+  const [open, setOpen] = useState(Boolean(startOpen || s.promo));
+  const [value, setValue] = useState(s.promo?.code || '');
+  const [busy, setBusy] = useState(false);
+  const count = s.lines.reduce((n, l) => n + l.quantity, 0);
+  async function apply(event: FormEvent) {
     event.preventDefault();
-    const code = promo.trim().toUpperCase();
-    const isRef = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/.test(code);
-    if (!code || PROMO_CODES.includes(code) || isRef) {
-      s.setPromoCode(code);
-      if (code) s.setToast(s.t('promoApplied'));
-    } else s.setToast(s.t('INVALID_PROMO'));
+    const code = value.trim().toUpperCase();
+    if (!code) { s.setPromo(null); return; }
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { promo } = await api<{ promo: Promo }>('/promo-codes/check', { code });
+      if (count < (promo.minQuantity || 0)) throw new ApiError('INVALID_PROMO');
+      s.setPromo(promo);
+      s.setToast(s.t('promoApplied'));
+    } catch (err) { s.setPromo(null); s.setToast(s.errorText(err)); }
+    finally { setBusy(false); }
   }
   return <div className={open ? 'co-promo open' : 'co-promo'}>
     <button type="button" className="co-promo-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <Tag size={17} /><span>{s.promoCode ? s.t('promo') + ' · ' + s.promoCode : s.t('havePromo')}</span><ChevronDown size={16} className="co-chevron" />
+      <Tag size={17} /><span>{s.appliedPromo ? s.t('promo') + ' · ' + s.appliedPromo.code : s.t('havePromo')}</span><ChevronDown size={16} className="co-chevron" />
     </button>
     {open && <div className="promo-form co-promo-form">
-      <input aria-label={s.t('promo')} placeholder={s.t('promo')} value={promo} dir="ltr" onChange={e => setPromo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') apply(e); }} />
-      <button type="button" className="button secondary" onClick={apply}>{s.t('apply')}</button>
+      <input aria-label={s.t('promo')} placeholder={s.t('promo')} value={value} maxLength={32} dir="ltr" onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') apply(e); }} />
+      <button type="button" className="button secondary" disabled={busy} onClick={apply}>{s.t('apply')}</button>
     </div>}
   </div>;
 }
@@ -80,7 +86,7 @@ function Totals() {
   const count = s.lines.reduce((n, l) => n + l.quantity, 0);
   return <div className="totals co-totals">
     <div><span>{s.t('subtotal')} <small>({s.t('itemsCount').replace('{count}', String(count))})</small></span><span>{s.formatPrice(s.missingPrice ? null : s.subtotal)}</span></div>
-    {s.discount > 0 && <div className="co-discount"><span>{s.t('discount')} · {s.promoCode}</span><span>−{s.formatPrice(s.missingPrice ? null : s.discount)}</span></div>}
+    {s.discount > 0 && <div className="co-discount"><span>{s.t('discount')} · {s.appliedPromo?.code} (−{s.appliedPromo?.percent} %)</span><span>−{s.formatPrice(s.missingPrice ? null : s.discount)}</span></div>}
     <div className="total"><strong>{s.t('total')}</strong><strong className="co-total-value">{s.formatPrice(s.missingPrice ? null : s.total)}</strong></div>
   </div>;
 }
@@ -136,6 +142,7 @@ export function CartPage() {
               <div className="co-line-bottom">
                 <QuantityStepper lineKey={line.key} quantity={line.quantity} title={line.displayTitle} />
                 <div className="co-line-price">
+                  <OldPrice value={line.oldUnitPrice && Math.round(line.oldUnitPrice * line.quantity * 1000) / 1000} />
                   <strong>{s.formatPrice(line.unitPrice === null ? null : Math.round(line.unitPrice * line.quantity * 1000) / 1000)}</strong>
                   {line.quantity > 1 && <small>{s.formatPrice(line.unitPrice)} {s.t('unitPriceEach')}</small>}
                 </div>
@@ -182,7 +189,7 @@ function SummaryLine({ line }: { line: ReturnType<typeof useShop>['lines'][numbe
           <button type="button" className="co-remove small" aria-label={s.t('remove') + ': ' + line.displayTitle} onClick={() => s.updateQuantity(line.key, 0)}><Trash2 size={15} /></button>
           <QuantityStepper lineKey={line.key} quantity={line.quantity} title={line.displayTitle} />
         </div>
-        <strong>{s.formatPrice(line.unitPrice === null ? null : Math.round(line.unitPrice * line.quantity * 1000) / 1000)}</strong>
+        <span className="co-sum-price"><OldPrice value={line.oldUnitPrice && Math.round(line.oldUnitPrice * line.quantity * 1000) / 1000} /><strong>{s.formatPrice(line.unitPrice === null ? null : Math.round(line.unitPrice * line.quantity * 1000) / 1000)}</strong></span>
       </div>
     </div>
   </li>;
@@ -224,7 +231,8 @@ export function CheckoutPage() {
       customer: { name: data.name, phone: data.phone },
       items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), ...(i.region ? { region: i.region } : {}), quantity: i.quantity })),
       currency: s.currency,
-      promoCode: s.promoCode,
+      promoCode: s.appliedPromo?.code || '',
+      expectedTotal: s.total,
       paymentMethod: payMethod,
       confirmationChannel: channel,
       playerAccount: String(data.playerAccount || '').trim(),
@@ -263,7 +271,13 @@ export function CheckoutPage() {
       }
       setOrder(saved);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (err) { setError(s.errorText(err)); } finally { setBusy(false); }
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : '';
+      // The code stopped working, or a sale ended, since the cart was shown: the summary goes back to the real total.
+      if (['INVALID_PROMO', 'PROMO_EXPIRED', 'PROMO_USED_UP'].includes(code)) s.setPromo(null);
+      if (code === 'PRICE_CHANGED') s.refreshCatalog();
+      setError(s.errorText(err));
+    } finally { setBusy(false); }
   }
 
   if (order) return <CheckoutFrame step={3}>

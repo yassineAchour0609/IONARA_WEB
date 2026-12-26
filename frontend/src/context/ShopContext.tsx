@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { dictionaries, intlLocale, type Locale, type MessageKey } from '@/i18n';
 import { regionName } from '@/lib/regions';
 import { api, ApiError } from '@/lib/api';
-import type { CartItem, CurrencyCode, Product, User } from '@/types';
+import type { CartItem, CurrencyCode, Product, Promo, User } from '@/types';
 
 export type AuthView = 'login' | 'register' | 'forgot' | 'reset';
 const itemKey = (i: { slug: string; planId?: string; region?: string }) => [i.slug, i.planId, i.region].filter(Boolean).join(':');
@@ -23,7 +23,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const [librarySlug, setLibrarySlug] = useState('');
   const openLibrary = useCallback((slug: string) => { setLibrarySlug(slug); setModal('library'); }, []);
   const [toast, setToast] = useState('');
-  const [promoCode, setPromoCode] = useState('');
+  const [promo, setPromo] = useState<Promo | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [authView, setAuthView] = useState<AuthView>('login');
   const [resetToken, setResetToken] = useState('');
@@ -122,6 +122,15 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
     const timer = setTimeout(() => setToast(''), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+  // Flash sales: the catalog is read again when the next one ends, so the normal price comes back without a reload.
+  useEffect(() => {
+    const ends = catalog.map(p => p.sale?.endsAt ? new Date(p.sale.endsAt).getTime() : NaN).filter(Number.isFinite);
+    if (!ends.length) return;
+    const left = Math.min(...ends) - Date.now();
+    // A sale still listed after its end means this device's clock is ahead: ask again a little later.
+    const timer = setTimeout(refreshCatalog, left > 0 ? Math.min(left + 500, 6 * 3600e3) : 15e3);
+    return () => clearTimeout(timer);
+  }, [catalog, refreshCatalog]);
   function setLocale(value: Locale) {
     setLocaleState(value);
     document.cookie = 'ionara_locale=' + value + ';path=/;max-age=31536000;samesite=lax';
@@ -154,7 +163,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
       }
       return next;
     });
-    setPromoCode(tier === 5 ? 'BUNDLE5' : 'BUNDLE3');
+    setPromo(tier === 5 ? { code: 'BUNDLE5', percent: 25, minQuantity: 5 } : { code: 'BUNDLE3', percent: 15, minQuantity: 3 });
     setToast(t('promoApplied'));
     openCart();
   };
@@ -170,27 +179,25 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const lines = cart.filter(item => catalog.some(p => p.slug === item.slug)).map(item => {
     const product = catalog.find(p => p.slug === item.slug)!;
     const plan = item.planId ? product.plans?.find(pl => pl.id === item.planId) : undefined;
-    const unitPrice = (plan ? plan.prices : product.prices)[currency];
+    const unitPrice = (plan || product).prices[currency];
+    const oldUnitPrice = (plan || product).compareAtPrices?.[currency] ?? null;
     const region = item.region ? product.regions?.find(r => r.id === item.region) : undefined;
     const details = [plan?.label, region && regionName(region, locale)].filter(Boolean).join(' · ');
     const displayTitle = details ? `${title(product)} (${details})` : title(product);
-    return { ...item, key: itemKey(item), product, plan, unitPrice, displayTitle };
+    return { ...item, key: itemKey(item), product, plan, unitPrice, oldUnitPrice, displayTitle };
   });
   const missingPrice = lines.some(line => line.unitPrice === null);
   const precision = currency === 'TND' ? 1000 : 100;
   const subtotalUnits = lines.reduce((sum, line) => sum + Math.round((line.unitPrice || 0) * precision) * line.quantity, 0);
   const totalQty = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const code = promoCode.trim().toUpperCase();
-  const isReferral = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/.test(code);
-  const baseRates: Record<string, number> = { IONARA10: .1, GAMER10: .1, VIP20: .2, PARRAIN5: .05, COINS10: .1 };
-  const bundleRate = code === 'BUNDLE5' && totalQty >= 5 ? .25 : code === 'BUNDLE3' && totalQty >= 3 ? .15 : 0;
-  const promoRate = isReferral ? .05 : (baseRates[code] || bundleRate || 0);
-  const discountUnits = Math.round(subtotalUnits * promoRate);
+  // A bundle code only counts while the cart holds enough items.
+  const appliedPromo = promo && totalQty >= (promo.minQuantity || 0) ? promo : null;
+  const discountUnits = Math.round(subtotalUnits * (appliedPromo?.percent || 0) / 100);
   const subtotal = subtotalUnits / precision, discount = discountUnits / precision, total = (subtotalUnits - discountUnits) / precision;
   async function logout() {
     try { await api('/auth/logout', {}); setUser(null); close(); } catch (error) { setToast(errorText(error)); }
   }
-  return { librarySlug, openLibrary, locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromoCode(''); }, favorites, toggleFavorite, user, setUser, modal, setModal, openAuth, authView, setAuthView, resetToken, authError, setAuthError, openCart, product, setProduct, close, toast, setToast, promoCode, setPromoCode, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
+  return { librarySlug, openLibrary, locale, setLocale, currency, setCurrency: setCurrencyState, t, formatPrice, title, description, errorText, catalog, refreshCatalog, refreshUser, cart, lines, add, addBundle, updateQuantity, clearCart: () => { setCart([]); setPromo(null); }, favorites, toggleFavorite, user, setUser, modal, setModal, openAuth, authView, setAuthView, resetToken, authError, setAuthError, openCart, product, setProduct, close, toast, setToast, promo, setPromo, appliedPromo, subtotal, discount, total, missingPrice, logout, config, onlinePayment, ready };
 }
 type Shop = ReturnType<typeof useStore>;
 const Context = createContext<Shop | null>(null);

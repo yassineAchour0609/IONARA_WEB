@@ -383,3 +383,29 @@ html.scrolled .site-header { box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
 @media (prefers-reduced-motion: reduce) {
   body::before, .marquee-row, .spotlight-cover, .support-fab::after { animation: none !important; }
 }
+
+/* ---------- Sales: crossed-out prices and countdowns ---------- */
+.strike-price { font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
+.sale-pill { display: inline-block; padding: 3px 9px; border-radius: var(--r-pill); background: #e11d5c; color: #fff; font: 700 0.8125rem/1.4 var(--font-head); white-space: nowrap; }
+.product-badge.sale { background: #e11d5c; color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.price-stack { display: grid; min-width: 0; }
+.price-stack .strike-price { font-size: 0.8125rem; }
+.countdown { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--text-2); font: 500 0.875rem/1.3 var(--font-head); }
+.countdown svg { flex: none; color: var(--pink); }
+.countdown strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.countdown.compact { font-size: 0.8125rem; }
+.section-tools .countdown { margin-inline-end: 8px; }
+.sale-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 14px; border: 1px solid rgb(255 94 196 / 0.35); border-radius: 14px; background: var(--grad-soft); }
+.sale-banner > strong { display: inline-flex; align-items: center; gap: 6px; font: 600 0.9375rem var(--font-head); }
+.sale-banner .countdown strong { font-size: 1.0625rem; }
+.pdp-prices { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 12px; }
+.pdp-prices .sale-pill { align-self: center; }
+.pdp-prices .strike-price { font-size: 1.0625rem; }
+.option-chip .strike-price { margin-inline-start: 4px; font-size: 0.75rem; }
+.mobile-buy-price { display: flex; align-items: baseline; gap: 8px; }
+.spotlight-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.spotlight-prices .strike-price { font-size: 1rem; }
+@media (max-width: 767px) { .spotlight-prices { grid-area: price; } }
+.co-sum-price { display: grid; justify-items: end; }
+.co-sum-price strong { font: 600 0.9375rem var(--font-head); font-variant-numeric: tabular-nums; }
+.co-sum-price .strike-price, .co-line-price .strike-price { font-size: 0.8125rem; }

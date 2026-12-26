@@ -81,6 +81,7 @@ app.use('/api', (req, res, next) => db.isConnected() ? next() : res.status(503).
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/payments', payments.router);
+app.use('/api/promo-codes', require('./routes/promoCodes'));
 app.use('/api/admin', require('./routes/admin'));
 app.get('/api/images/:id', asyncRoute(async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ code: 'NOT_FOUND' });

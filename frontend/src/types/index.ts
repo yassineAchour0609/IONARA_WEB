@@ -4,6 +4,8 @@ export interface ProductPlan {
   id: string; 
   label: string; 
   prices: Record<CurrencyCode, number | null>;
+  /** Normal prices, only while the product is on sale (`prices` is then the sale price). */
+  compareAtPrices?: Record<CurrencyCode, number | null>;
   /** Region this amount is sold for; without it the amount is offered in every region. */
   region?: string;
 }
@@ -12,6 +14,20 @@ export interface ProductRegion {
   id: string;
   label: string;
   flag?: string;
+}
+
+export interface ProductSale { percent: number; endsAt?: string }
+
+/** Discount given by a code, as checked by the API. Bundle codes need `minQuantity` items. */
+export interface Promo { code: string; percent: number; minQuantity?: number }
+
+export interface PromoCode {
+  code: string;
+  percent: number;
+  endsAt: string | null;
+  maxUses: number | null;
+  active: boolean;
+  uses: number;
 }
 
 export interface ProductSpecs {
@@ -35,6 +51,9 @@ export interface Product {
   library?: string[];
   libraryCount?: number;
   prices: Record<CurrencyCode, number | null>;
+  compareAtPrices?: Record<CurrencyCode, number | null>;
+  /** Sale in progress. In the admin panel, `prices` stays the normal price and an ended sale is still listed. */
+  sale?: ProductSale;
   plans?: ProductPlan[];
   defaultPlan?: string;
   regions?: ProductRegion[];

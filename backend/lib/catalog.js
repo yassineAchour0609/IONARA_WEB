@@ -3,7 +3,8 @@ const db = require('../config/db');
 const Product = require('../models/Product');
 const { ApiError } = require('./errors');
 const { currencies } = require('./shopOptions');
-const discounts = { IONARA10: 0.1, GAMER10: 0.1, VIP20: 0.2, PARRAIN5: 0.05, COINS10: 0.1, BUNDLE3: 0.15, BUNDLE5: 0.25 };
+const { applySale } = require('./sale');
+const { resolvePromo } = require('./promo');
 
 // The catalog lives in the database and is edited from the admin panel. shared/catalog.json only seeds an
 // empty database and serves as the fallback while the database is unreachable (catalog-only mode).
@@ -37,12 +38,13 @@ function invalidate() { loadedGeneration = -1; }
 async function getProducts() { return ensureLoaded(); }
 async function getProduct(slug) { return (await ensureLoaded()).find(p => p.slug === slug) || null; }
 
-function quote(items, currency, promoCode = '', products = current) {
+// `promo` is the discount found by resolvePromo: { code, percent, minQuantity? }.
+function quote(items, currency, promo = null, products = current) {
   if (!['TND', 'EUR', 'USD'].includes(currency) || !Array.isArray(items) || !items.length || items.length > 50) throw new ApiError(400, 'INVALID_ORDER');
   const seen = new Set();
   const precision = currency === 'TND' ? 1000 : 100;
   const lines = items.map(item => {
-    const product = products.find(p => p.slug === item?.slug);
+    const product = applySale(products.find(p => p.slug === item?.slug));
     const plan = item?.planId ? product?.plans?.find(pl => pl.id === item.planId) : null;
     if (item?.planId && !plan) throw new ApiError(400, 'INVALID_ORDER');
     const region = product?.regions?.length ? product.regions.find(r => r.id === (item?.region ?? product.defaultRegion)) : null;
@@ -57,27 +59,16 @@ function quote(items, currency, promoCode = '', products = current) {
     return { productId: lineKey, title: product.title + (plan || region ? ` (${[plan?.label, region?.label].filter(Boolean).join(' · ')})` : ''), platform: product.platform, price, quantity: item.quantity };
   });
   const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
-  const code = typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : '';
-  const isReferralCode = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/.test(code);
-  if (code && !Object.hasOwn(discounts, code) && !isReferralCode) throw new ApiError(400, 'INVALID_PROMO');
-  if ((code === 'BUNDLE3' && totalQty < 3) || (code === 'BUNDLE5' && totalQty < 5)) throw new ApiError(400, 'INVALID_PROMO');
-  const rate = isReferralCode ? 0.05 : (discounts[code] || 0);
+  if (promo?.minQuantity > totalQty) throw new ApiError(400, 'INVALID_PROMO');
   const subtotalUnits = lines.reduce((sum, line) => sum + Math.round(line.price * precision) * line.quantity, 0);
-  const discountUnits = Math.round(subtotalUnits * rate);
-  return { items: lines, currency, promoCode: code, subtotal: subtotalUnits / precision, discount: discountUnits / precision, total: (subtotalUnits - discountUnits) / precision };
+  const discountUnits = Math.round(subtotalUnits * (promo?.percent || 0) / 100);
+  return { items: lines, currency, promoCode: promo?.code || '', subtotal: subtotalUnits / precision, discount: discountUnits / precision, total: (subtotalUnits - discountUnits) / precision };
 }
 
-const REFERRAL_CODE = /^ION-[A-Z0-9]{2,10}-[A-F0-9]{4}$/;
-// Prices the order against the current database catalog. A referral code gives its discount only if it
-// belongs to an existing account, and never to that account itself.
+// Prices the order against the current database catalog.
 async function quoteOrder(items, currency, promoCode = '', buyerId = null) {
   if (!currencies().includes(currency)) throw new ApiError(400, 'INVALID_ORDER');
-  const code = typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : '';
-  if (REFERRAL_CODE.test(code)) {
-    const referrer = await require('../models/User').findByReferralCode(code);
-    if (!referrer || (buyerId && String(referrer._id) === String(buyerId))) throw new ApiError(400, 'INVALID_PROMO');
-  }
-  return quote(items, currency, promoCode, await ensureLoaded());
+  return quote(items, currency, await resolvePromo(promoCode, buyerId), await ensureLoaded());
 }
 
 module.exports = { products: seed, seed, quote, quoteOrder, getProducts, getProduct, invalidate, ensureLoaded };

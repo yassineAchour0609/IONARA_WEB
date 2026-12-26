@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/db');
 const { getProducts, getProduct } = require('../lib/catalog');
 const { searchProducts } = require('../lib/search');
+const { applySale } = require('../lib/sale');
 const Order = require('../models/Order');
 const Review = require('../models/Review');
 const { protect } = require('../middleware/auth');
@@ -16,7 +17,7 @@ const Product = require('../models/Product');
 // Public view of a product: the full game list is served on its own (GET /:slug/library) to keep the
 // catalog light, and only its size travels with the product.
 function publicView(p) {
-  const { library, ...rest } = p;
+  const { library, ...rest } = applySale(p);
   return Array.isArray(library) && library.length ? { ...rest, libraryCount: library.length } : rest;
 }
 
@@ -61,7 +62,7 @@ router.get('/search', asyncRoute(async (req, res) => {
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 5, 1), 10);
   const { data, total } = searchProducts(await getProducts(), q, limit);
   // Only what the results list shows, to keep the response small while typing.
-  const slim = data.map(p => ({ slug: p.slug, title: p.title, image: p.image, platform: p.platform, category: p.category, inStock: p.inStock, featured: p.featured, prices: p.prices, plans: (p.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: pl.prices })) }));
+  const slim = data.map(p => applySale(p)).map(p => ({ slug: p.slug, title: p.title, image: p.image, platform: p.platform, category: p.category, inStock: p.inStock, featured: p.featured, prices: p.prices, plans: (p.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: pl.prices })) }));
   res.json({ data: slim, total });
 }));
 

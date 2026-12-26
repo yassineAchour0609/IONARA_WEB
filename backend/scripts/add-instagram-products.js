@@ -29,7 +29,7 @@ const only = onlyArg ? new Set(onlyArg.slice('--only='.length).split(',').map(s 
       await Product.create({ ...product, position: last + (index + 1) * 10 });
       added.push(product.title);
     } else if (overwrite) {
-      await Product.update(product.slug, { ...product, position: existing.position, active: existing.active });
+      await Product.update(product.slug, { ...product, position: existing.position, active: existing.active, ...(existing.sale ? { sale: existing.sale } : {}) });
       updated.push(product.title);
     } else kept.push(product.title);
   }

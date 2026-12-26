@@ -96,6 +96,8 @@ router.post('/', asyncRoute(async (req, res) => {
   const giftRecipientName = isGift && typeof req.body.giftRecipientName === 'string' ? req.body.giftRecipientName.trim().slice(0, 100) : '';
   const giftMessage = isGift && typeof req.body.giftMessage === 'string' ? req.body.giftMessage.trim().slice(0, 240) : '';
   const pricing = await quoteOrder(items, currency, promoCode, req.user._id);
+  // The customer agreed to a total: when a sale ended or a price changed meanwhile, they see the new one first.
+  if (req.body.expectedTotal !== undefined && req.body.expectedTotal !== pricing.total) throw new ApiError(409, 'PRICE_CHANGED');
   // A USDT order needs its own unique amount (total + a few thousandths) so its payment can be told apart.
   // When all of them are taken for this price, the order is refused rather than created without one.
   if (paymentMethod === 'usdt_trc20' && pricing.total > 0 && await trc20Watcher.uniqueAmount(pricing.total) === null) {
@@ -120,7 +122,9 @@ router.post('/', asyncRoute(async (req, res) => {
   let order;
   try { order = await Order.create(values); }
   catch (error) {
-    if (!Order.isUniqueViolation(error)) throw error;
+    // The same request sent twice at once: the second one gets the order saved by the first, including when that
+    // order took the last use of the promo code.
+    if (!Order.isUniqueViolation(error) && !error.status) throw error;
     order = await Order.findByUserRequest(req.user._id, requestId);
     if (!order) throw error;
   }

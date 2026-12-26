@@ -4,14 +4,15 @@ import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactN
 import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles, Percent } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { ProductCard } from './ProductCard';
-import { platformIcon, priceLabel, useMegaMenuData } from './CatalogMegaMenu';
+import { oldPrice, platformIcon, priceLabel, useMegaMenuData } from './CatalogMegaMenu';
 import type { MessageKey } from '@/i18n';
 import type { Product } from '@/types';
 import { matchesSearch } from '@/lib/search';
 import { coverColor, coverSrc } from '@/lib/covers';
 import { formatCount } from './GameLibrary';
+import { Countdown, OldPrice } from './Price';
 
-const categories: MessageKey[] = ['all', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
+const categories: MessageKey[] = ['all', 'onSale', 'steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards', 'favorites'];
 const topUpCategories = ['giftcards', 'currencies'];
 const sold = (p: Product) => p.soldCount ?? 0;
 
@@ -38,7 +39,7 @@ function SectionHeading({ title, href, id, index, children }: { title: string; h
 }
 
 // A horizontal row of product cards that scrolls by whole cards (scroll snap), with previous/next buttons.
-function Shelf({ title, href, products, index }: { title: string; href: string; products: Product[]; index?: number }) {
+function Shelf({ title, href, products, index, children }: { title: string; href: string; products: Product[]; index?: number; children?: ReactNode }) {
   const s = useShop();
   const rail = useRef<HTMLDivElement>(null);
   if (!products.length) return null;
@@ -49,6 +50,7 @@ function Shelf({ title, href, products, index }: { title: string; href: string; 
   };
   return <section className="container section shelf">
     <SectionHeading title={title} href={href} index={index}>
+      {children}
       <span className="rail-buttons">
         <button type="button" className="icon-button rail-button" aria-label={s.t('railPrev')} onClick={() => move(-1)}><ChevronLeft size={18} className="flip-rtl" /></button>
         <button type="button" className="icon-button rail-button" aria-label={s.t('railNext')} onClick={() => move(1)}><ChevronRight size={18} className="flip-rtl" /></button>
@@ -96,7 +98,7 @@ function Spotlight({ products }: { products: Product[] }) {
         <p className="spotlight-meta">{icon && <img src={icon} alt="" width="16" height="16" />}<span>{product.platform}</span><span aria-hidden="true">·</span><span>{s.t(product.category as MessageKey)}</span></p>
         <h2 className="spotlight-title"><Link href={href}>{title}</Link></h2>
         <p className="spotlight-desc">{s.description(product)}</p>
-        <p className="spotlight-price">{priceLabel(s, product)}</p>
+        <div className="spotlight-prices"><p className="spotlight-price">{priceLabel(s, product)}</p><OldPrice value={oldPrice(s, product)} />{product.sale?.endsAt && <Countdown endsAt={product.sale.endsAt} />}</div>
         <div className="button-row">
           <Link href={href} className="button primary button-lg">{s.t('details')}</Link>
           <button type="button" className={'button secondary button-lg fav-toggle' + (fav ? ' active' : '')} aria-pressed={fav} onClick={() => s.toggleFavorite(product.slug)}><Heart size={18} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />{s.t('favorites')}</button>
@@ -275,6 +277,11 @@ export function HomePage() {
   const bestSellers = [...games].sort((a, b) => sold(b) - sold(a)).slice(0, 12);
   const fresh = visible.filter(p => p.category === 'nouveautes' || p.category === 'preorder').sort((a, b) => Number(b.category === 'preorder') - Number(a.category === 'preorder')).slice(0, 12);
   const topUps = visible.filter(p => topUpCategories.includes(p.category)).sort((a, b) => sold(b) - sold(a)).slice(0, 12);
+  // Products on sale, the ones ending first in front. It is called "flash sales" when they all have an end
+  // date, with one countdown in the title when that date is the same for all (each card has its own otherwise).
+  const onSale = visible.filter(p => p.sale && p.inStock).sort((a, b) => (a.sale!.endsAt || '9').localeCompare(b.sale!.endsAt || '9')).slice(0, 12);
+  const allTimed = onSale.every(p => p.sale!.endsAt);
+  const sharedEnd = onSale.every(p => p.sale!.endsAt === onSale[0].sale!.endsAt) ? onSale[0]?.sale?.endsAt : undefined;
   return <>
     <h1 className="sr-only">{s.t('heroTitle')} {s.t('heroHighlight')}</h1>
     {visible.length > 0 && <section className={'container home-hero' + (spotlight.length ? '' : ' no-spotlight')}>
@@ -283,6 +290,7 @@ export function HomePage() {
     </section>}
     <PlatformMarquee />
     <TrustStrip />
+    <Shelf title={s.t(allTimed ? 'flashSales' : 'onSale')} href="/catalogue?category=onSale" products={onSale}>{sharedEnd && <Countdown endsAt={sharedEnd} />}</Shelf>
     <Shelf index={1} title={s.t('bestSellers')} href="/catalogue" products={bestSellers} />
     <CategoryTiles index={2} />
     <Shelf index={3} title={s.t('newAndPreorders')} href="/catalogue?category=nouveautes" products={fresh} />
@@ -300,7 +308,7 @@ export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', 
   const [search, setSearch] = useState(initialSearch);
   const [platform, setPlatform] = useState(initialPlatform);
   const [sort, setSort] = useState('featured');
-  const products = s.catalog.filter(p => (category === 'all' || (category === 'favorites' ? s.favorites.includes(p.slug) : p.category === category)) && (platform === 'all' || p.platform === platform) && matchesSearch([s.title(p), p.title, p.platform, p.category, ...(p.keyGames || []), s.description(p)].join(' '), search)).sort((a, b) => {
+  const products = s.catalog.filter(p => (category === 'all' || (category === 'favorites' ? s.favorites.includes(p.slug) : category === 'onSale' ? Boolean(p.sale && p.inStock) : p.category === category)) && (platform === 'all' || p.platform === platform) && matchesSearch([s.title(p), p.title, p.platform, p.category, ...(p.keyGames || []), s.description(p)].join(' '), search)).sort((a, b) => {
     if (sort === 'featured') return Number(b.featured) - Number(a.featured);
     const left = a.prices[s.currency], right = b.prices[s.currency];
     if (left === null) return right === null ? 0 : 1;
@@ -313,7 +321,7 @@ export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', 
       <p>{s.t('catalogText')}</p>
     </div>
     {s.currency === 'TND' && s.catalog.some(p => p.prices.TND === null && !p.plans?.some(pl => typeof pl.prices.TND === 'number')) && <p className="notice">{s.t('priceNotice')}</p>}
-    <div className="category-tabs" role="group" aria-label={s.t('categories')}>{categories.map(key => <button type="button" key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => setCategory(key)}>{s.t(key)}{key === 'favorites' && s.favorites.length > 0 ? ` (${s.favorites.length})` : ''}</button>)}</div>
+    <div className="category-tabs" role="group" aria-label={s.t('categories')}>{categories.filter(key => key !== 'onSale' || category === key || s.catalog.some(p => p.sale && p.inStock)).map(key => <button type="button" key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => setCategory(key)}>{s.t(key)}{key === 'favorites' && s.favorites.length > 0 ? ` (${s.favorites.length})` : ''}</button>)}</div>
     <div className="filters">
       <label className="search-field"><Search size={18} aria-hidden="true" /><input aria-label={s.t('search')} placeholder={s.t('search')} value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label className="select-field"><span>{s.t('platform')}</span><select aria-label={s.t('platform')} value={platform} onChange={e => setPlatform(e.target.value)}><option value="all">{s.t('allPlatforms')}</option>{[...new Set(s.catalog.map(p => p.platform))].map(p => <option key={p}>{p}</option>)}</select></label>

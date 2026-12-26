@@ -25,6 +25,8 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 - **Admin access:** set `ADMIN_EMAILS=you@example.com` (comma separated) in `backend/.env`, restart, then sign in with that email (password or Google). Or run `npm run make-admin -- you@example.com` for an existing account. Admins can promote other customers from the Clients tab.
 - **Import a product from a document:** in the Produits tab, "Importer un document" reads a Word (.docx), PDF, Excel (.xlsx/.ods), OpenDocument text, CSV, text, RTF, HTML or JSON file. It finds the title (`Titre :` line or the heading before the list), the price (`Prix : 30 DT / 9 €`), the platform and a description, keeps the game list, picks the best-known games as highlights and writes a sales description. The draft opens in the product form to be checked before saving. Without an image, the cover is drawn automatically (`/api/products/<slug>/cover.svg`). The product page then shows the number of games, the top games and a searchable A–Z list.
 - **Instagram products:** `npm run add-instagram-products` (shop stopped) adds the products published on the Instagram page, listed in `shared/instagram-products.json` (games, Steam offline account, V-Bucks, Fortnite Crew, Robux, Valorant VP, Steam and PSN cards, prices in TND). Products that already exist are kept as edited in /admin; add `-- --update` to overwrite them (`-- --update --only=carte-psn,robux-roblox` for some of them only).
+- **Sales and flash sales:** in the product form, "Promotion" takes a percentage and an optional end date. The normal price stays in the product: the shop shows it crossed out next to the reduced price (rounded to 100 millimes), with a countdown when there is an end date, and it comes back by itself at the end. It applies to every amount of a gift card. If a price changes while a customer is paying, they see the new total before the order is saved.
+- **Promo codes:** the "Codes promo" tab creates, pauses and deletes codes, each with a percentage (1 to 90), an optional end date and an optional total number of uses. A use is an order placed with the code; cancelling the order gives it back. A code also applies to products on sale. The codes formerly written in the source (IONARA10, GAMER10, VIP20, PARRAIN5, COINS10) are added once, active and unlimited. The bundle discounts (BUNDLE3, BUNDLE5) and referral codes stay automatic.
 - **Accounts in stock:** in the "Comptes en stock" tab, paste the game accounts or codes you sell (one per line: `login | password | note`, `login:password`, or a code alone). When an order is marked *Livrée*, one available account per purchased unit is assigned automatically and the customer sees it in their order. Products without accounts in stock keep the manual delivery flow.
 - Google Sign-In: create an OAuth 2.0 Web client in Google Cloud Console, add the site origin (for example http://localhost:3000) to its Authorized JavaScript origins, and paste the client ID in the admin panel (Réglages tab), or set `GOOGLE_CLIENT_ID` in `backend/.env`. Leaving both blank hides the Google button. A Google account whose verified email matches an existing account is linked to it.
 - **Sign-in window:** Google and Discord buttons on top, then e-mail/password. Each option appears only once it is configured in the admin panel (Réglages tab) or in `backend/.env`:
@@ -47,7 +49,7 @@ For production: `npm run build`, then `npm start`. Use HTTPS and set NODE_ENV=pr
 - The root `index.html`, `catalog.html`, `product.html`, `js/`, `css/` and `serve.js` are the previous static storefront. They are no longer started by `npm run dev` and are kept only until they are removed.
 - `scripts/`: cross-platform setup and startup.
 
-Cart data stores product identifiers and quantities only. The server calculates totals and discounts, disregarding client prices.
+Cart data stores product identifiers and quantities only. The server calculates totals and discounts, disregarding client prices; the total the customer saw is only compared, and a difference is refused (`PRICE_CHANGED`).
 Order requests carry an idempotency key, so retries do not create duplicate orders.
 Database errors return failures; there are no fabricated users, tokens, orders or successful payment messages.
 The destructive public product-seed endpoint has been removed.
@@ -58,7 +60,8 @@ The destructive public product-seed endpoint has been removed.
 - GET /api/products and /api/products/:slug — visible products from the database (game lists are summarised as `libraryCount`)
 - GET /api/products/:slug/library — full game list of a product; GET /api/products/:slug/cover.svg — generated cover
 - POST /api/admin/products/import — reads a document and returns a product draft (nothing is saved)
-- /api/admin/* (admin only): products CRUD, image upload, accounts in stock, customers and roles, settings
+- POST /api/promo-codes/check — discount given by a promo code
+- /api/admin/* (admin only): products CRUD, promo codes, image upload, accounts in stock, customers and roles, settings
 - GET /api/images/:id — product images uploaded from the admin panel
 - POST /api/auth/register, /login, /logout; GET /api/auth/me
 - PATCH /api/auth/profile — changes the signed-in customer's name; POST /api/auth/password — changes the password (current one required) and signs out the other devices
@@ -74,7 +77,7 @@ The destructive public product-seed endpoint has been removed.
 - GET /api/payments/webhook/:provider — gateway notification; status is always re-verified with the gateway API
 
 Frontend calls use /api with a server-side proxy. Set API_URL in frontend/.env.local if the API runs elsewhere.
-Promo codes: IONARA10 and GAMER10 (10%), VIP20 (20%), validated again by the API.
+Promo codes are managed in /admin (Codes promo tab) and validated again by the API when the order is placed.
 
 ## Security
 

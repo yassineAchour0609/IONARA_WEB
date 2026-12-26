@@ -192,3 +192,22 @@ CREATE TABLE IF NOT EXISTS order_receipts (
 -- message really left). Orders placed before this step existed count as sent.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_sent BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE orders ALTER COLUMN request_sent SET DEFAULT FALSE;
+
+-- Promo codes managed from the admin panel. NULL ends_at: no end date; NULL max_uses: unlimited.
+CREATE TABLE IF NOT EXISTS promo_codes (
+  code VARCHAR(32) PRIMARY KEY,
+  percent INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 90),
+  ends_at TIMESTAMPTZ,
+  max_uses INTEGER CHECK (max_uses > 0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_orders_promo_code ON orders (promo_code) WHERE promo_code <> '';
+-- The codes that used to be written in the source are added once, unchanged; those deleted later do not come back.
+-- Their old date makes the orders already placed with them count as uses.
+INSERT INTO promo_codes (code, percent, created_at)
+  SELECT v.code, v.percent, TIMESTAMPTZ '2020-01-01' FROM (VALUES ('IONARA10', 10), ('GAMER10', 10), ('VIP20', 20), ('PARRAIN5', 5), ('COINS10', 10)) AS v(code, percent)
+  WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'promo_codes_imported')
+  ON CONFLICT (code) DO NOTHING;
+INSERT INTO settings (key, value) VALUES ('promo_codes_imported', '1') ON CONFLICT (key) DO NOTHING;
