@@ -37,7 +37,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   // The API says which currencies are offered (TND only for now): a currency saved earlier is ignored until it is back.
   const currency: CurrencyCode = onlinePayment.currencies.includes(chosenCurrency) ? chosenCurrency : 'TND';
   const formatPrice = (value: number | null, code = currency) => value === null ? t('unpriced') : value === 0 ? t('freePrice') : new Intl.NumberFormat(intlLocale[locale], { style: 'currency', currency: code }).format(value);
-  const title = (p: Product) => p.slug === 'pack-1000-games' ? t('packTitle') : p.slug === 'xbox-game-pass-ultimate-1year' ? t('passYear') : p.slug === 'xbox-game-pass-ultimate-6months' ? t('passHalf') : p.slug === 'ionara-gift-card' ? t('giftCardTitle') : p.title;
+  const title = (p: Product) => p.slug === 'pack-1000-games' ? t('packTitle') : p.slug === 'xbox-game-pass-ultimate-1year' ? t('passYear') : p.slug === 'xbox-game-pass-ultimate-6months' ? t('passHalf') : p.slug === 'ionara-gift-card' ? t('giftCardTitle') : p.title.replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u00a0');
   const description = (p: Product) => p.description || t(({ steam: 'steamDesc', preorder: 'preorderDesc', passes: 'passesDesc', currencies: 'currenciesDesc', giftcards: 'giftcardsDesc' } as Record<string, MessageKey>)[p.category] || 'gameDesc');
   const refreshCatalog = useCallback(() => {
     api<{ data: Product[] }>('/products').then(res => {

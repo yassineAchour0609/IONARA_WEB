@@ -8,6 +8,7 @@ import '../styles/checkout.css';
 import '../styles/account.css';
 import '../styles/admin.css';
 import '../styles/experience.css';
+import '../styles/art.css';
 import '../styles/transition.css';
 import '../styles/mobile.css';
 import { ShopProvider } from '@/context/ShopContext';
@@ -38,8 +39,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The intro script runs before the page paints and hides the opening screen after the first visit
   // of the session; it sets a class on <html>, hence suppressHydrationWarning there.
   return <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-scroll-behavior="smooth" className={`${heading.variable} ${body.variable} ${display.variable} ${arabic.variable}`} suppressHydrationWarning>
-    <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} /></head>
     <body>
+      {/* First in <body>, not in a <head> of our own: while React waited for the code of <SiteLoader> it could resume
+          inside that <head>, not recognise the page and draw all of it again. */}
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       <SiteLoader />
       <ShopProvider locale={locale} initialCatalog={catalog}><ShopShell>{children}</ShopShell></ShopProvider>
       <PageTransition />
