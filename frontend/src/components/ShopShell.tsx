@@ -135,6 +135,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
           <ul>
             <li><button type="button" className="link-button" onClick={() => s.setModal('track')}>{s.t('trackOrderNav')}</button></li>
             <li><Link href="/mes-commandes">{s.t('myOrdersNav')}</Link></li>
+            <li><Link href="/guides">{s.t('guidesTitle')}</Link></li>
             <li><Link href="/#faq">{s.t('faq')}</Link></li>
             <li><Link href="/contact">{s.t('contact')}</Link></li>
           </ul>

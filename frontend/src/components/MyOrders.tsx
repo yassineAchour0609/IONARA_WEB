@@ -12,6 +12,9 @@ import { SendRequest, needsSending } from './OrderSend';
 import { regionName } from '@/lib/regions';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
+import { GuideSteps } from './Guides';
+import { GUIDES, guideFor, type GuideId } from '@/lib/guides';
+import { WarrantyBadge } from './Warranty';
 
 const REFRESH_MS = 15000;
 const orderHref = (orderNumber: string) => '/mes-commandes/' + encodeURIComponent(orderNumber);
@@ -237,6 +240,7 @@ function AccountCard({ account, index, product }: { account: DeliveredAccount; i
       {account.email && <SecretField label={s.t('accountEmail')} value={account.email} />}
       {account.emailPassword && <SecretField label={s.t('accountEmailPassword')} value={account.emailPassword} secret />}
     </div>
+    {account.warranty && <WarrantyBadge warranty={account.warranty} withDate />}
     {account.notes && <p className="cred-notes"><strong>{s.t('accountNotes')}</strong><span dir="auto">{account.notes}</span></p>}
   </article>;
 }
@@ -336,6 +340,9 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
     cancelled: { icon: XCircle, title: 'status_cancelled', text: 'orderCancelledText' },
   }[phase];
   const BannerIcon = banner.icon;
+  // A Robux top-up starts with the customer sending a username, so its guide shows before delivery too.
+  const guides = [...new Set(order.items.map(item => guideFor(productFor(item.productId))))]
+    .filter((id): id is GuideId => id !== null && phase !== 'cancelled' && (phase === 'delivered' || accounts.length > 0 || id === 'roblox-robux'));
   const itemCount = order.items.reduce((n, item) => n + item.quantity, 0);
   const subtotal = order.subtotal ?? order.items.reduce((n, item) => n + item.price * item.quantity, 0);
 
@@ -386,14 +393,14 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
           <div className="cred-list">
             {accounts.map((account, i) => <AccountCard key={i} account={account} index={i} product={productFor(account.productSlug)} />)}
           </div>
-          <div className="cred-howto">
+          {!guides.length && <div className="cred-howto">
             <strong>{s.t('accountsHowTitle')}</strong>
             <ol className="cred-steps">
               <li><span>1</span>{s.t('accountsHow1')}</li>
               <li><span>2</span>{s.t('accountsHow2')}</li>
               <li><span>3</span>{s.t('accountsHow3')}</li>
             </ol>
-          </div>
+          </div>}
         </div>}
 
         {accounts.length === 0 && phase !== 'unpaid' && <div className={'co-card cred-pending ' + phase}>
@@ -411,6 +418,11 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
               <Clock size={18} />
             </div>)}
           </div>}
+        </div>}
+
+        {guides.length > 0 && <div className="co-card order-guides">
+          <h2>{s.t('guidesTitle')}</h2>
+          {guides.map((id, i) => <details key={id} open={i === 0}><summary>{GUIDES[id][s.locale].title}</summary><GuideSteps id={id} /></details>)}
         </div>}
       </section>
 

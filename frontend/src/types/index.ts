@@ -44,6 +44,8 @@ export interface Product {
   rating?: number;
   reviewCount?: number;
   accountField?: string;
+  /** Warranty of each account sold, in days; without it the shop's default applies. */
+  warrantyDays?: number;
   trailerUrl?: string;
   specs?: { min: ProductSpecs; rec: ProductSpecs };
   // Admin panel fields
@@ -135,7 +137,9 @@ export interface Order {
   subtotal?: number;
 }
 
-export interface DeliveredAccount { productSlug: string; login: string; secret: string; email?: string; emailPassword?: string; notes: string }
+export interface DeliveredAccount { productSlug: string; login: string; secret: string; email?: string; emailPassword?: string; notes: string; warranty?: Warranty | null }
+
+export interface Warranty { days: number; endsAt: string }
 
 export interface StockAccount {
   id: string;
@@ -152,6 +156,7 @@ export interface StockAccount {
   orderNumber: string | null;
   createdAt: string;
   deliveredAt: string | null;
+  warranty: Warranty | null;
 }
 
 export interface AdminUser {

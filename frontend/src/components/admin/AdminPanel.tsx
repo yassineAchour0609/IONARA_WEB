@@ -9,6 +9,7 @@ import type { MessageKey } from '@/i18n';
 import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
 import { AdminReceipt } from '../OrderReceipt';
 import { needsSending } from '../OrderSend';
+import { useWarrantyText, WarrantyBadge } from '../Warranty';
 import { coverSrc } from '@/lib/covers';
 
 type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings' | 'security';
@@ -91,6 +92,7 @@ function OrderWorkflow({ order, busy, onUpdate, onAddAccounts, children }: { ord
 
 function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void }) {
   const s = useShop();
+  const warrantyText = useWarrantyText();
   const [orders, setOrders] = useState<Order[]>([]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [busyId, setBusyId] = useState('');
@@ -163,7 +165,7 @@ function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void })
           </div>
           <AdminReceipt order={ord} />
           {needsSending(ord) && <p className="admin-order-hint warn"><AlertTriangle size={16} /><span>{s.t('admUnsentHint')}</span></p>}
-          {!!ord.deliveredAccounts?.length && <div className="admin-delivered"><KeyRound size={14} /> <strong>{s.t('deliveredAccountsTitle')}:</strong> {ord.deliveredAccounts.map(a => a.login).join(', ')}</div>}
+          {!!ord.deliveredAccounts?.length && <div className="admin-delivered"><KeyRound size={14} /> <strong>{s.t('deliveredAccountsTitle')}:</strong> {ord.deliveredAccounts.map(a => a.login + (a.warranty ? ` (${warrantyText(a.warranty).short})` : '')).join(', ')}</div>}
           <OrderWorkflow order={ord} busy={busy} onUpdate={patch => updateOrder(ord.orderNumber, patch)} onAddAccounts={onAddAccounts}>
             {clientWa && <a className="button secondary" href={clientWa} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} />WhatsApp</a>}
             <button type="button" className={confirmDelete === ord.orderNumber ? 'button danger' : 'button secondary'} disabled={busy} onClick={() => removeOrder(ord.orderNumber)} onBlur={() => confirmDelete === ord.orderNumber && setConfirmDelete('')}><Trash2 size={16} />{confirmDelete === ord.orderNumber ? s.t('admConfirmDelete') : s.t('admDelete')}</button>
@@ -183,7 +185,7 @@ type ProductInput = {
   slug: string; title: string; image: string; platform: string; category: string; description: string;
   featured: boolean; inStock: boolean; active: boolean; accountField: string; trailerUrl: string;
   prices: PriceInput; keyGames: string; library: string; plans: PlanInput[]; regions: RegionInput[]; defaultPlan: string; defaultRegion: string;
-  position: string; specs?: Product['specs'];
+  position: string; warrantyDays: string; specs?: Product['specs'];
 };
 const priceText = (p?: Record<CurrencyCode, number | null>): PriceInput => ({ TND: p?.TND == null ? '' : String(p.TND), EUR: p?.EUR == null ? '' : String(p.EUR), USD: p?.USD == null ? '' : String(p.USD) });
 const priceValue = (p: PriceInput) => ({ TND: p.TND === '' ? null : Number(p.TND), EUR: p.EUR === '' ? null : Number(p.EUR), USD: p.USD === '' ? null : Number(p.USD) });
@@ -199,7 +201,7 @@ function toInput(p?: Product): ProductInput {
     regions: (p?.regions || []).map(r => ({ id: r.id, label: r.label, flag: r.flag || '' })),
     defaultPlan: p?.defaultPlan || '', defaultRegion: p?.defaultRegion || '',
     library: (p?.library || []).join('\n'),
-    position: p?.position == null ? '' : String(p.position), specs: p?.specs,
+    position: p?.position == null ? '' : String(p.position), warrantyDays: p?.warrantyDays == null ? '' : String(p.warrantyDays), specs: p?.specs,
   };
 }
 function toPayload(f: ProductInput) {
@@ -210,7 +212,7 @@ function toPayload(f: ProductInput) {
     plans: f.plans.map(pl => ({ id: pl.id.trim(), label: pl.label.trim(), prices: priceValue(pl.prices), region: pl.region })),
     regions: f.regions.map(r => ({ id: r.id.trim(), label: r.label.trim(), flag: r.flag.trim() })),
     defaultPlan: f.defaultPlan, defaultRegion: f.defaultRegion,
-    library: f.library.split('\n').map(v => v.trim()).filter(Boolean), position: optionalNumber(f.position),
+    library: f.library.split('\n').map(v => v.trim()).filter(Boolean), position: optionalNumber(f.position), warrantyDays: optionalNumber(f.warrantyDays),
     specs: f.specs,
   };
 }
@@ -395,6 +397,7 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
       <label className="span-3"><span>{s.t('admDescription')}</span><textarea rows={5} maxLength={2000} value={f.description} placeholder={s.t('admDescriptionHint')} onChange={e => set('description', e.target.value)} /></label>
 
       {!f.plans.length && <PriceFields prefix={s.t('admPrice')} value={f.prices} onChange={v => set('prices', v)} />}
+      <label><span>{s.t('admWarrantyDays')}</span><input type="number" min="0" max="3650" step="1" inputMode="numeric" value={f.warrantyDays} onChange={e => set('warrantyDays', e.target.value)} /><small>{s.t('admWarrantyProductHint')}</small></label>
       <div className="span-3 admin-checks">
         <label className="terms-check"><input type="checkbox" checked={f.active} onChange={e => set('active', e.target.checked)} />{s.t('admVisibleLong')}</label>
         <label className="terms-check"><input type="checkbox" checked={f.inStock} onChange={e => set('inStock', e.target.checked)} />{s.t('admInStock')}</label>
@@ -594,7 +597,7 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
         <td dir="ltr"><code>{a.login}</code></td>
         <td dir="ltr">{hidden(a.id, 'secret', a.hasSecret)}</td>
         <td dir="ltr">{a.email ? <><code>{a.email}</code>{a.hasEmailPassword && <small className="muted">{hidden(a.id, 'emailPassword', a.hasEmailPassword)}</small>}</> : '—'}</td>
-        <td>{a.status === 'available' ? <span className="stock-pill">{s.t('admAvailable')}</span> : <span className="sold-pill" dir="ltr">{a.orderNumber || s.t('admDeliveredStatus')}</span>}</td>
+        <td>{a.status === 'available' ? <span className="stock-pill">{s.t('admAvailable')}</span> : <span className="sold-pill" dir="ltr">{a.orderNumber || s.t('admDeliveredStatus')}</span>}{a.warranty && <WarrantyBadge warranty={a.warranty} />}</td>
         <td>{a.status === 'available' && <button type="button" className={confirmDelete === a.id ? 'button danger small' : 'icon-button'} aria-label={s.t('admDelete')} onClick={() => remove(a.id)}>{confirmDelete === a.id ? s.t('admConfirmDelete') : <Trash2 size={15} />}</button>}</td>
       </tr>)}</tbody>
     </table>{!accounts.length && <div className="empty-state"><p>{s.t('admNoAccounts')}</p></div>}</div>
@@ -673,6 +676,7 @@ type ShopSettings = {
   discordClientId: string; discordClientIdFromEnv: boolean; discordClientSecretSet: boolean; discordClientSecretFromEnv: boolean; discordEnabled: boolean;
   turnstileSiteKey: string; turnstileSiteKeyFromEnv: boolean; turnstileSecretKeySet: boolean; turnstileSecretKeyFromEnv: boolean; turnstileEnabled: boolean;
   smtpHost: string; smtpPort: string; smtpUser: string; smtpFrom: string; smtpPassSet: boolean; smtpHostFromEnv: boolean; emailEnabled: boolean;
+  warrantyDays: string; effectiveWarrantyDays: number;
   effectiveReviewRequestDays: string;
 };
 
@@ -693,6 +697,7 @@ function SettingsTab() {
   }
   if (!info) return <p className="muted">{s.t('working')}</p>;
   return <div className="admin-settings">
+    <WarrantySettings info={info} save={save} />
     <GoogleSettings info={info} save={save} />
     <DiscordSettings info={info} save={save} />
     <TurnstileSettings info={info} save={save} />
@@ -703,6 +708,19 @@ function SettingsTab() {
 }
 
 type SettingsCardProps = { info: ShopSettings; save: (fields: Record<string, string>) => Promise<boolean> };
+
+function WarrantySettings({ info, save }: SettingsCardProps) {
+  const s = useShop();
+  const [days, setDays] = useState(String(info.effectiveWarrantyDays));
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) { e.preventDefault(); setBusy(true); await save({ warrantyDays: days.trim() }); setBusy(false); }
+  return <form className="service-card admin-form" onSubmit={submit}>
+    <h2>{s.t('admWarrantyTitle')}</h2>
+    <p className="muted">{s.t('admWarrantyHint')}</p>
+    <label><span>{s.t('admWarrantyDays')}</span><input type="number" min="0" max="3650" step="1" inputMode="numeric" required value={days} onChange={e => setDays(e.target.value)} /></label>
+    <div className="button-row"><button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button></div>
+  </form>;
+}
 
 function GoogleSettings({ info, save }: SettingsCardProps) {
   const s = useShop();
