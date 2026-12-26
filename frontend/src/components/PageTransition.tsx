@@ -1,42 +1,28 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import IonaraMark, { STAR_GEOMETRY } from './IonaraMark';
+import { colorOfCover } from '@/lib/covers';
+import { brighten, COVER_MS, createScene, drawJourney, drawOpening, OPEN_MS, type Point, type Ring, type Scene } from '@/lib/transition-art';
+import IonaraMark from './IonaraMark';
 
 /**
  * Transition between pages, built from the IONARA emblem.
- * 1. cover: a star bursts from the point that was tapped and its night fills the screen;
- * 2. hold: the emblem settles in the center while the next page loads behind it;
- * 3. open: the star of the emblem grows into a window onto the new page.
- * The next page is only rendered once the screen is covered, so its work never makes the movement stutter.
+ * 1. cover: a star leaves the point that was tapped, draws the ring of the emblem on its way and lands in its center, while the night spreads behind it;
+ * 2. hold: the emblem shines while the next page loads behind it;
+ * 3. open: the star bursts into a window onto the new page, which comes forward to meet the visitor.
+ * The light takes the colour of the game that was tapped, or the colours of the brand.
+ * The next page is only rendered once the emblem is complete, so its work never makes the movement stutter.
  * Back and forward, links inside the same page and visitors who prefer reduced motion navigate directly.
  */
 type Phase = 'idle' | 'cover' | 'hold' | 'open';
-type Point = { x: number; y: number };
 
-const COVER_MS = 460;
-const HOLD_MS = 300; // the emblem stays at least this long once the screen is covered
-const OPEN_MS = 680;
+const HOLD_MS = 260; // the emblem stays at least this long once it is complete
 const IMAGES_MS = 350; // at most this long for the visible images of the new page
 const GIVE_UP_MS = 8000; // never keeps the visitor behind the curtain
-const NIGHT = '#07070d';
 
-const clamp = (n: number) => Math.min(1, Math.max(0, n));
-const easeInOut = (t: number) => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-const easeIn = (t: number) => t ** 2.6;
+const SMOOTH = COVER_MS / 28; // fewer frames than this in the cover: the device is struggling
 
-// Four-pointed star. "body" 0 gives the thin star of the logo, higher values fill the space between its points.
-function starPath(ctx: CanvasRenderingContext2D, { x, y }: Point, radius: number, angle: number, body: number) {
-  const tip = (i: number, r: number): [number, number] => [x + r * Math.cos(angle + i * Math.PI / 2), y + r * Math.sin(angle + i * Math.PI / 2)];
-  ctx.beginPath();
-  ctx.moveTo(...tip(0, radius));
-  for (let i = 0; i < 4; i++) ctx.bezierCurveTo(...tip(i, radius * body), ...tip(i + 1, radius * body), ...tip(i + 1, radius));
-  ctx.closePath();
-}
-const BODY = 0.45;
-// Radius at which the star covers everything within "reach" of its center: its narrowest point is at 0.41 × radius.
-const fullRadius = (reach: number) => reach / ((0.125 + 0.375 * BODY) * Math.SQRT2) * 1.03;
-
+let light = false; // set for the rest of the visit: a lighter drawing, and a page that stays still
 let start: ((href: string, from?: Point) => void) | null = null;
 let lastTap: (Point & { at: number }) | null = null;
 
@@ -64,6 +50,31 @@ function visibleImages() {
   return Promise.race([Promise.allSettled(images.map(img => img.decode())), new Promise(done => setTimeout(done, IMAGES_MS))]);
 }
 
+// Colour of the game under the finger: the one of the home spotlight, else of the closest block around it
+// that shows one cover, and only one.
+function tappedColor(at?: Point) {
+  let el = at ? document.elementFromPoint(at.x, at.y) : null;
+  const tinted = el?.closest<HTMLElement>('.spotlight');
+  if (tinted) return brighten(tinted.style.getPropertyValue('--tint'));
+  for (; el && el.id !== 'main' && el !== document.body; el = el.parentElement) {
+    const found = new Set([...el.querySelectorAll('img')].map(img => colorOfCover(img.getAttribute('src') || '')).filter(Boolean));
+    if (found.size) return found.size === 1 ? brighten([...found][0]) : undefined;
+  }
+  return undefined;
+}
+
+// The new page comes forward as the window opens. Only the blocks on screen move, and never one that holds
+// the purchase bar: a scaled block would carry this fixed bar away with it.
+function comeForward() {
+  const x = window.innerWidth / 2, y = window.innerHeight / 2;
+  for (const el of document.querySelectorAll<HTMLElement>('#main > *')) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= window.innerHeight || el.matches('.mobile-buy-bar') || el.querySelector('.mobile-buy-bar')) continue;
+    const transformOrigin = `${x - r.left}px ${y - r.top}px`;
+    el.animate([{ scale: '0.93', transformOrigin }, { scale: '1', transformOrigin }], { duration: OPEN_MS + 160, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', delay: 120, fill: 'backwards' });
+  }
+}
+
 export default function PageTransition() {
   const router = useRouter();
   const path = usePathname();
@@ -71,61 +82,48 @@ export default function PageTransition() {
   const [pending, startTransition] = useTransition();
   const canvas = useRef<HTMLCanvasElement>(null);
   const mark = useRef<HTMLDivElement>(null);
-  const run = useRef({ phase: 'idle' as Phase, frame: 0, timer: 0, coveredAt: 0, from: '', href: '', sent: false });
+  const run = useRef({ phase: 'idle' as Phase, frame: 0, timer: 0, began: 0, coveredAt: 0, scene: null as Scene | null, from: '', href: '', sent: false });
 
   const go = useCallback((next: Phase) => { run.current.phase = next; setPhase(next); }, []);
 
-  // Runs draw(progress) on every frame, then done().
-  const animate = useCallback((duration: number, draw: (t: number) => void, done: () => void) => {
+  // Calls draw(milliseconds since "began") on every frame, until it returns false.
+  const loop = useCallback((began: number, draw: (ms: number) => boolean) => {
     cancelAnimationFrame(run.current.frame);
-    const began = performance.now();
-    const step = (now: number) => {
-      const t = clamp((now - began) / duration);
-      draw(t);
-      if (t < 1) run.current.frame = requestAnimationFrame(step); else done();
-    };
+    const step = (now: number) => { if (draw(Math.max(0, now - began))) run.current.frame = requestAnimationFrame(step); };
     run.current.frame = requestAnimationFrame(step);
   }, []);
 
-  const surface = useCallback(() => {
-    const el = canvas.current!, ctx = el.getContext('2d')!;
-    // Sharp enough for soft edges, and light for phones with very dense screens.
-    const scale = Math.min(window.devicePixelRatio || 1, 1.5);
-    const width = el.clientWidth, height = el.clientHeight;
-    if (el.width !== Math.round(width * scale) || el.height !== Math.round(height * scale)) { el.width = Math.round(width * scale); el.height = Math.round(height * scale); }
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const brand = ctx.createLinearGradient(0, height * 0.15, width, height * 0.85);
-    brand.addColorStop(0, '#5b70ff'); brand.addColorStop(0.5, '#a855f7'); brand.addColorStop(1, '#ff66c4');
-    return { ctx, width, height, brand };
+  // The ring is an SVG above the canvas, moved by the same clock.
+  const showRing = useCallback(({ traced, from, turn, scale, opacity }: Ring) => {
+    const el = mark.current!;
+    const trace = el.querySelector<SVGElement>('.ionara-trace')!, ring = el.querySelector<SVGElement>('.ionara-ring')!;
+    trace.setAttribute('transform', `rotate(${from * 180 / Math.PI})`);
+    trace.setAttribute('stroke-dashoffset', String(1 - traced));
+    el.querySelector('.ionara-turn')!.setAttribute('transform', `rotate(${turn})`);
+    ring.setAttribute('transform', `scale(${scale})`);
+    ring.style.opacity = String(traced ? opacity : 0);
   }, []);
 
+  const clear = useCallback(() => {
+    const el = canvas.current!;
+    cancelAnimationFrame(run.current.frame);
+    el.getContext('2d')!.clearRect(0, 0, el.width, el.height);
+    go('idle');
+  }, [go]);
+
   const open = useCallback(() => {
-    if (run.current.phase === 'idle' || run.current.phase === 'open') return;
-    window.clearTimeout(run.current.timer);
+    const state = run.current;
+    if (state.phase === 'idle' || state.phase === 'open') return;
+    window.clearTimeout(state.timer);
     go('open');
-    const { ctx, width, height, brand } = surface();
-    // The window starts exactly on the star of the emblem.
-    const box = mark.current!.getBoundingClientRect(), unit = box.width / STAR_GEOMETRY.size;
-    const center = { x: box.left + box.width / 2 + STAR_GEOMETRY.x * unit, y: box.top + box.height / 2 + STAR_GEOMETRY.y * unit };
-    const small = STAR_GEOMETRY.radius * unit;
-    const full = fullRadius(Math.hypot(Math.max(center.x, width - center.x), Math.max(center.y, height - center.y)));
-    const star = (t: number) => {
-      const e = easeIn(clamp(t));
-      starPath(ctx, center, small + (full - small) * e, STAR_GEOMETRY.tilt + Math.PI / 2 * easeInOut(clamp(t)), BODY * clamp(t * 1.25));
-    };
-    animate(OPEN_MS, t => {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = brand;
-      ctx.globalAlpha = 0.35; star(t * 1.02 + 0.13); ctx.fill();
-      ctx.globalAlpha = 1; star(t * 1.02 + 0.055); ctx.fill();
-      ctx.globalCompositeOperation = 'destination-out';
-      star(t * 1.02); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-      // The emblem's own star fades as it turns into the window.
-      if (t < 0.4) { ctx.fillStyle = '#d868d1'; ctx.globalAlpha = 1 - t / 0.4; star(t * 1.02); ctx.fill(); ctx.globalAlpha = 1; }
-    }, () => { ctx.clearRect(0, 0, width, height); go('idle'); });
-  }, [animate, go, surface]);
+    if (!light) comeForward();
+    const began = performance.now(), before = began - state.began;
+    loop(began, ms => {
+      if (ms >= OPEN_MS) { clear(); return false; }
+      showRing(drawOpening(state.scene!, ms, before));
+      return true;
+    });
+  }, [clear, go, loop, showRing]);
 
   // The new page is on screen, behind the curtain.
   const arrived = useCallback(() => {
@@ -145,36 +143,31 @@ export default function PageTransition() {
     cancelAnimationFrame(state.frame);
     const target = new URL(href, window.location.href);
     if (target.pathname === window.location.pathname || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (state.phase === 'open') { canvas.current!.getContext('2d')!.clearRect(0, 0, canvas.current!.width, canvas.current!.height); go('idle'); }
+      if (state.phase === 'open') clear();
       router.push(href);
       return;
     }
     router.prefetch(href);
-    go('cover');
     state.href = href;
     state.from = window.location.pathname;
-    const { ctx, width, height, brand } = surface();
-    const origin = from || { x: width / 2, y: height / 2 };
-    const full = fullRadius(Math.hypot(Math.max(origin.x, width - origin.x), Math.max(origin.y, height - origin.y)));
-    const star = (t: number) => {
-      const e = clamp(t);
-      starPath(ctx, origin, full * e ** 1.9, STAR_GEOMETRY.tilt - Math.PI / 2 * (1 - easeInOut(e)), BODY * e);
-    };
-    animate(COVER_MS, t => {
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = brand;
-      ctx.globalAlpha = 0.35; star(t * 1.15 + 0.14); ctx.fill();
-      ctx.globalAlpha = 1; star(t * 1.1 + 0.05); ctx.fill();
-      ctx.fillStyle = NIGHT; star(t); ctx.fill();
-    }, () => {
-      ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, width, height);
-      state.coveredAt = performance.now();
-      state.sent = true;
-      go('hold');
-      startTransition(() => router.push(state.href));
-      state.timer = window.setTimeout(() => { state.sent = false; open(); }, GIVE_UP_MS);
+    state.scene = createScene(canvas.current!, mark.current!, light, from, tappedColor(from));
+    state.began = performance.now();
+    go('cover');
+    let frames = 0;
+    loop(state.began, ms => {
+      frames++;
+      showRing(drawJourney(state.scene!, ms));
+      if (ms >= COVER_MS && state.phase === 'cover') {
+        if (frames < SMOOTH) light = true;
+        state.coveredAt = performance.now();
+        state.sent = true;
+        go('hold');
+        startTransition(() => router.push(state.href));
+        state.timer = window.setTimeout(() => { state.sent = false; open(); }, GIVE_UP_MS);
+      }
+      return true;
     });
-  }, [animate, go, open, router, surface]);
+  }, [clear, go, loop, open, router, showRing]);
 
   // Arrival: the address changed, or the navigation settled without changing it.
   const wasPending = useRef(false);
