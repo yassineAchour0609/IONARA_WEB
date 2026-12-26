@@ -23,7 +23,10 @@ const KEYS = {
   smtpUser: { key: 'smtp_user', env: 'SMTP_USER' },
   smtpPass: { key: 'smtp_pass', env: 'SMTP_PASS', secret: true },
   smtpFrom: { key: 'smtp_from', env: 'SMTP_FROM' },
+  // Warranty of the accounts sold, in days, for products without their own length (0 = none).
+  warrantyDays: { key: 'warranty_days', env: 'WARRANTY_DAYS' },
 };
+const DEFAULT_WARRANTY_DAYS = 30;
 let cache = null;
 let cacheGeneration = -1;
 
@@ -44,6 +47,11 @@ async function stored(name) {
 
 async function get(name) {
   return (await stored(name)) || process.env[KEYS[name].env] || '';
+}
+
+async function warrantyDays() {
+  const value = await get('warrantyDays');
+  return /^\d{1,4}$/.test(value) ? Number(value) : DEFAULT_WARRANTY_DAYS;
 }
 
 async function set(name, value) {
@@ -79,7 +87,8 @@ async function describe() {
   result.discordEnabled = Boolean(await get('discordClientId') && await get('discordClientSecret'));
   result.turnstileEnabled = Boolean(await get('turnstileSiteKey') && await get('turnstileSecretKey'));
   result.emailEnabled = Boolean(await get('smtpHost') && await get('smtpFrom'));
+  result.effectiveWarrantyDays = await warrantyDays();
   return result;
 }
 
-module.exports = { get, set, stored, describe, encryptLegacy, KEYS };
+module.exports = { get, set, warrantyDays, stored, describe, encryptLegacy, KEYS };

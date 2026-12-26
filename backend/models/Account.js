@@ -1,6 +1,7 @@
 const { randomUUID } = require('crypto');
 const db = require('../config/db');
 const vault = require('../lib/vault');
+const settings = require('../lib/settings');
 
 // Every credential field is encrypted at rest (AES-256-GCM, see lib/vault.js).
 const FIELDS = { login: 'login', secret: 'secret', email: 'email', emailPassword: 'email_password', notes: 'notes' };
@@ -8,6 +9,20 @@ const seal = (field, value) => vault.encrypt(value || '', 'account.' + field);
 const open = (field, value) => vault.decrypt(value || '', 'account.' + field) || '';
 const decrypted = row => Object.fromEntries(Object.entries(FIELDS).map(([field, column]) => [field, open(field, row[column])]));
 const sealed = fields => Object.keys(FIELDS).map(field => seal(field, fields[field]));
+
+// Warranty length of an account's product: its own one, otherwise the shop's default. Top-ups, passes and gift
+// cards are not accounts, so the default does not apply to them. `fallback` is the SQL parameter with the default.
+const productWarranty = fallback => `COALESCE((SELECT COALESCE((p.data->>'warrantyDays')::int,
+  CASE WHEN p.data->>'category' IN ('currencies', 'passes', 'giftcards') THEN 0 ELSE ${fallback}::int END)
+  FROM products p WHERE p.slug = a.product_slug), 0)`;
+const effectiveWarranty = fallback => `COALESCE(a.warranty_days, ${productWarranty(fallback)}) AS effective_warranty`;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+function warrantyOf(row) {
+  const days = Number(row.effective_warranty) || 0;
+  if (!days || row.status !== 'delivered' || !row.delivered_at) return null;
+  return { days, endsAt: new Date(new Date(row.delivered_at).getTime() + days * DAY_MS).toISOString() };
+}
 
 function fromRow(row) {
   return {
@@ -18,6 +33,7 @@ function fromRow(row) {
     orderNumber: row.order_number || null,
     createdAt: row.created_at,
     deliveredAt: row.delivered_at || null,
+    warranty: warrantyOf(row),
   };
 }
 
@@ -28,11 +44,11 @@ function masked(account) {
 }
 
 async function list({ productSlug, status } = {}) {
-  const where = [], params = [];
+  const where = [], params = [await settings.warrantyDays()];
   if (productSlug) { params.push(productSlug); where.push(`a.product_slug = $${params.length}`); }
   if (status) { params.push(status); where.push(`a.status = $${params.length}`); }
   const { rows } = await db.query(
-    `SELECT a.*, o.order_number FROM product_accounts a LEFT JOIN orders o ON o.id = a.order_id
+    `SELECT a.*, o.order_number, ${effectiveWarranty('$1')} FROM product_accounts a LEFT JOIN orders o ON o.id = a.order_id
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY a.status, a.created_at DESC LIMIT 500`,
     params,
   );
@@ -83,11 +99,12 @@ async function remove(id) {
 async function forOrders(orderIds) {
   if (!orderIds.length) return {};
   const { rows } = await db.query(
-    "SELECT * FROM product_accounts WHERE order_id = ANY($1::uuid[]) AND status = 'delivered' ORDER BY delivered_at, created_at",
-    [orderIds],
+    `SELECT a.*, ${effectiveWarranty('$2')} FROM product_accounts a
+     WHERE a.order_id = ANY($1::uuid[]) AND a.status = 'delivered' ORDER BY a.delivered_at, a.created_at`,
+    [orderIds, await settings.warrantyDays()],
   );
   const map = {};
-  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, ...decrypted(row) });
+  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, ...decrypted(row), warranty: warrantyOf(row) });
   return map;
 }
 
@@ -150,6 +167,7 @@ async function pendingFor(orders) {
 // could not serve, and units the admin serves by hand (see supplyOf).
 // `complete`: all or nothing, no account leaves the stock when some are missing.
 async function assignToOrder(order, { complete = false } = {}) {
+  const defaultWarranty = await settings.warrantyDays();
   return db.withTransaction(async tx => {
     // Two confirmations of the same order at once must not hand over its accounts twice.
     await tx.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order._id]);
@@ -170,7 +188,11 @@ async function assignToOrder(order, { complete = false } = {}) {
       missing += need - picked.length;
     }
     if (picks.length && !(complete && missing)) {
-      await tx.query("UPDATE product_accounts SET status = 'delivered', order_id = $2, delivered_at = NOW() WHERE id = ANY($1::uuid[])", [picks, order._id]);
+      await tx.query(
+        `UPDATE product_accounts a SET status = 'delivered', order_id = $2, delivered_at = NOW(), warranty_days = ${productWarranty('$3')}
+         WHERE a.id = ANY($1::uuid[])`,
+        [picks, order._id, defaultWarranty],
+      );
     }
     return { missing, manual };
   });

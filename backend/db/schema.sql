@@ -192,3 +192,7 @@ CREATE TABLE IF NOT EXISTS order_receipts (
 -- message really left). Orders placed before this step existed count as sent.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_sent BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE orders ALTER COLUMN request_sent SET DEFAULT FALSE;
+
+-- Warranty length in days, fixed when the account is delivered so that later changes do not affect past sales.
+-- NULL: not delivered yet, or delivered before warranties existed (the current length then applies).
+ALTER TABLE product_accounts ADD COLUMN IF NOT EXISTS warranty_days INTEGER;
