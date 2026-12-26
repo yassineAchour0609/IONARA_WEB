@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 const KEY = 'ionara_intro';
 
-/** Runs in <head> before the first paint: after the first page of the session the opening screen is skipped. */
+/** Runs at the top of <body>, before the first paint: after the first page of the session the opening screen is skipped. */
 export const INTRO_SCRIPT = `try{if(sessionStorage.getItem('${KEY}'))document.documentElement.classList.add('no-intro')}catch(e){}`;
 
 /**

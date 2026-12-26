@@ -14,9 +14,9 @@ function find(image: string): Cover | undefined {
 /** Image to show for a product in the store: its cover when one was built, else the image itself. */
 export const coverSrc = (image: string) => find(image)?.src || image;
 
-/** Dark accent colour of the cover, used to tint the home spotlight. */
-export const coverColor = (image: string) => find(image)?.color;
-
 const colors = new Map(Object.values(covers).map(cover => [cover.src, cover.color]));
 /** Same colour, from the cover itself as an <img> shows it. */
 export const colorOfCover = (src: string) => colors.get(src);
+
+/** Dark accent colour of a product image, used to tint the block that shows it. */
+export const coverColor = (image: string) => find(image)?.color || colorOfCover(image);

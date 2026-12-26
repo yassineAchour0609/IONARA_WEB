@@ -29,6 +29,8 @@
   --violet: #a855f7;
   --cyan: #38e1ff;
   --grad: linear-gradient(120deg, #5b5cf6 0%, #a855f7 50%, #ff5ec4 100%);
+  /* For surfaces that carry white text: 4.5:1 at least from one end to the other */
+  --grad-action: linear-gradient(120deg, #5b5cf6 0%, #8a3df0 55%, #c026a8 100%);
   --grad-soft: linear-gradient(120deg, rgb(91 92 246 / 0.22), rgb(168 85 247 / 0.16) 50%, rgb(255 94 196 / 0.2));
   --glass: rgb(20 20 34 / 0.62);
 

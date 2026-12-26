@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { Plus, Heart, Star, ChevronRight, Gamepad2 } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { Product } from '@/types';
 import type { MessageKey } from '@/i18n';
 import { coverSrc } from '@/lib/covers';
+import { useTint } from '@/lib/useTint';
 import { oldPrice, platformIcon, priceLabel } from './CatalogMegaMenu';
 import { formatCount } from './GameLibrary';
 import { Countdown, OldPrice } from './Price';
@@ -21,6 +22,8 @@ function badgeFor(p: Product): { key: MessageKey; tone: string } | null {
 export function ProductCard({ product, eager = false }: { product: Product; eager?: boolean }) {
   const s = useShop();
   const live = s.catalog.find(p => p.slug === product.slug) || product;
+  const cover = useRef<HTMLImageElement>(null);
+  const tint = useTint(live.image, cover);
   const fav = s.favorites.includes(live.slug);
   const title = s.title(live);
   const href = '/produit/' + live.slug;
@@ -36,10 +39,10 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
     e.currentTarget.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
     e.currentTarget.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
   };
-  return <article className="product-card" onPointerMove={glow}>
+  return <article className="product-card" onPointerMove={glow} style={{ '--tint': tint } as CSSProperties}>
     <div className="product-media">
       <Link href={href} className="product-image" tabIndex={-1} aria-hidden="true">
-        <img src={coverSrc(live.image)} alt="" width="480" height="600" loading={eager ? 'eager' : 'lazy'} />
+        <img ref={cover} src={coverSrc(live.image)} alt="" width="480" height="600" loading={eager ? 'eager' : 'lazy'} />
       </Link>
       {sale && <span className="product-badge sale"><bdi dir="ltr">−{sale.percent} %</bdi></span>}
       {badge && <span className={'product-badge ' + badge.tone}>{s.t(badge.key)}</span>}

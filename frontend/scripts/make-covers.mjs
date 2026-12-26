@@ -17,6 +17,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { accentOf } from '../src/lib/accent.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = path.join(root, 'public/assets/games');
@@ -74,29 +75,8 @@ async function giftCardCover(file) {
   ]);
 }
 
-const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
-
-// A calm accent taken from the cover (used to tint the home spotlight): the average hue of
-// its colourful pixels, kept dark and moderately saturated so white text stays readable on it.
-async function accent(buffer) {
-  const { data } = await sharp(buffer).resize(24, 30, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  let x = 0, y = 0, weight = 0;
-  for (let i = 0; i < data.length; i += 3) {
-    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
-    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-    if (sat < 0.3 || l < 0.15 || l > 0.85) continue;
-    const hue = d === 0 ? 0 : max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    const angle = hue * Math.PI / 3;
-    x += Math.cos(angle) * sat; y += Math.sin(angle) * sat; weight += sat;
-  }
-  const hue = weight > 2 ? ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360 : 230;
-  const sat = weight > 2 ? 0.45 : 0.2, light = 0.3;
-  // HSL -> RGB
-  const c = (1 - Math.abs(2 * light - 1)) * sat, h = hue / 60, xx = c * (1 - Math.abs(h % 2 - 1)), m = light - c / 2;
-  const [r, g, b] = h < 1 ? [c, xx, 0] : h < 2 ? [xx, c, 0] : h < 3 ? [0, c, xx] : h < 4 ? [0, xx, c] : h < 5 ? [xx, 0, c] : [c, 0, xx];
-  return hex((r + m) * 255, (g + m) * 255, (b + m) * 255);
-}
+// Accent of a cover, from its file.
+const accent = async buffer => accentOf(await sharp(buffer).resize(24, 30, { fit: 'fill' }).removeAlpha().raw().toBuffer(), 3);
 
 // Files already named like a URL slug come first, so duplicates share the cover named after them.
 const plain = f => path.parse(f).name === slugify(path.parse(f).name) ? 0 : 1;

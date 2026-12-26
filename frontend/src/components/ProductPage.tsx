@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { ChevronRight, Cpu, Headset, Heart, PlayCircle, BookOpen, ShieldCheck, ShoppingCart, Star, Zap, PackageCheck, Gamepad2, Check, Library } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
@@ -11,11 +11,13 @@ import { playerFieldKeyFor } from './ShopDialogs';
 import { platformIcon } from './CatalogMegaMenu';
 import { paymentLogo } from '@/lib/paymentLogos';
 import { coverSrc } from '@/lib/covers';
+import { useTint } from '@/lib/useTint';
 import { RegionFlag } from './RegionFlag';
 import { plansFor, regionName } from '@/lib/regions';
 import { guideFor } from '@/lib/guides';
 import { LibraryShowcase, formatCount } from './GameLibrary';
 import { Countdown, OldPrice } from './Price';
+import { NotFoundView } from './NotFoundView';
 
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
 
@@ -46,6 +48,8 @@ export function ProductPage({ slug }: { slug: string }) {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [view, setView] = useState(0);
+  const ambient = useRef<HTMLImageElement>(null);
+  const tint = useTint(live?.image || '', ambient);
 
   useEffect(() => {
     api<{ reviews: ProductReview[] }>('/products/' + encodeURIComponent(slug) + '/reviews')
@@ -59,7 +63,7 @@ export function ProductPage({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [justAdded]);
 
-  if (!live) return <section className="container section empty-state"><Gamepad2 size={40} aria-hidden="true" /><h1>404</h1><p>{s.t('NOT_FOUND')}</p><Link className="button primary" href="/catalogue">{s.t('backToCatalog')}</Link></section>;
+  if (!live) return <NotFoundView />;
 
   const product = live;
   const title = s.title(product);
@@ -76,8 +80,9 @@ export function ProductPage({ slug }: { slug: string }) {
   const rating = product.rating;
   const reviewCount = product.reviewCount ?? reviews.length;
   const icon = platformIcon(product.platform);
-  const related = s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category === product.category)
-    .concat(s.catalog.filter(p => p.slug !== product.slug && p.active !== false && p.category !== product.category && p.featured)).slice(0, 5);
+  // Same category first, then the featured products, then the others: the row is always full.
+  const closeness = (p: typeof product) => p.category === product.category ? 2 : p.featured ? 1 : 0;
+  const related = s.catalog.filter(p => p.slug !== product.slug && p.active !== false).sort((a, b) => closeness(b) - closeness(a)).slice(0, 6);
   const libraryCount = product.libraryCount || 0;
   const guide = guideFor(product);
   const showIncluded = !libraryCount && product.keyGames.length > 0 && !product.plans?.length;
@@ -110,6 +115,8 @@ export function ProductPage({ slug }: { slug: string }) {
   }
 
   return <>
+    <div className="pdp-stage" style={{ '--tint': tint } as CSSProperties}>
+    <div className="pdp-ambient" aria-hidden="true"><img ref={ambient} src={coverSrc(product.image)} alt="" width="480" height="600" /></div>
     <section className="container pdp">
       <nav className="breadcrumb" aria-label={s.t('breadcrumb')}>
         <ol>
@@ -197,6 +204,7 @@ export function ProductPage({ slug }: { slug: string }) {
         </div>
       </div>
     </section>
+    </div>
 
     <section className="container pdp-details">
       {libraryCount > 0 && <LibraryShowcase product={product} />}

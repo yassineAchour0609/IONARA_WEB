@@ -4,11 +4,13 @@ import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactN
 import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles, Percent } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { ProductCard } from './ProductCard';
+import { PageHero } from './PageHero';
 import { oldPrice, platformIcon, priceLabel, useMegaMenuData } from './CatalogMegaMenu';
 import type { MessageKey } from '@/i18n';
 import type { Product } from '@/types';
 import { matchesSearch } from '@/lib/search';
-import { coverColor, coverSrc } from '@/lib/covers';
+import { coverSrc } from '@/lib/covers';
+import { useTint } from '@/lib/useTint';
 import { formatCount } from './GameLibrary';
 import { Countdown, OldPrice } from './Price';
 
@@ -24,13 +26,10 @@ function useReducedMotion() {
   );
 }
 
-function SectionHeading({ title, href, id, index, children }: { title: string; href?: string; id?: string; index?: number; children?: ReactNode }) {
+function SectionHeading({ title, href, id, children }: { title: string; href?: string; id?: string; children?: ReactNode }) {
   const s = useShop();
   return <div className="section-heading">
-    <div className="section-title">
-      {index !== undefined && <span className="section-index" aria-hidden="true">{String(index).padStart(2, '0')}</span>}
-      <h2 id={id}>{title}</h2>
-    </div>
+    <h2 id={id}>{title}</h2>
     <div className="section-tools">
       {children}
       {href && <Link className="text-link" href={href}>{s.t('seeAll')}<ArrowRight size={16} className="flip-rtl" aria-hidden="true" /></Link>}
@@ -39,7 +38,7 @@ function SectionHeading({ title, href, id, index, children }: { title: string; h
 }
 
 // A horizontal row of product cards that scrolls by whole cards (scroll snap), with previous/next buttons.
-function Shelf({ title, href, products, index, children }: { title: string; href: string; products: Product[]; index?: number; children?: ReactNode }) {
+function Shelf({ title, href, products, children }: { title: string; href: string; products: Product[]; children?: ReactNode }) {
   const s = useShop();
   const rail = useRef<HTMLDivElement>(null);
   if (!products.length) return null;
@@ -49,14 +48,14 @@ function Shelf({ title, href, products, index, children }: { title: string; href
     el.scrollBy({ left: dir * rtl * el.clientWidth * 0.85, behavior: 'smooth' });
   };
   return <section className="container section shelf">
-    <SectionHeading title={title} href={href} index={index}>
+    <SectionHeading title={title} href={href}>
       {children}
       <span className="rail-buttons">
         <button type="button" className="icon-button rail-button" aria-label={s.t('railPrev')} onClick={() => move(-1)}><ChevronLeft size={18} className="flip-rtl" /></button>
         <button type="button" className="icon-button rail-button" aria-label={s.t('railNext')} onClick={() => move(1)}><ChevronRight size={18} className="flip-rtl" /></button>
       </span>
     </SectionHeading>
-    <div className="product-rail" ref={rail}>{products.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+    <div className="product-rail" ref={rail} style={{ '--count': products.length } as CSSProperties}>{products.map(p => <ProductCard key={p.slug} product={p} />)}</div>
   </section>;
 }
 
@@ -85,6 +84,8 @@ function Spotlight({ products }: { products: Product[] }) {
   const count = products.length;
   const product = products[index % count];
   const auto = count > 1 && !reduce;
+  const cover = useRef<HTMLImageElement>(null);
+  const tint = useTint(product.image, cover);
   const title = s.title(product);
   const href = '/produit/' + product.slug;
   const fav = s.favorites.includes(product.slug);
@@ -101,7 +102,7 @@ function Spotlight({ products }: { products: Product[] }) {
     const forward = (dx < 0) !== (s.locale === 'ar');
     setIndex((index + (forward ? 1 : count - 1)) % count);
   };
-  return <section onTouchStart={swipeStart} onTouchEnd={swipeEnd} className={'spotlight' + (paused ? ' is-paused' : '')} aria-roledescription="carousel" aria-label={s.t('heroSlides')} style={{ '--tint': coverColor(product.image) || '#2a3350' } as CSSProperties}>
+  return <section onTouchStart={swipeStart} onTouchEnd={swipeEnd} className={'spotlight' + (paused ? ' is-paused' : '')} aria-roledescription="carousel" aria-label={s.t('heroSlides')} style={{ '--tint': tint } as CSSProperties}>
     <div className="spotlight-backdrop" aria-hidden="true"><img key={product.slug} src={coverSrc(product.image)} alt="" width="480" height="600" /></div>
     <div className="spotlight-slide" key={product.slug} aria-live={auto && !paused ? 'off' : 'polite'}>
       <div className="spotlight-copy">
@@ -118,7 +119,7 @@ function Spotlight({ products }: { products: Product[] }) {
       <div className="spotlight-stage" aria-hidden="true">
         {behind.map((p, i) => <img key={p.slug} className={'spotlight-ghost ghost-' + (i + 1)} src={coverSrc(p.image)} alt="" width="480" height="600" />)}
         <Link href={href} className="spotlight-cover" tabIndex={-1}>
-          <img src={coverSrc(product.image)} alt="" width="480" height="600" fetchPriority="high" />
+          <img ref={cover} src={coverSrc(product.image)} alt="" width="480" height="600" fetchPriority="high" />
         </Link>
       </div>
     </div>
@@ -177,16 +178,18 @@ function TrustStrip() {
   </section>;
 }
 
-function CategoryTiles({ index }: { index?: number }) {
+// Each category shows covers of its own products, so the tile says what is inside at a glance.
+function CategoryTiles() {
   const s = useShop();
   const { categories: cats } = useMegaMenuData();
   if (!cats.length) return null;
   return <section className="container section">
-    <SectionHeading title={s.t('shopByCategory')} href="/catalogue" index={index} />
+    <SectionHeading title={s.t('shopByCategory')} href="/catalogue" />
     <ul className="category-tiles">{cats.map(({ key, icon: Icon, count }) => <li key={key}>
       <Link href={'/catalogue?category=' + key} className="category-tile" data-cat={key}>
         <span className="category-icon"><Icon size={22} aria-hidden="true" /></span>
-        <span className="category-text"><strong>{s.t(key)}</strong><small>{count} {s.t('productsLabel')}</small></span>
+        <span className="category-text"><strong>{s.t(key)}</strong><small>{count} {s.t(count === 1 ? 'productLabel' : 'productsLabel')}</small></span>
+        <span className="category-covers" aria-hidden="true">{s.catalog.filter(p => p.active !== false && p.category === key).slice(0, 3).map(p => <img key={p.slug} src={coverSrc(p.image)} alt="" width="96" height="120" loading="lazy" />)}</span>
         <ArrowRight size={16} className="category-arrow flip-rtl" aria-hidden="true" />
       </Link>
     </li>)}</ul>
@@ -229,12 +232,16 @@ function BundleBuilder() {
           const picked = selected.includes(p.slug);
           return <li key={p.slug}><button type="button" className={picked ? 'bundle-item active' : 'bundle-item'} aria-pressed={picked} onClick={() => toggleGame(p.slug)}>
             <img src={coverSrc(p.image)} alt="" width="40" height="50" loading="lazy" />
-            <span className="bundle-item-text"><span>{s.title(p)}</span><strong>{s.formatPrice(p.prices[s.currency])}</strong></span>
+            <span className="bundle-item-text"><span dir="auto">{s.title(p)}</span><strong>{s.formatPrice(p.prices[s.currency])}</strong></span>
             <span className="bundle-check" aria-hidden="true">{picked && <Check size={14} />}</span>
           </button></li>;
         })}
       </ul>
       <div className="bundle-footer">
+        <ul className="bundle-slots" aria-hidden="true">{Array.from({ length: tier }, (_, i) => {
+          const picked = eligible.find(p => p.slug === selected[i]);
+          return <li key={picked?.slug || i} className={picked ? 'filled' : undefined}>{picked ? <img src={coverSrc(picked.image)} alt="" width="96" height="120" /> : i + 1}</li>;
+        })}</ul>
         <p className="bundle-summary">
           <span className="bundle-count">{selected.length} / {tier}</span>
           {complete
@@ -249,13 +256,13 @@ function BundleBuilder() {
   </section>;
 }
 
-function HowItWorks({ index }: { index?: number }) {
+function HowItWorks() {
   const s = useShop();
   return <section className="container section">
-    <SectionHeading title={s.t('howItWorks')} index={index} />
+    <SectionHeading title={s.t('howItWorks')} />
     <ol className="steps">
       {([['step1Title', 'step1Desc', Gamepad2], ['step2Title', 'step2Desc', CreditCard], ['step3Title', 'step3Desc', MessageCircle]] as const).map(([titleKey, descKey, Icon]) => (
-        <li className="step-card" key={titleKey}><span className="step-number" aria-hidden="true">{titleKey.slice(4, 5)}</span><span className="step-icon"><Icon size={20} aria-hidden="true" /></span><h3>{s.t(titleKey)}</h3><p>{s.t(descKey)}</p></li>
+        <li className="step-card" key={titleKey}><span className="step-icon"><Icon size={20} aria-hidden="true" /></span><h3>{s.t(titleKey)}</h3><p>{s.t(descKey)}</p></li>
       ))}
     </ol>
   </section>;
@@ -285,8 +292,10 @@ export function HomePage() {
   const games = visible.filter(p => !topUpCategories.includes(p.category));
   const featured = games.filter(p => p.featured && p.inStock);
   const spotlight = (featured.length ? featured : games).slice(0, 5);
-  const bestSellers = [...games].sort((a, b) => sold(b) - sold(a)).slice(0, 12);
   const fresh = visible.filter(p => p.category === 'nouveautes' || p.category === 'preorder').sort((a, b) => Number(b.category === 'preorder') - Number(a.category === 'preorder')).slice(0, 12);
+  // Same number of sales (often none yet): the releases that open the shelf above go last, so the two rows differ.
+  const lead = new Set(fresh.slice(0, 7).map(p => p.slug));
+  const bestSellers = [...games].sort((a, b) => sold(b) - sold(a) || Number(lead.has(a.slug)) - Number(lead.has(b.slug))).slice(0, 12);
   const topUps = visible.filter(p => topUpCategories.includes(p.category)).sort((a, b) => sold(b) - sold(a)).slice(0, 12);
   // Products on sale, the ones ending first in front. It is called "flash sales" when they all have an end
   // date, with one countdown in the title when that date is the same for all (each card has its own otherwise).
@@ -302,12 +311,12 @@ export function HomePage() {
     <PlatformMarquee />
     <TrustStrip />
     <Shelf title={s.t(allTimed ? 'flashSales' : 'onSale')} href="/catalogue?category=onSale" products={onSale}>{sharedEnd && <Countdown endsAt={sharedEnd} />}</Shelf>
-    <Shelf index={1} title={s.t('bestSellers')} href="/catalogue" products={bestSellers} />
-    <CategoryTiles index={2} />
-    <Shelf index={3} title={s.t('newAndPreorders')} href="/catalogue?category=nouveautes" products={fresh} />
+    <Shelf title={s.t('bestSellers')} href="/catalogue" products={bestSellers} />
+    <CategoryTiles />
+    <Shelf title={s.t('newAndPreorders')} href="/catalogue?category=nouveautes" products={fresh} />
     <BundleBuilder />
-    <Shelf index={4} title={s.t('giftCardsAndCredits')} href="/catalogue?category=giftcards" products={topUps} />
-    <HowItWorks index={5} />
+    <Shelf title={s.t('giftCardsAndCredits')} href="/catalogue?category=giftcards" products={topUps} />
+    <HowItWorks />
     <FAQ />
   </>;
 }
@@ -327,10 +336,7 @@ export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', 
     return sort === 'priceAsc' ? left - right : right - left;
   });
   return <section className="container section catalog-page">
-    <div className="page-heading">
-      <h1>{s.t('catalogue')}</h1>
-      <p>{s.t('catalogText')}</p>
-    </div>
+    <PageHero title={s.t('catalogue')} text={s.t('catalogText')} products={products.length >= 3 ? products : s.catalog.filter(p => p.active !== false)} />
     {s.currency === 'TND' && s.catalog.some(p => p.prices.TND === null && !p.plans?.some(pl => typeof pl.prices.TND === 'number')) && <p className="notice">{s.t('priceNotice')}</p>}
     <div className="category-tabs" role="group" aria-label={s.t('categories')}>{categories.filter(key => key !== 'onSale' || category === key || s.catalog.some(p => p.sale && p.inStock)).map(key => <button type="button" key={key} className={category === key ? 'active' : ''} aria-pressed={category === key} onClick={() => setCategory(key)}>{s.t(key)}{key === 'favorites' && s.favorites.length > 0 ? ` (${s.favorites.length})` : ''}</button>)}</div>
     <div className="filters">
@@ -338,7 +344,7 @@ export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', 
       <label className="select-field"><span>{s.t('platform')}</span><select aria-label={s.t('platform')} value={platform} onChange={e => setPlatform(e.target.value)}><option value="all">{s.t('allPlatforms')}</option>{[...new Set(s.catalog.map(p => p.platform))].map(p => <option key={p}>{p}</option>)}</select></label>
       <label className="select-field"><span>{s.t('sort')}</span><select aria-label={s.t('sort')} value={sort} onChange={e => setSort(e.target.value)}>{(['featured', 'priceAsc', 'priceDesc'] as const).map(k => <option key={k} value={k}>{s.t(k)}</option>)}</select></label>
     </div>
-    <p className="result-count" aria-live="polite">{products.length} {s.t('productsLabel')}</p>
+    <p className="result-count" aria-live="polite">{products.length} {s.t(products.length === 1 ? 'productLabel' : 'productsLabel')}</p>
     {products.length
       ? <div className="product-grid">{products.map((p, i) => <ProductCard key={p.slug} product={p} eager={i < 5} />)}</div>
       : <div className="empty-state"><Gamepad2 size={40} aria-hidden="true" /><h2>{s.t('noResults')}</h2><button type="button" className="button secondary" onClick={() => { setSearch(''); setCategory('all'); setPlatform('all'); }}>{s.t('reset')}</button></div>}
@@ -353,10 +359,7 @@ export function InfoPage({ page }: { page: 'services' | 'about' | 'contact' }) {
   const services = [['steam', Layers3], ['passes', CreditCard], ['currencies', Coins], ['giftcards', Gift]] as const;
   return <>
     <section className="container section info-page">
-      <div className="page-heading">
-        <h1>{s.t((page + 'Title') as MessageKey)}</h1>
-        <p>{s.t((page + 'Text') as MessageKey)}</p>
-      </div>
+      <PageHero title={s.t((page + 'Title') as MessageKey)} text={s.t((page + 'Text') as MessageKey)} products={s.catalog.filter(p => p.active !== false)} />
       {page === 'contact'
         ? <ul className="contact-grid">
           <li className="contact-card"><span className="contact-icon"><MessageCircle size={22} aria-hidden="true" /></span><h2>WhatsApp</h2><p>{s.t('trustSupportDesc')}</p><a className="button primary" href={wa} target="_blank" rel="noopener noreferrer">{s.t('contactWhatsapp')}</a></li>

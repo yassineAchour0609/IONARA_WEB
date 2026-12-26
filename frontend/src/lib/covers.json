@@ -134,5 +134,77 @@
   "/assets/games/xbox game pass ultimate 6 months.png": {
     "src": "/assets/covers/xbox-game-pass-ultimate-6months.webp",
     "color": "#3d425c"
+  },
+  "/assets/covers/a-way-out.webp": {
+    "src": "/assets/covers/a-way-out.webp",
+    "color": "#6f622a"
+  },
+  "/assets/covers/arc-raiders.webp": {
+    "src": "/assets/covers/arc-raiders.webp",
+    "color": "#6f442a"
+  },
+  "/assets/covers/carte-psn.webp": {
+    "src": "/assets/covers/carte-psn.webp",
+    "color": "#2a406f"
+  },
+  "/assets/covers/carte-roblox.webp": {
+    "src": "/assets/covers/carte-roblox.webp",
+    "color": "#6f5c2a"
+  },
+  "/assets/covers/carte-steam.webp": {
+    "src": "/assets/covers/carte-steam.webp",
+    "color": "#2a4d6f"
+  },
+  "/assets/covers/cod-mw4-pc.webp": {
+    "src": "/assets/covers/cod-mw4-pc.webp",
+    "color": "#6f642a"
+  },
+  "/assets/covers/cyberpunk-2077.webp": {
+    "src": "/assets/covers/cyberpunk-2077.webp",
+    "color": "#6f6c2a"
+  },
+  "/assets/covers/fc-27-pc.webp": {
+    "src": "/assets/covers/fc-27-pc.webp",
+    "color": "#526f2a"
+  },
+  "/assets/covers/fortnite-crew.webp": {
+    "src": "/assets/covers/fortnite-crew.webp",
+    "color": "#2a5f6f"
+  },
+  "/assets/covers/fortnite-v-bucks.webp": {
+    "src": "/assets/covers/fortnite-v-bucks.webp",
+    "color": "#5b2a6f"
+  },
+  "/assets/covers/gta-v.webp": {
+    "src": "/assets/covers/gta-v.webp",
+    "color": "#6f482a"
+  },
+  "/assets/covers/it-takes-two.webp": {
+    "src": "/assets/covers/it-takes-two.webp",
+    "color": "#6f4e2a"
+  },
+  "/assets/covers/minecraft.webp": {
+    "src": "/assets/covers/minecraft.webp",
+    "color": "#3e6f2a"
+  },
+  "/assets/covers/phantom-blade-zero.webp": {
+    "src": "/assets/covers/phantom-blade-zero.webp",
+    "color": "#6f552a"
+  },
+  "/assets/covers/red-dead-redemption-2.webp": {
+    "src": "/assets/covers/red-dead-redemption-2.webp",
+    "color": "#6f2c2a"
+  },
+  "/assets/covers/split-fiction.webp": {
+    "src": "/assets/covers/split-fiction.webp",
+    "color": "#6f502a"
+  },
+  "/assets/covers/steam-offline-1100-jeux.webp": {
+    "src": "/assets/covers/steam-offline-1100-jeux.webp",
+    "color": "#6f5e2a"
+  },
+  "/assets/covers/valorant-vp.webp": {
+    "src": "/assets/covers/valorant-vp.webp",
+    "color": "#6f2a31"
   }
 }
