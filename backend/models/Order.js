@@ -40,6 +40,7 @@ function fromRow(row, items = [], accounts = [], receipt = null) {
     locale: row.locale,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    deliveredAt: row.delivered_at,
     deliveredAccounts: accounts,
   };
   if (row.online_provider === 'usdt_trc20') {
@@ -148,7 +149,9 @@ async function updateWhere(where, whereParams, updates) {
     return (await hydrate(rows))[0] || null;
   }
   const offset = whereParams.length;
-  const sets = keys.map((k, i) => `${FIELDS[k]} = $${offset + i + 1}`).join(', ');
+  const sets = keys.map((k, i) => `${FIELDS[k]} = $${offset + i + 1}`).join(', ')
+    // The first delivery starts the clock of the review request (lib/reviewRequests.js).
+    + (updates.status === 'delivered' ? ", review_request = CASE WHEN delivered_at IS NULL AND status <> 'delivered' THEN 'pending' ELSE review_request END, delivered_at = COALESCE(delivered_at, NOW())" : '');
   const { rows } = await db.query(
     `UPDATE orders SET ${sets}, updated_at = NOW() WHERE ${where} RETURNING *`,
     [...whereParams, ...keys.map(k => updates[k])],

@@ -211,3 +211,10 @@ INSERT INTO promo_codes (code, percent, created_at)
   WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'promo_codes_imported')
   ON CONFLICT (code) DO NOTHING;
 INSERT INTO settings (key, value) VALUES ('promo_codes_imported', '1') ON CONFLICT (key) DO NOTHING;
+
+-- Review request e-mail, sent once some time after the delivery (lib/reviewRequests.js). Only orders delivered from
+-- now on become 'pending', so older customers are never written to.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS review_request VARCHAR(16) NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS review_request_attempts INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_orders_review_request ON orders (delivered_at) WHERE review_request = 'pending';

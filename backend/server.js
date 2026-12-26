@@ -59,6 +59,7 @@ connectDB()
     await require('./lib/catalog').ensureLoaded();
     await encryptLegacyData();
     require('./lib/payments/trc20Watcher').startWatcher();
+    require('./lib/reviewRequests').startReviewRequests();
     startServer();
   })
   .catch((err) => {
@@ -68,6 +69,7 @@ connectDB()
       try {
         await connectDB();
         await encryptLegacyData();
+        require('./lib/reviewRequests').startReviewRequests();
         console.log('PostgreSQL connecte avec succes !');
         clearInterval(interval);
       } catch {}

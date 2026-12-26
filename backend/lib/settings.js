@@ -23,6 +23,8 @@ const KEYS = {
   smtpUser: { key: 'smtp_user', env: 'SMTP_USER' },
   smtpPass: { key: 'smtp_pass', env: 'SMTP_PASS', secret: true },
   smtpFrom: { key: 'smtp_from', env: 'SMTP_FROM' },
+  // Days between the delivery and the review request e-mail (0: off), see lib/reviewRequests.js.
+  reviewRequestDays: { key: 'review_request_days', env: 'REVIEW_REQUEST_DAYS' },
 };
 let cache = null;
 let cacheGeneration = -1;
@@ -79,6 +81,7 @@ async function describe() {
   result.discordEnabled = Boolean(await get('discordClientId') && await get('discordClientSecret'));
   result.turnstileEnabled = Boolean(await get('turnstileSiteKey') && await get('turnstileSecretKey'));
   result.emailEnabled = Boolean(await get('smtpHost') && await get('smtpFrom'));
+  result.effectiveReviewRequestDays = String(await require('./reviewRequests').delayDays());
   return result;
 }
 
