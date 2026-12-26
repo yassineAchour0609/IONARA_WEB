@@ -790,7 +790,10 @@
     "admPromoOff": "En pause",
     "admPromoExpired": "Expiré",
     "admPromoUsedUp": "Épuisé",
-    "admPromoEmpty": "Aucun code promo pour l’instant."
+    "admPromoEmpty": "Aucun code promo pour l’instant.",
+    "tabOrders": "Commandes",
+    "tabAccount": "Compte",
+    "tabBarLabel": "Navigation rapide"
   },
   "en": {
     "home": "Home",
@@ -1583,7 +1586,10 @@
     "admPromoOff": "Paused",
     "admPromoExpired": "Expired",
     "admPromoUsedUp": "Used up",
-    "admPromoEmpty": "No promo codes yet."
+    "admPromoEmpty": "No promo codes yet.",
+    "tabOrders": "Orders",
+    "tabAccount": "Account",
+    "tabBarLabel": "Quick navigation"
   },
   "ar": {
     "home": "الرئيسية",
@@ -2376,6 +2382,9 @@
     "admPromoOff": "متوقف",
     "admPromoExpired": "منتهي",
     "admPromoUsedUp": "مستنفد",
-    "admPromoEmpty": "لا توجد رموز تخفيض بعد."
+    "admPromoEmpty": "لا توجد رموز تخفيض بعد.",
+    "tabOrders": "طلباتي",
+    "tabAccount": "حسابي",
+    "tabBarLabel": "تنقل سريع"
   }
 }

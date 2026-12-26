@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles, Percent } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import { ProductCard } from './ProductCard';
@@ -90,7 +90,18 @@ function Spotlight({ products }: { products: Product[] }) {
   const fav = s.favorites.includes(product.slug);
   const icon = platformIcon(product.platform);
   const behind = count > 1 ? [products[(index + 1) % count], products[(index + 2) % count]].filter(p => p.slug !== product.slug) : [];
-  return <section className={'spotlight' + (paused ? ' is-paused' : '')} aria-roledescription="carousel" aria-label={s.t('heroSlides')} style={{ '--tint': coverColor(product.image) || '#2a3350' } as CSSProperties}>
+  // Phones: a horizontal swipe changes the product; a vertical one keeps scrolling the page.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swipeStart = (e: ReactTouchEvent) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
+  const swipeEnd = (e: ReactTouchEvent) => {
+    const from = touch.current; touch.current = null;
+    if (!from || count < 2) return;
+    const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const forward = (dx < 0) !== (s.locale === 'ar');
+    setIndex((index + (forward ? 1 : count - 1)) % count);
+  };
+  return <section onTouchStart={swipeStart} onTouchEnd={swipeEnd} className={'spotlight' + (paused ? ' is-paused' : '')} aria-roledescription="carousel" aria-label={s.t('heroSlides')} style={{ '--tint': coverColor(product.image) || '#2a3350' } as CSSProperties}>
     <div className="spotlight-backdrop" aria-hidden="true"><img key={product.slug} src={coverSrc(product.image)} alt="" width="480" height="600" /></div>
     <div className="spotlight-slide" key={product.slug} aria-live={auto && !paused ? 'off' : 'polite'}>
       <div className="spotlight-copy">
@@ -101,7 +112,7 @@ function Spotlight({ products }: { products: Product[] }) {
         <div className="spotlight-prices"><p className="spotlight-price">{priceLabel(s, product)}</p><OldPrice value={oldPrice(s, product)} />{product.sale?.endsAt && <Countdown endsAt={product.sale.endsAt} />}</div>
         <div className="button-row">
           <Link href={href} className="button primary button-lg">{s.t('details')}</Link>
-          <button type="button" className={'button secondary button-lg fav-toggle' + (fav ? ' active' : '')} aria-pressed={fav} onClick={() => s.toggleFavorite(product.slug)}><Heart size={18} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />{s.t('favorites')}</button>
+          <button type="button" className={'button secondary button-lg fav-toggle' + (fav ? ' active' : '')} aria-pressed={fav} onClick={() => s.toggleFavorite(product.slug)}><Heart size={18} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" /><span className="fav-label">{s.t('favorites')}</span></button>
         </div>
       </div>
       <div className="spotlight-stage" aria-hidden="true">

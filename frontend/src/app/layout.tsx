@@ -8,9 +8,12 @@ import '../styles/checkout.css';
 import '../styles/account.css';
 import '../styles/admin.css';
 import '../styles/experience.css';
+import '../styles/transition.css';
+import '../styles/mobile.css';
 import { ShopProvider } from '@/context/ShopContext';
 import ShopShell from '@/components/ShopShell';
 import SiteLoader, { INTRO_SCRIPT } from '@/components/SiteLoader';
+import PageTransition from '@/components/PageTransition';
 import { dictionaries, validLocale } from '@/i18n';
 import { fetchCatalog } from '@/lib/server-api';
 
@@ -22,7 +25,7 @@ const body = Nunito_Sans({ subsets: ['latin'], variable: '--font-nunito', displa
 const display = Chakra_Petch({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-chakra', display: 'swap' });
 const arabic = IBM_Plex_Sans_Arabic({ subsets: ['arabic'], weight: ['400', '500', '600', '700'], variable: '--font-arabic', display: 'swap' });
 
-export const viewport: Viewport = { themeColor: '#07070d', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#07070d', colorScheme: 'dark', viewportFit: 'cover' };
 export async function generateMetadata(): Promise<Metadata> {
   const locale = validLocale((await cookies()).get('ionara_locale')?.value);
   return { title: 'IONARA | ' + dictionaries[locale].brandTag, description: dictionaries[locale].heroText };
@@ -39,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <body>
       <SiteLoader />
       <ShopProvider locale={locale} initialCatalog={catalog}><ShopShell>{children}</ShopShell></ShopProvider>
+      <PageTransition />
     </body>
   </html>;
 }

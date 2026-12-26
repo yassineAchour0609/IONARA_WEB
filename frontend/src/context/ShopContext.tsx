@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { usePageRouter } from '@/components/PageTransition';
 import { dictionaries, intlLocale, type Locale, type MessageKey } from '@/i18n';
 import { regionName } from '@/lib/regions';
 import { api, ApiError } from '@/lib/api';
@@ -11,6 +12,7 @@ const itemKey = (i: { slug: string; planId?: string; region?: string }) => [i.sl
 
 function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   const router = useRouter();
+  const pages = usePageRouter();
   const [locale, setLocaleState] = useState(initialLocale);
   const [chosenCurrency, setCurrencyState] = useState<CurrencyCode>('TND');
   const [catalog, setCatalog] = useState<Product[]>(initialCatalog);
@@ -104,7 +106,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
         const paid = data.order.paymentStatus === 'paid';
         setToast(t(paid ? 'paymentConfirmed' : 'paymentNotCompleted'));
         // A confirmed card payment goes straight to the order page, where the accounts show up.
-        if (paid) router.push('/mes-commandes/' + encodeURIComponent(orderNumber));
+        if (paid) pages.push('/mes-commandes/' + encodeURIComponent(orderNumber));
       })
       .catch(error => setToast(errorText(error)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,7 +142,7 @@ function useStore(initialLocale: Locale, initialCatalog: Product[]) {
   }
   const close = useCallback(() => { setModal(null); setProduct(null); setAuthError(''); }, []);
   const openAuth = useCallback((view: AuthView = 'login') => { setAuthView(view); setAuthError(''); setModal('auth'); }, []);
-  const openCart = useCallback(() => { setModal(null); setProduct(null); router.push('/panier'); }, [router]);
+  const openCart = useCallback(() => { setModal(null); setProduct(null); pages.push('/panier'); }, [pages]);
   const add = (p: Product, planId?: string, playerAccount?: string, region?: string) => {
     const regionId = p.regions?.length ? (p.regions.some(r => r.id === region) ? region : p.defaultRegion || p.regions[0].id) : undefined;
     const targetKey = itemKey({ slug: p.slug, planId, region: regionId });
