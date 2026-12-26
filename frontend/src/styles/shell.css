@@ -76,23 +76,7 @@ html.scrolled .site-header { box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
 li.search-view-all { justify-content: space-between; margin-top: 4px; padding-block: 10px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); color: var(--brand-text); font: 600 0.875rem var(--font-head); }
 .search-empty { padding: 10px 8px; color: var(--text-2); font-size: 0.9375rem; }
 
-/* Navigation row */
-.nav-bar { border-top: 1px solid var(--line); }
-.nav-row { display: flex; align-items: center; gap: 2px; height: 44px; }
-.nav-row > a, .nav-mega-item > a { position: relative; display: inline-flex; align-items: center; height: 44px; padding: 0 12px; color: var(--text-2); font: 500 0.9375rem var(--font-head); white-space: nowrap; transition: color 150ms; }
-.nav-row > a:hover, .nav-mega-item > a:hover { color: var(--text); }
-.nav-row a[aria-current="page"] { color: var(--text); }
-.nav-row a[aria-current="page"]::after { content: ""; position: absolute; inset-inline: 12px; bottom: 0; height: 2px; border-radius: 2px; background: var(--brand); }
-.nav-mega-item { display: inline-flex; align-items: center; margin-inline-start: -12px; }
-.nav-mega-item > a { padding-inline-end: 2px; color: var(--text); font-weight: 600; }
-.nav-mega-item > a[aria-current="page"]::after { inset-inline-end: 2px; }
-.nav-mega-toggle { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--text-2); }
-.nav-mega-toggle:hover, .nav-mega-item[data-open] .nav-mega-toggle { background: var(--surface-2); color: var(--text); }
-.nav-mega-toggle svg { transition: transform 200ms var(--ease); }
-.nav-mega-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.nav-spacer { flex: 1; }
-.nav-row > a.nav-deal { color: var(--pink); }
-.nav-row > a.nav-deal:hover { color: #ff8fd3; }
+/* The navigation row of wide screens is in nav.css. */
 
 /* ---------- Catalogue menu ---------- */
 .mega-shell { position: absolute; z-index: 55; top: 100%; inset-inline: 0; pointer-events: none; visibility: hidden; opacity: 0; transform: translateY(-6px); transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 0s linear 180ms; }

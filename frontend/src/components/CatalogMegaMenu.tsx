@@ -4,7 +4,7 @@ import { ArrowRight, BadgePercent, Gamepad2, Layers3, Clock3, CreditCard, Coins,
 import { useShop } from '@/context/ShopContext';
 import type { MessageKey } from '@/i18n';
 import type { Product } from '@/types';
-import type { PointerEventHandler } from 'react';
+import type { CSSProperties, PointerEventHandler } from 'react';
 import { coverSrc } from '@/lib/covers';
 
 // Content of the "Catalogue" mega menu. Everything is derived from the live catalog
@@ -55,7 +55,9 @@ export function useMegaMenuData() {
     const items = visible.filter(p => p.category === key);
     const platforms = [...new Set(items.map(p => p.platform).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     return { key, icon, count: items.length, platforms };
-  }).filter(c => c.count > 0);
+  }).filter(c => c.count > 0)
+    // From the blue to the pink of the logo, one step for each category.
+    .map((c, i, all) => ({ ...c, hue: { '--hue': `color-mix(in oklch, #8c9bff, #ff86cf ${Math.round(i / Math.max(all.length - 1, 1) * 100)}%)` } as CSSProperties }));
   const topUps = visible.filter(p => topUpCategories.includes(p.category)).sort((a, b) => Number(b.featured) - Number(a.featured) || sold(b) - sold(a)).slice(0, 4);
   const popular = visible.filter(p => !topUpCategories.includes(p.category)).sort((a, b) => Number(b.inStock) - Number(a.inStock) || Number(b.featured) - Number(a.featured) || sold(b) - sold(a)).slice(0, 6);
   return { categories, topUps, popular };
@@ -80,7 +82,7 @@ export default function CatalogMegaMenu({ id, onNavigate, variant = 'panel', onP
         <div className="mega-section-head"><p className="mega-label">{s.t('categories')}</p><Link href="/catalogue" className="mega-view-all" onClick={onNavigate}>{s.t('megaAllCatalogue')}<ArrowRight size={14} className="flip-rtl" /></Link></div>
         <div className="mega-columns">
           {columns.map((col, ci) => <div className="mega-column" key={ci}>
-            {col.map(({ key, icon: Icon, count, platforms }) => <div className="mega-group" key={key}>
+            {col.map(({ key, icon: Icon, count, platforms, hue }) => <div className="mega-group" key={key} style={hue}>
               <Link href={'/catalogue?category=' + key} className="mega-group-title" onClick={onNavigate}>
                 <Icon size={17} aria-hidden="true" /><span>{s.t(key)}</span><span className="mega-count">{count}</span>
               </Link>

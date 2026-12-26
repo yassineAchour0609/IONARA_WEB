@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { ArrowRight, Search, Gamepad2, CreditCard, MessageCircle, Instagram, Mail, PackagePlus, Check, Zap, Wallet, Headset, PackageCheck, Pause, Play, Heart, Library, Gift, Layers3, Coins, ChevronLeft, ChevronRight, Sparkles, Percent } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
@@ -322,9 +323,16 @@ export function HomePage() {
 }
 
 /* ---------- Catalogue ---------- */
-export function CatalogPage({ initialCategory = 'all', initialPlatform = 'all', initialSearch = '' }: { initialCategory?: string; initialPlatform?: string; initialSearch?: string }) {
+export function CatalogPage({ initialPlatform = 'all', initialSearch = '' }: { initialPlatform?: string; initialSearch?: string }) {
   const s = useShop();
-  const [category, setCategory] = useState(categories.includes(initialCategory as MessageKey) ? initialCategory : 'all');
+  // The address holds the category, so the tabs here and the navigation bar always agree.
+  const wanted = useSearchParams().get('category');
+  const category = categories.includes(wanted as MessageKey) ? wanted! : 'all';
+  const setCategory = (key: string) => {
+    const params = new URLSearchParams(window.location.search);
+    if (key === 'all') params.delete('category'); else params.set('category', key);
+    window.history.replaceState(null, '', '/catalogue' + (params.size ? '?' + params : ''));
+  };
   const [search, setSearch] = useState(initialSearch);
   const [platform, setPlatform] = useState(initialPlatform);
   const [sort, setSort] = useState('featured');

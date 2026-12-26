@@ -43,7 +43,7 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
   await page.goto('/catalogue');
   await page.getByRole('combobox',{name:'Langue',exact:true}).selectOption('en');
   await page.getByRole('button',{name:'Add to cart: Steam library bundle',exact:true}).click();
-  await page.getByRole('link',{name:'Cart',exact:true}).click();
+  await page.getByRole('link',{name:/^Cart \(1\), .*30\.000/}).click();
   await expect(page).toHaveURL(/\/panier$/);
   await expect(page.getByRole('heading',{name:'Your cart',exact:true})).toBeVisible();
   const summary=page.locator('.co-side');
@@ -229,6 +229,30 @@ test('catalogue mega menu opens on hover and keyboard, lists database categories
   await expect(page).toHaveURL(/\/catalogue\?category=.+&platform=/);
   await expect(page.getByRole('combobox', { name: 'Plateforme' })).toHaveValue(platform);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+test('navigation bar marks the category of the page, follows the catalogue tabs and folds away while scrolling down', async ({ page }) => {
+  await page.goto('/catalogue?category=steam');
+  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+  const tabs = page.getByRole('group', { name: 'Catégories' });
+  const current = nav.locator('[aria-current]');
+  await expect(current).toHaveText('Comptes & packs');
+  await tabs.getByRole('button', { name: 'Abonnements' }).click();
+  await expect(current).toHaveText('Abonnements');
+  await expect(page).toHaveURL(/category=passes/);
+  // The address was changed by a tab: the link of the first category still works.
+  await nav.getByRole('link', { name: 'Comptes & packs' }).click();
+  await expect(tabs.getByRole('button', { name: 'Comptes & packs' })).toHaveAttribute('aria-pressed', 'true');
+  await nav.getByRole('link', { name: 'Catalogue' }).click();
+  await expect(current).toHaveText('Catalogue');
+  await expect(tabs.getByRole('button', { name: 'Tous les produits' })).toHaveAttribute('aria-pressed', 'true');
+  const bar = page.locator('.nav-bar');
+  // Below the catalogue menu, which the pointer opened on its way: it closes, then the page scrolls.
+  await page.mouse.move(700, 960);
+  await expect(page.locator('.mega-shell')).not.toHaveAttribute('data-open', '');
+  await page.mouse.wheel(0, 700);
+  await expect(bar).toHaveCSS('opacity', '0');
+  await page.mouse.wheel(0, -200);
+  await expect(bar).toHaveCSS('opacity', '1');
 });
 test('header search shows live database results, supports the keyboard and opens the filtered catalog', async ({ page }) => {
   await page.goto('/');

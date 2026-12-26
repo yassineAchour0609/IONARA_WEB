@@ -1,0 +1,122 @@
+/* Header of wide screens: the search row and the navigation row share one grid, and a light runs
+   under the categories (components/NavBar.tsx). Phones keep the header of mobile.css. */
+
+/* ---------- Search and actions ---------- */
+.header-search-go, .action-label { display: none; }
+
+@media (min-width: 768px) {
+  .header-search-wrap { max-width: 980px; margin-inline: 0; }
+  .header-search input[type="search"] { height: 48px; padding-inline: 20px 56px; }
+  .header-search:has(.header-search-clear) input[type="search"] { padding-inline-end: 124px; }
+  .header-search-icon { display: none; }
+  .header-search-go { position: absolute; inset-inline-end: 5px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgb(255 255 255 / 0.09); color: var(--text); transition: background-color 150ms; }
+  .header-search-go:hover { background: rgb(255 255 255 / 0.18); }
+  .header-search-go[data-ready] { background: var(--grad-action); color: #fff; }
+  .header-search-clear { inset-inline-end: 49px; }
+  .header-search-spin { inset-inline-end: 88px; }
+
+  /* Account, orders and cart: one family of buttons, the cart stands out. */
+  .header-actions { gap: 6px; }
+  .account-button, .header-actions .icon-button { height: 44px; border: 1px solid transparent; border-radius: var(--r-pill); font: 500 0.9375rem var(--font-head); transition: background-color 150ms, border-color 150ms; }
+  .account-button { padding-inline: 14px; }
+  .header-actions .icon-button { width: 44px; }
+  .account-button:hover, .header-actions .icon-button:hover { border-color: transparent; background: rgb(255 255 255 / 0.09); }
+  .header-actions [aria-current="page"] { background: rgb(255 255 255 / 0.09); }
+  .header-actions .cart-button { border-color: var(--line-strong); background: rgb(255 255 255 / 0.05); }
+  .header-actions .cart-button:hover { border-color: rgb(255 255 255 / 0.3); background: rgb(255 255 255 / 0.1); }
+  .header-actions .cart-button[data-full] { border-color: rgb(168 85 247 / 0.6); background: rgb(168 85 247 / 0.16); }
+  .header-actions .cart-button[data-full]:hover { background: rgb(168 85 247 / 0.28); }
+}
+
+@media (min-width: 1280px) {
+  .header-actions .orders-button, .header-actions .cart-button { display: inline-flex; align-items: center; gap: 9px; width: auto; padding-inline: 14px; }
+  .header-actions .cart-button { gap: 13px; padding-inline-end: 18px; }
+  .action-label { display: block; font: inherit; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cart-button .action-label { font-weight: 600; }
+  .header-actions .cart-count { top: 1px; inset-inline: 24px auto; }
+}
+
+/* ---------- Navigation row ---------- */
+@media (min-width: 1024px) {
+  :root { --header-offset: 138px; --nav-lead: 164px; --nav-row: 53px; }
+  .header-row { gap: 20px; }
+  .site-header .brand { width: var(--nav-lead); }
+  .brand img { height: 46px; }
+
+  .nav-bar { border-top: 1px solid var(--line); }
+  .nav-row { display: flex; align-items: center; gap: 20px; height: calc(var(--nav-row) - 1px); }
+  .nav-row a { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px; font: 500 0.9375rem var(--font-head); white-space: nowrap; transition: color 150ms; }
+
+  .nav-mega-item { display: flex; flex: none; align-items: center; justify-content: space-between; width: var(--nav-lead); border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: rgb(255 255 255 / 0.07); transition: background-color 150ms, border-color 150ms; }
+  .nav-mega-item > a { flex: 1; height: 36px; padding-inline-start: 14px; font-weight: 600; }
+  .nav-mega-item:hover, .nav-mega-item[data-open] { border-color: rgb(255 255 255 / 0.34); background: rgb(255 255 255 / 0.13); }
+  .nav-mega-toggle { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-inline-end: 2px; border-radius: 50%; color: var(--text-2); }
+  .nav-mega-toggle:hover { background: rgb(255 255 255 / 0.12); color: var(--text); }
+  .nav-mega-toggle svg { transition: transform 200ms var(--ease); }
+  .nav-mega-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+  .nav-categories { position: relative; display: flex; align-items: center; gap: 2px; }
+  .nav-categories a { padding-inline: 14px; border-radius: var(--r-pill); color: var(--text-2); }
+  .nav-categories a svg { color: var(--hue); }
+  .nav-categories a:is(:hover, :focus-visible, [aria-current]) { color: #fff; }
+  /* One gradient as wide as the list, seen through a window that moves from link to link. */
+  .nav-light {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgb(91 110 255 / 0.42), rgb(168 85 247 / 0.42), rgb(255 94 196 / 0.38));
+    clip-path: inset(0 var(--right, 0) 0 var(--left, 0) round 19px); transition: opacity 200ms;
+  }
+  [dir="rtl"] .nav-light { background: linear-gradient(270deg, rgb(91 110 255 / 0.42), rgb(168 85 247 / 0.42), rgb(255 94 196 / 0.38)); }
+  .nav-light[data-on] { opacity: 1; transition: opacity 200ms, clip-path 340ms var(--ease); }
+  /* The star of the logo marks the current page, on the bright line under the header. */
+  .nav-row a[aria-current]::after {
+    content: ""; position: absolute; z-index: 1; bottom: -15px; inset-inline-start: calc(50% - 8px); width: 16px; height: 16px; background: linear-gradient(120deg, #c9b8ff, #ff8fd6);
+    clip-path: path("M8 0C8 5.5 10.5 8 16 8C10.5 8 8 10.5 8 16C8 10.5 5.5 8 0 8C5.5 8 8 5.5 8 0Z"); animation: tab-star 480ms var(--ease);
+  }
+
+  .nav-row > .nav-deal { margin-inline-start: auto; padding-inline: 14px; border-radius: var(--r-pill); background: rgb(255 94 196 / 0.12); color: #ff9ad8; font-weight: 600; transition: background-color 150ms, color 150ms; }
+  .nav-row > .nav-deal:hover { background: rgb(255 94 196 / 0.22); color: #ffc2e7; }
+
+  /* ---------- Catalogue menu: whole on a laptop screen, without scrolling ---------- */
+  .mega-panel { max-width: 1560px; max-height: calc(100dvh - 190px); margin-block: 10px 0; margin-inline: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter))) auto; overflow-y: auto; border-radius: var(--r-xl); background: #10101b; }
+  html.scrolled .mega-panel { max-height: calc(100dvh - 150px); }
+  .mega-panel .mega-group-title > svg { color: var(--hue); }
+  .mega-panel .mega-group ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; padding-inline-start: 25px; }
+  .mega-panel .mega-group li a { min-height: 32px; padding: 4px 11px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.06); }
+  .mega-panel .mega-group li a:hover { background: rgb(255 255 255 / 0.14); }
+  .mega-panel .mega-dot { margin-inline: 0; }
+  .mega-panel .mega-card { grid-template-columns: 52px minmax(0, 1fr); align-content: center; column-gap: 12px; padding: 6px; border-radius: var(--r); transition: background-color 150ms; }
+  .mega-panel .mega-card:hover { background: rgb(255 255 255 / 0.08); }
+  .mega-panel .mega-card-media { grid-row: span 2; margin: 0; border-radius: var(--r-sm); }
+  .mega-panel .mega-card strong { align-self: end; font-size: 0.875rem; }
+
+  /* ---------- Reading on: the navigation row folds away, and comes back with the first scroll up ---------- */
+  /* The background is a layer of its own, so folding moves nothing in the page. */
+  .site-header { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .site-header::before { content: ""; position: absolute; z-index: -1; inset: 0; background: rgb(8 8 15 / 0.8); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); transition: transform 260ms var(--ease), background-color 200ms, box-shadow 200ms; }
+  .site-header::after { transition: transform 260ms var(--ease); }
+  html.scrolled .site-header { box-shadow: none; }
+  /* Dark enough to read the bar even where the browser does not blur what is behind. */
+  html.scrolled .site-header::before { background: rgb(8 8 15 / 0.97); box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
+  .nav-bar { transition: transform 260ms var(--ease), opacity 160ms; }
+  .scrolling-down .site-header:not(:has(.nav-mega-item[data-open], .nav-bar :focus-visible)) {
+    pointer-events: none;
+    & > :not(.nav-bar, .mega-shell) { pointer-events: auto; }
+    &::before, &::after { transform: translateY(calc(-1 * var(--nav-row))); }
+    & > .nav-bar { opacity: 0; transform: translateY(-14px); }
+  }
+}
+/* Room for six categories in French, the longest language. */
+@media (min-width: 1360px) and (max-width: 1439px) { .nav-categories a { padding-inline: 11px; } }
+@media (min-width: 1024px) and (max-width: 1359px) { .nav-categories a svg { display: none; } }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root { --nav-lead: 146px; }
+  .nav-row, .header-row { gap: 12px; }
+  .nav-categories { gap: 0; }
+  .nav-categories a { padding-inline: 10px; font-size: 0.875rem; }
+  .mega-panel .mega-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) and (max-width: 1119px) {
+  .nav-categories a { padding-inline: 8px; }
+  .nav-row > .nav-deal { padding-inline: 12px; }
+  .nav-deal svg { display: none; }
+}

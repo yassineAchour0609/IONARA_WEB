@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingCart, Menu, X, Globe2, MessageCircle, Instagram, ChevronDown, Package, PackageSearch, UserRound, Zap, ShieldCheck, Headset } from 'lucide-react';
+import { ShoppingCart, Menu, X, Globe2, LayoutDashboard, MessageCircle, Instagram, ChevronDown, Package, PackageSearch, UserRound, Zap, ShieldCheck, Headset } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useShop } from '@/context/ShopContext';
 import type { Locale, MessageKey } from '@/i18n';
@@ -10,6 +10,7 @@ import ShopDialogs from './ShopDialogs';
 import { ScrollState } from './Motion';
 import CatalogMegaMenu, { useMegaMenuData } from './CatalogMegaMenu';
 import HeaderSearch from './HeaderSearch';
+import NavBar from './NavBar';
 import TabBar from './TabBar';
 import { isLastTap } from './PageTransition';
 import { paymentLogo } from '@/lib/paymentLogos';
@@ -37,6 +38,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
   const waBase = s.config.whatsapp ? 'https://wa.me/' + s.config.whatsapp : 'https://wa.me/21627031500';
   const instagram = s.config.instagram || 'https://www.instagram.com/ionara_shop/';
   const cartCount = s.cart.reduce((a, b) => a + b.quantity, 0);
+  const cartAmount = cartCount > 0 && !s.missingPrice ? s.formatPrice(s.total) : '';
   const { categories } = useMegaMenuData();
   const { open: megaOpen, setOpen: setMegaOpen, trigger: megaTrigger, panel: megaPanel, enter: megaEnter, leave: megaLeave, triggerKey: megaTriggerKey, panelKey: megaPanelKey } = useMegaMenu(path);
   const [mobileCatalog, setMobileCatalog] = useState(false);
@@ -58,6 +60,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
             <li><Headset size={14} aria-hidden="true" />{s.t('trustSupport')}</li>
           </ul>
           <div className="utility-actions">
+            {isAdmin && <Link href="/admin" className="utility-link" aria-current={path === '/admin' ? 'page' : undefined}><LayoutDashboard size={15} aria-hidden="true" />{s.t('adminNav')}</Link>}
             <button type="button" className="utility-link" onClick={() => s.setModal('track')}><PackageSearch size={15} aria-hidden="true" />{s.t('trackOrderNav')}</button>
             <LocaleControls />
           </div>
@@ -70,23 +73,12 @@ export default function ShopShell({ children }: { children: ReactNode }) {
         <HeaderSearch />
         <div className="header-actions">
           <button type="button" className="account-button" onClick={() => s.user ? s.setModal('account') : s.openAuth()}><UserRound size={19} aria-hidden="true" /><span className="account-label">{s.user ? s.t('account') : s.t('login')}</span></button>
-          {s.user && <Link href="/mes-commandes" className="icon-button orders-button" aria-label={s.t('myOrdersNav')} title={s.t('myOrdersNav')} aria-current={path.startsWith('/mes-commandes') ? 'page' : undefined}><Package size={20} /></Link>}
-          <Link href="/panier" className="cart-button icon-button" aria-label={s.t('cart')} title={s.t('cart')} aria-current={path === '/panier' ? 'page' : undefined}><ShoppingCart size={21} />{cartCount > 0 && <span key={cartCount} className="cart-count" aria-hidden="true">{cartCount}</span>}</Link>
+          {s.user && <Link href="/mes-commandes" className="icon-button orders-button" aria-label={s.t('myOrdersNav')} title={s.t('myOrdersNav')} aria-current={path.startsWith('/mes-commandes') ? 'page' : undefined}><Package size={20} aria-hidden="true" /><strong className="action-label">{s.t('tabOrders')}</strong></Link>}
+          <Link href="/panier" className="cart-button icon-button" data-full={cartCount > 0 ? '' : undefined} aria-label={cartCount > 0 ? s.t('cart') + ' (' + cartCount + ')' + (cartAmount && ', ' + cartAmount) : s.t('cart')} title={s.t('cart')} aria-current={path === '/panier' ? 'page' : undefined}><ShoppingCart size={21} aria-hidden="true" />{cartCount > 0 && <span key={cartCount} className="cart-count" aria-hidden="true">{cartCount}</span>}<strong className="action-label">{cartAmount || s.t('cart')}</strong></Link>
         </div>
       </div>
 
-      <nav className="nav-bar" aria-label={s.t('mainNav')}>
-        <div className="container nav-row">
-          <span className="nav-mega-item" data-open={megaOpen ? '' : undefined} ref={megaTrigger} onPointerEnter={megaEnter} onPointerLeave={megaLeave} onKeyDown={megaTriggerKey}>
-            <Link href="/catalogue" aria-current={path === '/catalogue' ? 'page' : undefined}>{s.t('catalogue')}</Link>
-            <button type="button" className="nav-mega-toggle" aria-expanded={megaOpen} aria-controls="catalog-mega" aria-label={s.t('megaToggle')} onClick={() => setMegaOpen(!megaOpen)}><ChevronDown size={16} /></button>
-          </span>
-          {categories.map(({ key }) => <Link key={key} href={'/catalogue?category=' + key}>{s.t(key)}</Link>)}
-          <span className="nav-spacer" />
-          <Link href="/#packs" className="nav-deal">{s.t('megaDealsTitle')}</Link>
-          {isAdmin && <Link href="/admin" aria-current={path === '/admin' ? 'page' : undefined}>{s.t('adminNav')}</Link>}
-        </div>
-      </nav>
+      <NavBar menuOpen={megaOpen} setMenuOpen={setMegaOpen} menuTrigger={megaTrigger} onMenuEnter={megaEnter} onMenuLeave={megaLeave} onMenuKey={megaTriggerKey} />
 
       <div className="mega-shell" ref={megaPanel} data-open={megaOpen ? '' : undefined} inert={!megaOpen} onKeyDown={megaPanelKey}>
         <CatalogMegaMenu id="catalog-mega" onNavigate={() => setMegaOpen(false)} onPointerEnter={megaEnter} onPointerLeave={megaLeave} />
