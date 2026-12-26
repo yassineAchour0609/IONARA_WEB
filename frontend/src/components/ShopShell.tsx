@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShoppingCart, Menu, X, Globe2, LayoutDashboard, MessageCircle, Instagram, ChevronDown, Package, PackageSearch, UserRound, Zap, ShieldCheck, Headset } from 'lucide-react';
+import { ShoppingCart, Menu, X, Globe2, MessageCircle, Instagram, ChevronDown, Package, PackageSearch, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useShop } from '@/context/ShopContext';
 import type { Locale, MessageKey } from '@/i18n';
@@ -10,7 +10,7 @@ import ShopDialogs from './ShopDialogs';
 import { ScrollState } from './Motion';
 import CatalogMegaMenu, { useMegaMenuData } from './CatalogMegaMenu';
 import HeaderSearch from './HeaderSearch';
-import NavBar from './NavBar';
+import { NavCatalog, NavCells, NavNotch } from './NavBar';
 import TabBar from './TabBar';
 import { isLastTap } from './PageTransition';
 import { paymentLogo } from '@/lib/paymentLogos';
@@ -28,6 +28,19 @@ function LocaleControls() {
       <select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}>{s.onlinePayment.currencies.map(c => <option key={c}>{c}</option>)}</select>
     </label>}
   </div>;
+}
+
+/** Language (and currency, when there is a choice) in the header of wide screens: an icon over the native list. */
+function CompactLocale() {
+  const s = useShop();
+  return <>
+    <label className="nav-locale" title={s.t('language')}><Globe2 size={20} aria-hidden="true" />
+      <select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
+    </label>
+    {s.onlinePayment.currencies.length > 1 && <label className="nav-locale" title={s.t('currency')}><b aria-hidden="true">{s.currency}</b>
+      <select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}>{s.onlinePayment.currencies.map(c => <option key={c}>{c}</option>)}</select>
+    </label>}
+  </>;
 }
 
 export default function ShopShell({ children }: { children: ReactNode }) {
@@ -52,33 +65,27 @@ export default function ShopShell({ children }: { children: ReactNode }) {
     <ScrollState />
     <a className="skip-link" href="#main">{s.t('skip')}</a>
     <header className="site-header">
-      <div className="utility-bar">
-        <div className="container utility-row">
-          <ul className="utility-trust">
-            <li><Zap size={14} aria-hidden="true" />{s.t('trustFast')}</li>
-            <li><ShieldCheck size={14} aria-hidden="true" />{s.t('trustLocal')}</li>
-            <li><Headset size={14} aria-hidden="true" />{s.t('trustSupport')}</li>
-          </ul>
-          <div className="utility-actions">
-            {isAdmin && <Link href="/admin" className="utility-link" aria-current={path === '/admin' ? 'page' : undefined}><LayoutDashboard size={15} aria-hidden="true" />{s.t('adminNav')}</Link>}
-            <button type="button" className="utility-link" onClick={() => s.setModal('track')}><PackageSearch size={15} aria-hidden="true" />{s.t('trackOrderNav')}</button>
-            <LocaleControls />
+      <NavNotch />
+      <nav className="container header-row" aria-label={s.t('mainNav')}>
+        <div className="nav-side nav-start">
+          <button type="button" className="mobile-menu icon-button" aria-label={s.t('menu')} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)}>{open ? <X size={22} /> : <Menu size={22} />}</button>
+          <HeaderSearch />
+          <NavCatalog open={megaOpen} setOpen={setMegaOpen} trigger={megaTrigger} onEnter={megaEnter} onLeave={megaLeave} onKey={megaTriggerKey} />
+          <NavCells side="start" />
+        </div>
+        <Link href="/" className="brand" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="111" height="46" /></Link>
+        <div className="nav-side nav-end">
+          <NavCells side="end" />
+          <div className="header-actions">
+            <CompactLocale />
+            {s.user
+              ? <Link href="/mes-commandes" className="icon-button orders-button" aria-label={s.t('myOrdersNav')} title={s.t('myOrdersNav')} aria-current={path.startsWith('/mes-commandes') ? 'page' : undefined}><Package size={21} aria-hidden="true" /></Link>
+              : <button type="button" className="icon-button orders-button" aria-label={s.t('trackOrderNav')} title={s.t('trackOrderNav')} onClick={() => s.setModal('track')}><PackageSearch size={21} aria-hidden="true" /></button>}
+            <button type="button" className="icon-button account-button" aria-label={s.t(s.user ? 'account' : 'login')} title={s.t(s.user ? 'account' : 'login')} onClick={() => s.user ? s.setModal('account') : s.openAuth()}><UserRound size={21} aria-hidden="true" /></button>
+            <Link href="/panier" className="cart-button icon-button" aria-label={cartCount > 0 ? s.t('cart') + ' (' + cartCount + ')' + (cartAmount && ', ' + cartAmount) : s.t('cart')} title={s.t('cart')} aria-current={path === '/panier' ? 'page' : undefined}><ShoppingCart size={20} aria-hidden="true" />{cartCount > 0 && <span key={cartCount} className="cart-count" aria-hidden="true">{cartCount}</span>}<strong className="cart-amount">{cartAmount || s.t('cart')}</strong></Link>
           </div>
         </div>
-      </div>
-
-      <div className="container header-row">
-        <button type="button" className="mobile-menu icon-button" aria-label={s.t('menu')} aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)}>{open ? <X size={22} /> : <Menu size={22} />}</button>
-        <Link href="/" className="brand" aria-label="IONARA"><img src="/assets/logo/ionara-mark.svg" alt="IONARA" width="111" height="46" /></Link>
-        <HeaderSearch />
-        <div className="header-actions">
-          <button type="button" className="account-button" onClick={() => s.user ? s.setModal('account') : s.openAuth()}><UserRound size={19} aria-hidden="true" /><span className="account-label">{s.user ? s.t('account') : s.t('login')}</span></button>
-          {s.user && <Link href="/mes-commandes" className="icon-button orders-button" aria-label={s.t('myOrdersNav')} title={s.t('myOrdersNav')} aria-current={path.startsWith('/mes-commandes') ? 'page' : undefined}><Package size={20} aria-hidden="true" /><strong className="action-label">{s.t('tabOrders')}</strong></Link>}
-          <Link href="/panier" className="cart-button icon-button" data-full={cartCount > 0 ? '' : undefined} aria-label={cartCount > 0 ? s.t('cart') + ' (' + cartCount + ')' + (cartAmount && ', ' + cartAmount) : s.t('cart')} title={s.t('cart')} aria-current={path === '/panier' ? 'page' : undefined}><ShoppingCart size={21} aria-hidden="true" />{cartCount > 0 && <span key={cartCount} className="cart-count" aria-hidden="true">{cartCount}</span>}<strong className="action-label">{cartAmount || s.t('cart')}</strong></Link>
-        </div>
-      </div>
-
-      <NavBar menuOpen={megaOpen} setMenuOpen={setMegaOpen} menuTrigger={megaTrigger} onMenuEnter={megaEnter} onMenuLeave={megaLeave} onMenuKey={megaTriggerKey} />
+      </nav>
 
       <div className="mega-shell" ref={megaPanel} data-open={megaOpen ? '' : undefined} inert={!megaOpen} onKeyDown={megaPanelKey}>
         <CatalogMegaMenu id="catalog-mega" onNavigate={() => setMegaOpen(false)} onPointerEnter={megaEnter} onPointerLeave={megaLeave} />

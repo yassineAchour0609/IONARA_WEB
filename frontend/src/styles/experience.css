@@ -47,15 +47,12 @@ h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.
 }
 .site-header::after { content: ""; position: absolute; inset-inline: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, rgb(91 92 246 / 0.7), rgb(255 94 196 / 0.7), transparent); opacity: 0.55; pointer-events: none; }
 html.scrolled .site-header { box-shadow: 0 10px 40px rgb(0 0 0 / 0.5); }
-.utility-bar { background: rgb(255 255 255 / 0.02); border-bottom-color: var(--line); }
 .header-row { height: 72px; gap: 28px; }
 .brand img { height: 40px; }
 .header-search-wrap { max-width: 760px; }
 .header-search input[type="search"] { height: 46px; border-radius: var(--r-pill); background: rgb(255 255 255 / 0.05); border-color: var(--line-strong); }
 .header-search input[type="search"]:focus { background: rgb(255 255 255 / 0.07); border-color: var(--violet); box-shadow: 0 0 0 4px rgb(168 85 247 / 0.2), 0 0 32px rgb(168 85 247 / 0.25); }
 .header-search-icon { inset-inline-start: 16px; }
-.account-button { border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding-inline: 16px; }
-.account-button:hover { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.3); }
 .cart-count { background: var(--grad-action); box-shadow: 0 0 12px rgb(255 94 196 / 0.6); }
 
 /* ---------- Glass surfaces with a gradient edge ---------- */

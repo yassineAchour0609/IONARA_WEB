@@ -150,7 +150,6 @@ export default function HeaderSearch() {
       />
       {loading && <Loader2 size={16} className="header-search-spin" aria-hidden="true" />}
       {(query || expanded) && <button type="button" className="header-search-clear" aria-label={s.t('searchClear')} onClick={clear}><X size={16} /></button>}
-      <button type="submit" className="header-search-go" aria-label={s.t('searchOpen')} data-ready={trimmed ? '' : undefined}><Search size={18} aria-hidden="true" /></button>
       <div className="search-results" hidden={!visible}>
         <p className="mega-label">{s.t('searchProducts')}</p>
         <ul id={listId} role="listbox" aria-label={s.t('searchProducts')} className={fresh ? '' : 'is-stale'}>
