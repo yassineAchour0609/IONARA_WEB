@@ -253,7 +253,7 @@ export function ProductPage({ slug }: { slug: string }) {
 
     {related.length > 0 && <section className="container section shelf">
       <div className="section-heading"><h2>{s.t('relatedTitle')}</h2><Link className="text-link" href={'/catalogue?category=' + product.category}>{s.t('seeAll')}<ChevronRight size={16} className="flip-rtl" aria-hidden="true" /></Link></div>
-      <div className="product-grid">{related.map(p => <ProductCard key={p.slug} product={p} />)}</div>
+      <div className="product-grid related-grid">{related.map(p => <ProductCard key={p.slug} product={p} />)}</div>
     </section>}
 
     {canBuy && <div className="mobile-buy-bar">

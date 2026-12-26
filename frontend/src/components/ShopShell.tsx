@@ -10,6 +10,8 @@ import ShopDialogs from './ShopDialogs';
 import { ScrollState } from './Motion';
 import CatalogMegaMenu, { useMegaMenuData } from './CatalogMegaMenu';
 import HeaderSearch from './HeaderSearch';
+import TabBar from './TabBar';
+import { isLastTap } from './PageTransition';
 import { paymentLogo } from '@/lib/paymentLogos';
 
 const infoLinks: [string, MessageKey][] = [['/services', 'services'], ['/a-propos', 'about'], ['/contact', 'contact']];
@@ -101,6 +103,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
             {mobileCatalog && <CatalogMegaMenu id="catalog-mega-mobile" variant="mobile" onNavigate={() => { setOpen(false); setMobileCatalog(false); }} />}
           </div>
           <Link href="/#packs" onClick={closeMobile}>{s.t('megaDealsTitle')}</Link>
+          <button type="button" onClick={() => { setOpen(false); if (s.user) s.setModal('account'); else s.openAuth(); }}>{s.user ? s.t('account') : s.t('login')}</button>
           {s.user && <Link href="/mes-commandes" onClick={closeMobile}>{s.t('myOrdersNav')}</Link>}
           <button type="button" onClick={() => { setOpen(false); s.setModal('track'); }}>{s.t('trackOrderNav')}</button>
           {infoLinks.map(([href, key]) => <Link key={href} href={href} onClick={closeMobile}>{s.t(key)}</Link>)}
@@ -182,6 +185,7 @@ export default function ShopShell({ children }: { children: ReactNode }) {
       </div>}
       <button type="button" className="support-fab" aria-expanded={supportOpen} aria-controls="support-popover" aria-label={s.t('liveSupport')} onClick={() => setSupportOpen(!supportOpen)}>{supportOpen ? <X size={22} /> : <MessageCircle size={22} />}</button>
     </aside>
+    <TabBar />
     <ShopDialogs />
     {s.toast && <div key={s.toast} className="toast" role="status">{s.toast}</div>}
   </>;
@@ -198,7 +202,12 @@ function useMegaMenu(path: string) {
   const timer = useRef<number | undefined>(undefined);
   const setOpen = (value: boolean) => { window.clearTimeout(timer.current); setOpenState(value); };
   const later = (value: boolean, ms: number) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpenState(value), ms); };
-  const enter = (e: ReactPointerEvent) => { if (e.pointerType === 'mouse') later(true, open ? 0 : 110); };
+  const enter = (e: ReactPointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    // The page transition lifted off a pointer that has not moved since its click: not an intent to open the menu.
+    if (!open && isLastTap(e.clientX, e.clientY)) return;
+    later(true, open ? 0 : 110);
+  };
   const leave = (e: ReactPointerEvent) => { if (e.pointerType === 'mouse') later(false, 220); };
   const links = () => Array.from(panel.current?.querySelectorAll<HTMLElement>('a[href]') || []);
   const toggle = () => trigger.current?.querySelector<HTMLElement>('.nav-mega-toggle');

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { usePageRouter } from './PageTransition';
 import { Search, X, ArrowRight, Loader2 } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
 import type { MessageKey } from '@/i18n';
@@ -39,7 +40,7 @@ function highlight(text: string, query: string): ReactNode {
 // the field over the header.
 export default function HeaderSearch() {
   const s = useShop();
-  const router = useRouter();
+  const router = usePageRouter();
   const path = usePathname();
   const id = useId();
   const listId = id + '-results';

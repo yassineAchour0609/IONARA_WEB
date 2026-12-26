@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePageRouter } from './PageTransition';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Gift, Info, LockKeyhole, Mail, Minus, PackageSearch, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, MessageCircle, Instagram, UserRound } from 'lucide-react';
 import { useShop } from '@/context/ShopContext';
@@ -116,7 +116,7 @@ function CheckoutFrame({ step, children }: { step: 1 | 2 | 3; children: ReactNod
 
 export function CartPage() {
   const s = useShop();
-  const router = useRouter();
+  const router = usePageRouter();
   const count = s.lines.reduce((n, l) => n + l.quantity, 0);
   if (!s.ready) return <CheckoutFrame step={1}><div className="co-loading" aria-busy="true" /></CheckoutFrame>;
   if (!s.lines.length) return <CheckoutFrame step={1}><EmptyCart /></CheckoutFrame>;
@@ -167,6 +167,10 @@ export function CartPage() {
         <TrustList />
       </aside>
     </div>
+    <div className="mobile-buy-bar">
+      <div><span className="mobile-buy-title">{s.t('total')}</span><span className="mobile-buy-price"><strong className="pdp-price">{s.formatPrice(s.total)}</strong></span></div>
+      <button type="button" className="button primary" disabled={s.missingPrice} onClick={() => s.user ? router.push('/paiement') : s.openAuth()}>{s.user ? s.t('goToPayment') : s.t('login')}</button>
+    </div>
   </CheckoutFrame>;
 }
 
@@ -197,7 +201,7 @@ function SummaryLine({ line }: { line: ReturnType<typeof useShop>['lines'][numbe
 
 export function CheckoutPage() {
   const s = useShop();
-  const router = useRouter();
+  const router = usePageRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [receipt, setReceipt] = useState<File | null>(null);
