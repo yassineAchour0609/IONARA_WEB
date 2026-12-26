@@ -34,4 +34,10 @@ async function allRatings() {
   return rows.map(r => ({ productSlug: r.product_slug, rating: Number(r.rating) }));
 }
 
-module.exports = { create, listForProduct, allRatings };
+// Among the given products, those this account has already reviewed.
+async function reviewedSlugs(userId, slugs) {
+  const { rows } = await db.query('SELECT product_slug FROM reviews WHERE user_id = $1 AND product_slug = ANY($2::text[])', [userId, slugs]);
+  return rows.map(r => r.product_slug);
+}
+
+module.exports = { create, reviewedSlugs, listForProduct, allRatings };
