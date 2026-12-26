@@ -677,6 +677,7 @@ type ShopSettings = {
   turnstileSiteKey: string; turnstileSiteKeyFromEnv: boolean; turnstileSecretKeySet: boolean; turnstileSecretKeyFromEnv: boolean; turnstileEnabled: boolean;
   smtpHost: string; smtpPort: string; smtpUser: string; smtpFrom: string; smtpPassSet: boolean; smtpHostFromEnv: boolean; emailEnabled: boolean;
   warrantyDays: string; effectiveWarrantyDays: number;
+  effectiveReviewRequestDays: string;
 };
 
 function SettingsTab() {
@@ -871,10 +872,11 @@ function EmailSettings({ info, save }: SettingsCardProps) {
   const [user, setUser] = useState(info.smtpUser);
   const [pass, setPass] = useState('');
   const [from, setFrom] = useState(info.smtpFrom);
+  const [reviewDays, setReviewDays] = useState(info.effectiveReviewRequestDays);
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true);
-    await save({ smtpHost: host.trim(), smtpPort: port.trim(), smtpUser: user.trim(), smtpFrom: from.trim(), ...(pass ? { smtpPass: pass } : {}) });
+    await save({ smtpHost: host.trim(), smtpPort: port.trim(), smtpUser: user.trim(), smtpFrom: from.trim(), reviewRequestDays: reviewDays, ...(pass ? { smtpPass: pass } : {}) });
     setBusy(false);
   }
   async function test() {
@@ -899,6 +901,13 @@ function EmailSettings({ info, save }: SettingsCardProps) {
     <label><span>{s.t('admSmtpPass')}</span><input dir="ltr" type="password" autoComplete="off" value={pass} placeholder={info.smtpPassSet ? '••••••••' : ''} onChange={e => setPass(e.target.value)} /></label>
     {info.smtpPassSet && <p className="muted">{s.t('admSecretSet')}</p>}
     <label><span>{s.t('admSmtpFrom')}</span><input dir="ltr" value={from} placeholder="IONARA <ionarashop@gmail.com>" onChange={e => setFrom(e.target.value)} /></label>
+    <label><span>{s.t('admReviewRequest')}</span><select value={reviewDays} onChange={e => setReviewDays(e.target.value)}>
+      <option value="0">{s.t('admReviewRequestOff')}</option>
+      <option value="1">{s.t('admReviewRequest1')}</option>
+      <option value="3">{s.t('admReviewRequest3')}</option>
+      <option value="7">{s.t('admReviewRequest7')}</option>
+    </select></label>
+    <p className="muted">{s.t('admReviewRequestHint')}</p>
     <div className="button-row">
       <button className="button primary" disabled={busy}><CheckCircle2 size={17} />{s.t('admSave')}</button>
       {info.emailEnabled && <button type="button" className="button secondary" disabled={busy} onClick={test}>{s.t('admEmailTest')}</button>}

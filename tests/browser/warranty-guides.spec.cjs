@@ -5,7 +5,7 @@ test('a delivered account shows its warranty and its guide, and a Robux order sh
     expect(res.ok(), path + ' ' + res.status()).toBeTruthy();
     return res.json();
   };
-  // The admin account may already exist: the other browser tests share this database.
+  // The browser tests share one database and shop.spec.cjs registers this admin: this file is named to run after it.
   const admin = { username: 'Shop Admin', email: 'admin@example.com', password: 'browser-password-123' };
   const signIn = await page.request.post('/api/auth/login', { data: admin, headers: { Origin: 'http://127.0.0.1:3100' } });
   if (!signIn.ok()) await send('post', '/auth/register', admin);

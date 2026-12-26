@@ -79,4 +79,27 @@ function deliveredEmail({ locale, username, link, orderNumber }) {
   return { subject: t.subject, text, html };
 }
 
-module.exports = { enabled, send, resetEmail, deliveredEmail, setTestTransport };
+const REVIEW_TEXT = {
+  fr: { subject: 'Votre avis sur votre commande IONARA', hello: 'Bonjour', body: 'Votre commande a été livrée. Êtes-vous satisfait ? Votre avis, bon ou mauvais, aide les autres joueurs à choisir. Une minute suffit : connectez-vous, choisissez une note et écrivez quelques mots.', button: 'Donner mon avis', ref: 'Référence', once: 'Nous n’envoyons ce message qu’une seule fois par commande. Un problème avec votre commande ? Écrivez-nous, nous vous aiderons.' },
+  en: { subject: 'Your review of your IONARA order', hello: 'Hello', body: 'Your order has been delivered. Are you happy with it? Your review, good or bad, helps other players choose. It takes a minute: sign in, pick a rating and write a few words.', button: 'Write a review', ref: 'Reference', once: 'We send this message only once per order. A problem with your order? Write to us and we will help.' },
+  ar: { subject: 'رأيك في طلبك من IONARA', hello: 'مرحبًا', body: 'تم تسليم طلبك. هل أنت راضٍ عنه؟ رأيك، سواء كان إيجابيًا أو سلبيًا، يساعد اللاعبين الآخرين على الاختيار. دقيقة واحدة تكفي: سجّل الدخول، اختر تقييمًا واكتب بضع كلمات.', button: 'أضف رأيك', ref: 'المرجع', once: 'نرسل هذه الرسالة مرة واحدة فقط لكل طلب. هل لديك مشكلة في طلبك؟ راسلنا وسنساعدك.' },
+};
+
+// Asks for a review after the delivery, with one link per product of the order: products = [{ title, link }].
+function reviewRequestEmail({ locale, username, orderNumber, products }) {
+  const t = REVIEW_TEXT[locale] || REVIEW_TEXT.fr;
+  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  const text = `${t.hello} ${username},\n\n${t.body}\n\n${products.map(p => `${p.title}\n${p.link}`).join('\n\n')}\n\n${t.ref}: ${orderNumber}\n\n${t.once}\n\nIONARA Tunisia`;
+  const html = `<!doctype html><html dir="${dir}"><body style="margin:0;background:#07080f;font-family:Segoe UI,Tahoma,Arial,sans-serif;color:#f6f4fb">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#10131d;border:1px solid #2a2d3d;border-radius:18px;padding:32px" dir="${dir}">
+<tr><td style="font-size:22px;font-weight:800;letter-spacing:-.5px;padding-bottom:20px">IONARA<span style="color:#dca2f2">.</span></td></tr>
+<tr><td style="font-size:16px;font-weight:700;padding-bottom:10px">${escape(t.hello)} ${escape(username)},</td></tr>
+<tr><td style="font-size:14px;line-height:1.7;color:#c3c5d3;padding-bottom:20px">${escape(t.body)}</td></tr>
+${products.map(p => `<tr><td style="border-top:1px solid #2a2d3d;padding:18px 0"><div style="font-size:15px;font-weight:700;padding-bottom:12px">${escape(p.title)}</div><a href="${escape(p.link)}" style="display:inline-block;background:#d39cf3;color:#1d0d2a;font-weight:700;font-size:14px;text-decoration:none;padding:13px 22px;border-radius:10px">${escape(t.button)}</a></td></tr>`).join('\n')}
+<tr><td style="font-size:12px;line-height:1.6;color:#8a8fa3;border-top:1px solid #2a2d3d;padding-top:16px">${escape(t.ref)}: <span dir="ltr">${escape(orderNumber)}</span><br>${escape(t.once)}</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: t.subject, text, html };
+}
+
+module.exports = { enabled, send, resetEmail, deliveredEmail, reviewRequestEmail, setTestTransport };

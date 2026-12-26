@@ -25,6 +25,8 @@ const KEYS = {
   smtpFrom: { key: 'smtp_from', env: 'SMTP_FROM' },
   // Warranty of the accounts sold, in days, for products without their own length (0 = none).
   warrantyDays: { key: 'warranty_days', env: 'WARRANTY_DAYS' },
+  // Days between the delivery and the review request e-mail (0: off), see lib/reviewRequests.js.
+  reviewRequestDays: { key: 'review_request_days', env: 'REVIEW_REQUEST_DAYS' },
 };
 const DEFAULT_WARRANTY_DAYS = 30;
 let cache = null;
@@ -88,6 +90,7 @@ async function describe() {
   result.turnstileEnabled = Boolean(await get('turnstileSiteKey') && await get('turnstileSecretKey'));
   result.emailEnabled = Boolean(await get('smtpHost') && await get('smtpFrom'));
   result.effectiveWarrantyDays = await warrantyDays();
+  result.effectiveReviewRequestDays = String(await require('./reviewRequests').delayDays());
   return result;
 }
 

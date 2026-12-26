@@ -7,6 +7,7 @@ const User = require('../models/User');
 const catalog = require('../lib/catalog');
 const settings = require('../lib/settings');
 const mailer = require('../lib/mailer');
+const { DELAY_CHOICES } = require('../lib/reviewRequests');
 const { isTronAddress } = require('../lib/payments/trc20');
 const { parseProduct } = require('../lib/productInput');
 const { extractText, analyze } = require('../lib/documentImport');
@@ -180,6 +181,7 @@ const SETTING_RULES = {
   smtpPass: [v => v.length <= 254 && !/[\r\n]/.test(v), 'INVALID_SETTING'],
   smtpFrom: [v => v.length <= 254 && !/[\r\n]/.test(v) && /[^\s@<]+@[^\s@>]+\.[^\s@>]+/.test(v), 'INVALID_SETTING'],
   warrantyDays: [v => /^\d{1,4}$/.test(v) && Number(v) <= 3650, 'INVALID_SETTING'],
+  reviewRequestDays: [v => DELAY_CHOICES.includes(v), 'INVALID_SETTING'],
 };
 router.put('/settings', asyncRoute(async (req, res) => {
   const updates = [];
