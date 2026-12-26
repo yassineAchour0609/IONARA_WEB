@@ -192,3 +192,10 @@ CREATE TABLE IF NOT EXISTS order_receipts (
 -- message really left). Orders placed before this step existed count as sent.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_sent BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE orders ALTER COLUMN request_sent SET DEFAULT FALSE;
+
+-- Review request e-mail, sent once some time after the delivery (lib/reviewRequests.js). Only orders delivered from
+-- now on become 'pending', so older customers are never written to.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS review_request VARCHAR(16) NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS review_request_attempts INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_orders_review_request ON orders (delivered_at) WHERE review_request = 'pending';
