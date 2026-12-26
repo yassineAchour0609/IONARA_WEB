@@ -19,18 +19,10 @@ html.no-intro .site-loader { display: none; }
 @keyframes loader-failsafe { to { opacity: 0; visibility: hidden; } }
 
 /* ---------- Header ---------- */
-/* The utility bar scrolls away; the search row and the navigation stay at the top. */
-.site-header { position: sticky; top: -37px; z-index: 50; background: var(--bg-raised); border-bottom: 1px solid var(--line); transition: box-shadow 200ms; }
+/* The base is the phone header; nav.css draws the bar of wider screens. */
+.site-header { position: sticky; top: 0; z-index: 50; background: var(--bg-raised); border-bottom: 1px solid var(--line); transition: box-shadow 200ms; }
 html.scrolled .site-header { box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
 
-.utility-bar { border-bottom: 1px solid var(--line); background: var(--bg); color: var(--text-2); font-size: 0.8125rem; }
-.utility-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 36px; }
-.utility-trust { display: flex; gap: 20px; min-width: 0; overflow: hidden; }
-.utility-trust li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.utility-trust svg { color: var(--brand-text); }
-.utility-actions { display: flex; align-items: center; gap: 4px; flex: none; }
-.utility-link { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--r-sm); color: var(--text-2); font: 500 0.8125rem var(--font-head); white-space: nowrap; }
-.utility-link:hover { background: var(--surface-2); color: var(--text); }
 .locale-controls { display: flex; align-items: center; gap: 2px; }
 .select-label { position: relative; display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); }
 .select-label > svg { position: absolute; inset-inline-start: 8px; pointer-events: none; }
@@ -44,8 +36,6 @@ html.scrolled .site-header { box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
 .brand { display: inline-flex; flex: none; border-radius: var(--r-sm); }
 .brand img { width: auto; height: 38px; }
 .header-actions { display: flex; align-items: center; gap: 4px; flex: none; margin-inline-start: auto; }
-.account-button { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: var(--r); color: var(--text); font: 500 0.9375rem var(--font-head); white-space: nowrap; transition: background-color 150ms; }
-.account-button:hover { background: var(--surface-2); }
 .orders-button, .cart-button { color: var(--text); }
 .orders-button[aria-current="page"], .cart-button[aria-current="page"] { background: var(--surface-2); }
 .cart-button { position: relative; }
@@ -76,23 +66,6 @@ html.scrolled .site-header { box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
 li.search-view-all { justify-content: space-between; margin-top: 4px; padding-block: 10px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); color: var(--brand-text); font: 600 0.875rem var(--font-head); }
 .search-empty { padding: 10px 8px; color: var(--text-2); font-size: 0.9375rem; }
 
-/* Navigation row */
-.nav-bar { border-top: 1px solid var(--line); }
-.nav-row { display: flex; align-items: center; gap: 2px; height: 44px; }
-.nav-row > a, .nav-mega-item > a { position: relative; display: inline-flex; align-items: center; height: 44px; padding: 0 12px; color: var(--text-2); font: 500 0.9375rem var(--font-head); white-space: nowrap; transition: color 150ms; }
-.nav-row > a:hover, .nav-mega-item > a:hover { color: var(--text); }
-.nav-row a[aria-current="page"] { color: var(--text); }
-.nav-row a[aria-current="page"]::after { content: ""; position: absolute; inset-inline: 12px; bottom: 0; height: 2px; border-radius: 2px; background: var(--brand); }
-.nav-mega-item { display: inline-flex; align-items: center; margin-inline-start: -12px; }
-.nav-mega-item > a { padding-inline-end: 2px; color: var(--text); font-weight: 600; }
-.nav-mega-item > a[aria-current="page"]::after { inset-inline-end: 2px; }
-.nav-mega-toggle { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--text-2); }
-.nav-mega-toggle:hover, .nav-mega-item[data-open] .nav-mega-toggle { background: var(--surface-2); color: var(--text); }
-.nav-mega-toggle svg { transition: transform 200ms var(--ease); }
-.nav-mega-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.nav-spacer { flex: 1; }
-.nav-row > a.nav-deal { color: var(--pink); }
-.nav-row > a.nav-deal:hover { color: #ff8fd3; }
 
 /* ---------- Catalogue menu ---------- */
 .mega-shell { position: absolute; z-index: 55; top: 100%; inset-inline: 0; pointer-events: none; visibility: hidden; opacity: 0; transform: translateY(-6px); transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 0s linear 180ms; }
@@ -194,21 +167,18 @@ li.search-view-all { justify-content: space-between; margin-top: 4px; padding-bl
 .support .button-row .button { flex: 1; }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1199px) {
-  .utility-trust li:nth-child(3) { display: none; }
+@media (max-width: 1279px) {
+  .mega-shell { display: none; }
+  .mobile-menu { display: inline-grid; }
 }
 @media (max-width: 1023px) {
   :root { --header-offset: 76px; }
-  .nav-bar, .mega-shell { display: none; }
-  .mobile-menu { display: inline-grid; margin-inline-start: -8px; }
+  .mobile-menu { margin-inline-start: -8px; }
   .header-row { gap: 12px; }
-  .utility-trust li:nth-child(2) { display: none; }
   .footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .footer-brand { grid-column: 1 / -1; }
 }
 @media (max-width: 767px) {
-  .site-header { top: 0; }
-  .utility-bar { display: none; }
   .header-row { gap: 2px; height: 60px; }
   .brand { margin-inline-start: 4px; }
   .brand img { height: 32px; }
@@ -221,8 +191,6 @@ li.search-view-all { justify-content: space-between; margin-top: 4px; padding-bl
   .header-search.is-expanded .header-search-clear { inset-inline-end: calc(var(--gutter) + 6px); }
   .header-search.is-expanded .search-results { inset-inline: var(--gutter); max-height: calc(100dvh - 80px); overflow-y: auto; }
   .header-actions { margin-inline-start: 0; gap: 0; }
-  .account-button { justify-content: center; width: 42px; padding: 0; }
-  .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .site-footer { margin-top: 56px; }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; padding-block: 36px 28px; }
   .support { inset-inline-end: 16px; bottom: 16px; }

@@ -9,6 +9,7 @@ import '../styles/account.css';
 import '../styles/admin.css';
 import '../styles/experience.css';
 import '../styles/art.css';
+import '../styles/nav.css';
 import '../styles/transition.css';
 import '../styles/mobile.css';
 import { ShopProvider } from '@/context/ShopContext';

@@ -43,7 +43,7 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
   await page.goto('/catalogue');
   await page.getByRole('combobox',{name:'Langue',exact:true}).selectOption('en');
   await page.getByRole('button',{name:'Add to cart: Steam library bundle',exact:true}).click();
-  await page.getByRole('link',{name:'Cart',exact:true}).click();
+  await page.getByRole('link',{name:/^Cart \(1\), .*30\.000/}).click();
   await expect(page).toHaveURL(/\/panier$/);
   await expect(page.getByRole('heading',{name:'Your cart',exact:true})).toBeVisible();
   const summary=page.locator('.co-side');
@@ -230,7 +230,36 @@ test('catalogue mega menu opens on hover and keyboard, lists database categories
   await expect(page.getByRole('combobox', { name: 'Plateforme' })).toHaveValue(platform);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
+test('navigation bar marks the category of the page, follows the catalogue tabs and folds the logo notch while scrolling', async ({ page }) => {
+  await page.goto('/catalogue?category=steam');
+  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+  const tabs = page.getByRole('group', { name: 'Catégories' });
+  const current = nav.locator('[aria-current]');
+  await expect(current).toHaveText('Comptes & packs');
+  await tabs.getByRole('button', { name: 'Abonnements' }).click();
+  await expect(current).toHaveText('Abonnements');
+  await expect(page).toHaveURL(/category=passes/);
+  // The address was changed by a tab: the link of the first category still works.
+  await nav.getByRole('link', { name: 'Comptes & packs' }).click();
+  await expect(tabs.getByRole('button', { name: 'Comptes & packs' })).toHaveAttribute('aria-pressed', 'true');
+  await nav.getByRole('link', { name: 'Catalogue' }).click();
+  await expect(current).toHaveAccessibleName('Catalogue');
+  await expect(tabs.getByRole('button', { name: 'Tous les produits' })).toHaveAttribute('aria-pressed', 'true');
+  const logo = nav.getByRole('link', { name: 'IONARA' });
+  const logoHeight = async () => (await logo.locator('img').boundingBox()).height;
+  // Below the catalogue menu, which the pointer opened on its way: it closes, then the page scrolls.
+  await page.mouse.move(700, 960);
+  await expect(page.locator('.mega-shell')).not.toHaveAttribute('data-open', '');
+  await expect.poll(logoHeight).toBeGreaterThan(70);
+  await page.mouse.wheel(0, 700);
+  await expect.poll(logoHeight).toBeLessThan(62);
+  await expect(current).toBeInViewport();
+  await page.mouse.wheel(0, -700);
+  await expect.poll(logoHeight).toBeGreaterThan(70);
+});
 test('header search shows live database results, supports the keyboard and opens the filtered catalog', async ({ page }) => {
+  // The field is always there on a wide screen. On the others, a button opens it over the bar.
+  await page.setViewportSize({ width: 1900, height: 1000 });
   await page.goto('/');
   const box = page.getByRole('combobox', { name: 'Rechercher' });
   await box.fill('steam');
@@ -250,6 +279,10 @@ test('header search shows live database results, supports the keyboard and opens
   await expect(page).toHaveURL(/\/catalogue\?q=steam/);
   await expect(page.getByRole('textbox', { name: 'Rechercher un jeu ou une plateforme…' })).toHaveValue('steam');
   await expect(page.locator('.product-card').first()).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(box).toBeHidden();
+  await page.getByRole('banner').getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await expect(box).toBeFocused();
   await box.fill('zzzqqq');
   await expect(page.locator('.search-empty')).toContainText('Aucun résultat');
 });
