@@ -2,6 +2,7 @@ const { randomUUID } = require('crypto');
 const db = require('../config/db');
 const Account = require('./Account');
 const Receipt = require('./Receipt');
+const PromoCode = require('./PromoCode');
 
 function fromRow(row, items = [], accounts = [], receipt = null) {
   if (!row) return null;
@@ -103,6 +104,7 @@ async function list(userId = null, limit = 100) {
 async function create(v) {
   const id = randomUUID();
   await db.withTransaction(async tx => {
+    await PromoCode.reserve(tx, v.promoCode);
     await tx.query(
       `INSERT INTO orders (id, order_number, user_id, request_id, customer_name, customer_email, customer_phone, currency,
         subtotal, discount, total, promo_code, payment_method, confirmation_channel, notes, player_account, payment_proof,

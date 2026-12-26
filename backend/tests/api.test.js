@@ -135,7 +135,7 @@ test('TND pricing uses millime precision when explicitly configured', () => {
   const original = products[0].prices.TND;
   try {
     products[0].prices.TND = 12.345;
-    const result = quote([{ slug: products[0].slug, quantity: 3 }], 'TND', 'IONARA10', products);
+    const result = quote([{ slug: products[0].slug, quantity: 3 }], 'TND', { code: 'IONARA10', percent: 10 }, products);
     assert.equal(result.subtotal, 37.035);
     assert.equal(result.discount, 3.704);
     assert.equal(result.total, 33.331);

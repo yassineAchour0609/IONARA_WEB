@@ -148,3 +148,12 @@ a.admin-receipt:hover { border-color: var(--brand-line); }
 .admin-receipt small { color: var(--muted); overflow-wrap: anywhere; }
 .admin-receipt svg { flex: none; }
 .admin-receipt.none { margin: 0; padding: 0; border: 0; color: var(--warning); gap: 8px; }
+
+/* Sale on a product, promo codes */
+.admin-sale-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: end; gap: 12px; }
+.admin-sale-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-sale-preview li { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-size: 0.875rem; }
+.admin-form-grid.promo-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+input[type="datetime-local"] { color-scheme: dark; }
+@media (max-width: 1099px) { .admin-form-grid.promo-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599px) { .admin-sale-fields, .admin-form-grid.promo-fields { grid-template-columns: minmax(0, 1fr); } }

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, FileUp, Info, Lock, RotateCcw, Truck, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, FileUp, Info, Lock, RotateCcw, Truck, Sparkles, Gift, MessageCircle, Plus, Pencil, Trash2, Upload, Eye, EyeOff, Search, KeyRound, Users, Package, Settings, Receipt, ShieldCheck, Tag, X } from 'lucide-react';
 import { RegionFlag } from '../RegionFlag';
 import { REGION_PRESETS } from '@/lib/regions';
 import { useShop } from '@/context/ShopContext';
@@ -11,9 +11,12 @@ import { AdminReceipt } from '../OrderReceipt';
 import { needsSending } from '../OrderSend';
 import { useWarrantyText, WarrantyBadge } from '../Warranty';
 import { coverSrc } from '@/lib/covers';
+import { fromLocalInput, toLocalInput } from '@/lib/dates';
+import { salePreview } from '@/lib/sale';
+import { PromoCodesTab } from './PromoCodesTab';
 
-type Tab = 'orders' | 'products' | 'accounts' | 'users' | 'settings' | 'security';
-const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings], ['security', 'admTabSecurity', ShieldCheck]];
+type Tab = 'orders' | 'products' | 'promos' | 'accounts' | 'users' | 'settings' | 'security';
+const TABS: [Tab, MessageKey, typeof Receipt][] = [['orders', 'admTabOrders', Receipt], ['products', 'admTabProducts', Package], ['promos', 'admTabPromos', Tag], ['accounts', 'admTabAccounts', KeyRound], ['users', 'admTabUsers', Users], ['settings', 'admTabSettings', Settings], ['security', 'admTabSecurity', ShieldCheck]];
 const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'] as const;
 const ACCOUNT_FIELDS: [string, MessageKey][] = [['', 'admFieldNone'], ['consoleId', 'playerField_consoleId'], ['eaId', 'playerField_eaId'], ['microsoftEmail', 'playerField_microsoftEmail'], ['riotId', 'playerField_riotId'], ['giftRecipient', 'playerField_giftRecipient']];
 
@@ -43,6 +46,7 @@ export function AdminPage() {
       </div>
       {tab === 'orders' && <OrdersTab onAddAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
       {tab === 'products' && <ProductsTab onManageAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
+      {tab === 'promos' && <PromoCodesTab />}
       {tab === 'accounts' && <AccountsTab key={accountsFor} initialProduct={accountsFor} />}
       {tab === 'users' && <UsersTab />}
       {tab === 'settings' && <SettingsTab />}
@@ -185,11 +189,12 @@ type ProductInput = {
   slug: string; title: string; image: string; platform: string; category: string; description: string;
   featured: boolean; inStock: boolean; active: boolean; accountField: string; trailerUrl: string;
   prices: PriceInput; keyGames: string; library: string; plans: PlanInput[]; regions: RegionInput[]; defaultPlan: string; defaultRegion: string;
-  position: string; warrantyDays: string; specs?: Product['specs'];
+  position: string; warrantyDays: string; specs?: Product['specs']; salePercent: string; saleEndsAt: string;
 };
 const priceText = (p?: Record<CurrencyCode, number | null>): PriceInput => ({ TND: p?.TND == null ? '' : String(p.TND), EUR: p?.EUR == null ? '' : String(p.EUR), USD: p?.USD == null ? '' : String(p.USD) });
 const priceValue = (p: PriceInput) => ({ TND: p.TND === '' ? null : Number(p.TND), EUR: p.EUR === '' ? null : Number(p.EUR), USD: p.USD === '' ? null : Number(p.USD) });
 const slugify = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+const saleRunning = (sale?: Product['sale']) => Boolean(sale) && (!sale!.endsAt || new Date(sale!.endsAt).getTime() > Date.now());
 const optionalNumber = (v: string) => v.trim() === '' ? undefined : Number(v);
 
 function toInput(p?: Product): ProductInput {
@@ -202,6 +207,7 @@ function toInput(p?: Product): ProductInput {
     defaultPlan: p?.defaultPlan || '', defaultRegion: p?.defaultRegion || '',
     library: (p?.library || []).join('\n'),
     position: p?.position == null ? '' : String(p.position), warrantyDays: p?.warrantyDays == null ? '' : String(p.warrantyDays), specs: p?.specs,
+    salePercent: p?.sale ? String(p.sale.percent) : '', saleEndsAt: toLocalInput(p?.sale?.endsAt),
   };
 }
 function toPayload(f: ProductInput) {
@@ -214,6 +220,7 @@ function toPayload(f: ProductInput) {
     defaultPlan: f.defaultPlan, defaultRegion: f.defaultRegion,
     library: f.library.split('\n').map(v => v.trim()).filter(Boolean), position: optionalNumber(f.position), warrantyDays: optionalNumber(f.warrantyDays),
     specs: f.specs,
+    sale: f.salePercent ? { percent: Number(f.salePercent), endsAt: fromLocalInput(f.saleEndsAt) } : null,
   };
 }
 
@@ -278,7 +285,7 @@ function ProductsTab({ onManageAccounts }: { onManageAccounts: (slug: string) =>
       <tbody>{visible.map(p => <tr key={p.slug} className={p.active === false ? 'is-hidden' : ''}>
         <td><div className="admin-product-cell"><img src={coverSrc(p.image)} alt="" width="36" height="45" /><div><strong>{p.title}</strong><small dir="ltr">{p.slug} · {p.platform}</small></div></div></td>
         <td>{s.t(p.category as MessageKey)}</td>
-        <td>{p.plans?.length ? <small>{p.plans.length} {s.t('admPlansCount')}</small> : s.formatPrice(p.prices.TND, 'TND')}</td>
+        <td>{p.plans?.length ? <small>{p.plans.length} {s.t('admPlansCount')}</small> : s.formatPrice(p.prices.TND, 'TND')}{saleRunning(p.sale) && <small><span className="sale-pill" dir="ltr">−{p.sale!.percent} %</span></small>}</td>
         <td>{p.accountStock && (p.accountStock.available + p.accountStock.delivered) > 0
           ? <button type="button" className={p.accountStock.available ? 'stock-pill' : 'sold-pill'} title={s.t('admAddAccounts')} onClick={() => onManageAccounts(p.slug)}>{p.accountStock.available} {s.t('admAvailableShort')} <Plus size={12} /></button>
           : <button type="button" className="sold-pill" title={s.t('admAddAccounts')} onClick={() => onManageAccounts(p.slug)}><Plus size={12} />{s.t('admAddStock')}</button>}</td>
@@ -325,6 +332,27 @@ async function compressImage(file: File): Promise<string> {
 function PriceFields({ value, onChange, prefix }: { value: PriceInput; onChange: (v: PriceInput) => void; prefix: string }) {
   const { onlinePayment } = useShop();
   return <>{onlinePayment.currencies.map(c => <label key={c}><span>{prefix} {c}</span><input type="number" min="0" step="0.001" inputMode="decimal" value={value[c]} onChange={e => onChange({ ...value, [c]: e.target.value })} /></label>)}</>;
+}
+
+// Percentage off the normal price, with an optional end date (flash sale). Shows what the customer will see.
+function SaleFields({ f, onChange }: { f: ProductInput; onChange: (patch: Partial<ProductInput>) => void }) {
+  const s = useShop();
+  const percent = Number(f.salePercent);
+  const valid = Number.isInteger(percent) && percent >= 1 && percent <= 90;
+  const examples = (f.plans.length ? f.plans.map(pl => ({ label: pl.label, price: Number(pl.prices.TND) })) : [{ label: '', price: Number(f.prices.TND) }]).filter(e => e.price > 0);
+  const [openedAt] = useState(() => Date.now());
+  const ended = Boolean(f.saleEndsAt) && new Date(f.saleEndsAt).getTime() <= openedAt;
+  return <fieldset className="span-3 admin-fieldset">
+    <legend>{s.t('admSale')}</legend>
+    <p className="muted small">{s.t('admSaleHint')}</p>
+    <div className="admin-sale-fields">
+      <label><span>{s.t('admSalePercent')}</span><input type="number" min="1" max="90" step="1" inputMode="numeric" required={Boolean(f.saleEndsAt)} value={f.salePercent} onChange={e => onChange({ salePercent: e.target.value })} /></label>
+      <label><span>{s.t('admSaleEnd')}</span><input type="datetime-local" value={f.saleEndsAt} onChange={e => onChange({ saleEndsAt: e.target.value })} /></label>
+      {(f.salePercent || f.saleEndsAt) && <button type="button" className="button secondary" onClick={() => onChange({ salePercent: '', saleEndsAt: '' })}><X size={15} />{s.t('admSaleRemove')}</button>}
+    </div>
+    {valid && !ended && examples.length > 0 && <ul className="admin-sale-preview">{examples.map((e, i) => <li key={i}>{e.label && <span>{e.label}</span>}<del className="strike-price">{s.formatPrice(e.price, 'TND')}</del><strong>{s.formatPrice(salePreview(e.price, percent), 'TND')}</strong></li>)}</ul>}
+    {ended && <p className="admin-order-hint warn"><AlertTriangle size={16} /><span>{s.t('admSaleEnded')}</span></p>}
+  </fieldset>;
 }
 
 function ProductForm({ product, draft, report, onClose, onSaved }: { product?: Product; draft?: Product; report?: ImportReport; onClose: () => void; onSaved: () => void }) {
@@ -398,6 +426,7 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
 
       {!f.plans.length && <PriceFields prefix={s.t('admPrice')} value={f.prices} onChange={v => set('prices', v)} />}
       <label><span>{s.t('admWarrantyDays')}</span><input type="number" min="0" max="3650" step="1" inputMode="numeric" value={f.warrantyDays} onChange={e => set('warrantyDays', e.target.value)} /><small>{s.t('admWarrantyProductHint')}</small></label>
+      <SaleFields f={f} onChange={patch => setF(old => ({ ...old, ...patch }))} />
       <div className="span-3 admin-checks">
         <label className="terms-check"><input type="checkbox" checked={f.active} onChange={e => set('active', e.target.checked)} />{s.t('admVisibleLong')}</label>
         <label className="terms-check"><input type="checkbox" checked={f.inStock} onChange={e => set('inStock', e.target.checked)} />{s.t('admInStock')}</label>

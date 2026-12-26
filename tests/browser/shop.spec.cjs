@@ -67,6 +67,8 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
   await page.getByRole('textbox',{name:'Full name',exact:true}).fill('Browser Customer');
   await page.getByRole('textbox',{name:'Tunisian phone number',exact:true}).fill('+216 20 123 456');
   for (const method of ['d17', 'flouci', 'wafacash', 'isizitounapayment', 'virmentbancaire', 'solde ooredoo']) {
+    // Centered first: at the bottom of the window, the badge of the Next.js dev server can cover the radio button.
+    await page.locator(`input[name="paymentMethod"][value="${method}"]`).evaluate(el=>el.scrollIntoView({block:'center'}));
     await page.locator(`input[name="paymentMethod"][value="${method}"]`).check({force:true});
     await expect(page.locator(`input[name="paymentMethod"][value="${method}"]`)).toBeChecked();
   }
@@ -292,4 +294,59 @@ test('admin orders: delivered opens once the order is paid and its accounts are 
   await expect(card.locator('.admin-delivered')).toContainText('wf-player');
   await expect(deliver).toHaveCount(0);
   await page.screenshot({path:'test-results/orders-4-delivered.png'});
+});
+test('flash sale and promo codes: set in the admin panel, applied in the shop, and gone when they end', async ({ page }) => {
+  const account={username:'Shop Admin',email:'admin@example.com',password:'browser-password-123'};
+  await page.request.post('/api/auth/register',{data:account});
+  expect((await page.request.post('/api/auth/login',{data:account})).ok()).toBe(true);
+  await page.goto('/admin');
+  await page.getByRole('combobox',{name:'Langue',exact:true}).selectOption('en');
+  // A promo code with one use.
+  await page.getByRole('tab',{name:'Promo codes'}).click();
+  await expect(page.getByRole('row',{name:/VIP20/})).toContainText('−20 %');
+  await page.getByRole('button',{name:'New promo code'}).click();
+  await page.getByRole('textbox',{name:'Code',exact:true}).fill('noel15');
+  await page.getByRole('spinbutton',{name:'Discount (%)'}).fill('15');
+  await page.getByRole('spinbutton',{name:/Number of uses/}).fill('1');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('row',{name:/NOEL15/})).toContainText('0 / 1');
+  // A flash sale on the 30 DT pack.
+  await page.getByRole('tab',{name:'Products'}).click();
+  await page.locator('.admin-toolbar input').first().fill('pack-1000-games');
+  await page.getByRole('button',{name:'Edit',exact:true}).click();
+  await page.getByRole('spinbutton',{name:'Discount (%)'}).fill('20');
+  await page.getByLabel(/End of the flash sale/).fill('2099-01-01T12:00');
+  await expect(page.locator('.admin-sale-preview')).toContainText('24.000');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.locator('.admin-table')).toContainText('−20 %');
+  // Shop: crossed-out price, countdown, cart and code.
+  await page.goto('/produit/pack-1000-games');
+  const box=page.locator('.buy-box');
+  await expect(box.locator('.pdp-price')).toContainText('24.000');
+  await expect(box.locator('.pdp-prices del')).toContainText('30.000');
+  await expect(box.getByRole('timer')).toContainText(/\d+ d \d\d:\d\d:\d\d/);
+  await box.getByRole('button',{name:'Buy now',exact:true}).click();
+  await expect(page).toHaveURL(/\/panier$/);
+  await page.getByRole('button',{name:/Have a promo code/}).click();
+  await page.getByRole('textbox',{name:'Promo code',exact:true}).fill('WRONG');
+  await page.getByRole('button',{name:'Apply',exact:true}).click();
+  await expect(page.locator('.toast')).toContainText('Invalid promo code');
+  await page.getByRole('textbox',{name:'Promo code',exact:true}).fill('noel15');
+  await page.getByRole('button',{name:'Apply',exact:true}).click();
+  await expect(page.locator('.co-discount')).toContainText('NOEL15');
+  await expect(page.locator('.co-total-value')).toContainText('20.400');
+  await page.getByRole('button',{name:/payment/i}).click();
+  await expect(page).toHaveURL(/\/paiement$/);
+  // The sale is removed while the customer is paying: they see the new total before anything is ordered.
+  const {products}=await (await page.request.get('/api/admin/products')).json();
+  const pack=products.find(p=>p.slug==='pack-1000-games');
+  expect((await page.request.put('/api/admin/products/pack-1000-games',{data:{...pack,sale:null}})).ok()).toBe(true);
+  await page.getByRole('textbox',{name:/phone/}).fill('20123456');
+  await page.locator('.co-terms input').check();
+  await page.locator('.co-cta').click();
+  await expect(page.locator('.co-side').getByRole('alert')).toContainText('price has just changed');
+  await expect(page.locator('.co-total-value')).toContainText('25.500');
+  await page.locator('.co-cta').click();
+  await expect(page.locator('.co-done')).toBeVisible();
+  expect((await (await page.request.post('/api/promo-codes/check',{data:{code:'NOEL15'}})).json()).code).toBe('PROMO_USED_UP');
 });

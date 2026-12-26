@@ -41,6 +41,13 @@ export function priceLabel(s: ReturnType<typeof useShop>, p: Product) {
   return plans.length ? s.t('megaFrom') + ' ' + s.formatPrice(Math.min(...plans)) : s.formatPrice(null);
 }
 
+// The crossed-out price that goes with priceLabel during a sale.
+export function oldPrice(s: ReturnType<typeof useShop>, p: Product): number | null {
+  if (typeof p.prices[s.currency] === 'number') return p.compareAtPrices?.[s.currency] ?? null;
+  const plans = (p.plans || []).map(pl => pl.compareAtPrices?.[s.currency]).filter((v): v is number => typeof v === 'number');
+  return plans.length ? Math.min(...plans) : null;
+}
+
 export function useMegaMenuData() {
   const s = useShop();
   const visible = s.catalog.filter(p => p.active !== false);

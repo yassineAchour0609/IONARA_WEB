@@ -15,6 +15,7 @@ import { RegionFlag } from './RegionFlag';
 import { plansFor, regionName } from '@/lib/regions';
 import { guideFor } from '@/lib/guides';
 import { LibraryShowcase, formatCount } from './GameLibrary';
+import { Countdown, OldPrice } from './Price';
 
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
 
@@ -67,7 +68,9 @@ export function ProductPage({ slug }: { slug: string }) {
   // A region can be listed before its amounts are known: the customer asks for them instead of ordering.
   const askPrice = Boolean(product.plans?.length) && !plans.length;
   const canBuy = product.inStock && !askPrice;
-  const activePrice = (activePlan ? activePlan.prices : product.prices)[s.currency];
+  const activePrice = (activePlan || product).prices[s.currency];
+  const activeOldPrice = (activePlan || product).compareAtPrices?.[s.currency];
+  const sale = canBuy ? product.sale : undefined;
   const fieldKey = playerFieldKeyFor(product.accountField);
   const fav = s.favorites.includes(product.slug);
   const rating = product.rating;
@@ -140,6 +143,7 @@ export function ProductPage({ slug }: { slug: string }) {
           <p className="pdp-lead">{s.description(product)}</p>
 
           <div className="buy-box">
+            {sale?.endsAt && <p className="sale-banner"><strong><Zap size={16} aria-hidden="true" />{s.t('flashSale')}</strong><Countdown endsAt={sale.endsAt} /></p>}
             {product.regions && product.regions.length > 0 && <fieldset className="option-group">
               <legend>{s.t('selectRegion')}</legend>
               <div className="option-grid">
@@ -153,7 +157,7 @@ export function ProductPage({ slug }: { slug: string }) {
               <legend>{s.t('selectPlan')}</legend>
               <div className="option-grid">
                 {plans.map(pl => <button type="button" key={pl.id} className={pl.id === activePlan?.id ? 'option-chip active' : 'option-chip'} aria-pressed={pl.id === activePlan?.id} onClick={() => setPlanId(pl.id)}>
-                  <span>{pl.label}</span><strong>{s.formatPrice(pl.prices[s.currency])}</strong>
+                  <span>{pl.label}</span><strong>{s.formatPrice(pl.prices[s.currency])} <OldPrice value={pl.compareAtPrices?.[s.currency]} /></strong>
                 </button>)}
               </div>
             </fieldset>}
@@ -162,7 +166,11 @@ export function ProductPage({ slug }: { slug: string }) {
 
             <div className="pdp-price-row">
               <span className="muted">{s.t('priceLabel')}</span>
-              <strong key={activePlan?.id + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong>
+              <span className="pdp-prices">
+                {sale && <span className="sale-pill" dir="ltr">−{sale.percent} %</span>}
+                <OldPrice value={activeOldPrice} />
+                <strong key={activePlan?.id + s.currency} className="pdp-price">{s.formatPrice(activePrice)}</strong>
+              </span>
             </div>
             <div className="pdp-actions">
               <button type="button" className="button primary button-lg" disabled={!canBuy} onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
@@ -249,7 +257,7 @@ export function ProductPage({ slug }: { slug: string }) {
     </section>}
 
     {canBuy && <div className="mobile-buy-bar">
-      <div><span className="mobile-buy-title">{title}</span><strong className="pdp-price">{s.formatPrice(activePrice)}</strong></div>
+      <div><span className="mobile-buy-title">{title}</span><span className="mobile-buy-price"><strong className="pdp-price">{s.formatPrice(activePrice)}</strong><OldPrice value={activeOldPrice} /></span></div>
       <button type="button" className="button primary" onClick={() => addToCart(true)}>{s.t('buyNow')}</button>
     </div>}
   </>;

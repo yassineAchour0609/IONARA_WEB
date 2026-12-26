@@ -1,4 +1,5 @@
 const { ApiError } = require('./errors');
+const { MAX_PERCENT } = require('./sale');
 
 const CATEGORIES = ['steam', 'preorder', 'nouveautes', 'passes', 'currencies', 'giftcards'];
 const ACCOUNT_FIELDS = ['', 'steamOffline', 'consoleId', 'eaId', 'microsoftEmail', 'riotId', 'giftRecipient'];
@@ -52,6 +53,17 @@ function library(value) {
 // Covers drawn by the API (GET /api/products/:slug/cover.svg) follow the product's slug.
 const AUTO_COVER = /^\/api\/products\/[a-z0-9-]+\/cover\.svg$/;
 
+// Promotion on the product: a percentage off, with or without an end date. A date already past is kept (the sale is over).
+function sale(value) {
+  if (value === undefined || value === null) return null;
+  const percent = Number(value.percent);
+  if (!Number.isInteger(percent) || percent < 1 || percent > MAX_PERCENT) throw bad('sale');
+  if (value.endsAt === undefined || value.endsAt === null || value.endsAt === '') return { percent };
+  const endsAt = new Date(text(value.endsAt, 'sale', { max: 40 }));
+  if (Number.isNaN(endsAt.getTime())) throw bad('sale');
+  return { percent, endsAt: endsAt.toISOString() };
+}
+
 // Validates and normalizes a product sent by the admin panel. Unknown fields are dropped.
 function parseProduct(body, { slug: fixedSlug } = {}) {
   if (!body || typeof body !== 'object') throw bad('body');
@@ -76,6 +88,8 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   const description = text(body.description, 'description', { optional: true, max: 2000 });
   if (description) product.description = description;
   if (accountField) product.accountField = accountField;
+  const promotion = sale(body.sale);
+  if (promotion) product.sale = promotion;
   const trailerUrl = text(body.trailerUrl, 'trailerUrl', { optional: true, max: 500 });
   if (trailerUrl) { if (!/^https:\/\/\S+$/.test(trailerUrl)) throw bad('trailerUrl'); product.trailerUrl = trailerUrl; }
   // Warranty of each account sold, in days (0 = none). Left out: the shop's default length applies.

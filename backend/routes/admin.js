@@ -4,8 +4,10 @@ const db = require('../config/db');
 const Product = require('../models/Product');
 const Account = require('../models/Account');
 const User = require('../models/User');
+const PromoCode = require('../models/PromoCode');
 const catalog = require('../lib/catalog');
 const settings = require('../lib/settings');
+const promo = require('../lib/promo');
 const mailer = require('../lib/mailer');
 const { DELAY_CHOICES } = require('../lib/reviewRequests');
 const { isTronAddress } = require('../lib/payments/trc20');
@@ -80,6 +82,49 @@ router.delete('/products/:slug', asyncRoute(async (req, res) => {
   if (!await Product.remove(req.params.slug)) throw new ApiError(404, 'NOT_FOUND');
   catalog.invalidate();
   await audit.record(req, 'product.delete', req.params.slug);
+  res.json({ success: true });
+}));
+
+// ---- Promo codes ----
+function promoFields(body) {
+  const invalid = field => new ApiError(400, 'INVALID_PROMO_FIELDS', field);
+  const percent = Number(body?.percent);
+  if (!Number.isInteger(percent) || percent < 1 || percent > 90) throw invalid('percent');
+  const empty = v => v === undefined || v === null || v === '';
+  let endsAt = null;
+  if (!empty(body.endsAt)) {
+    const date = new Date(typeof body.endsAt === 'string' ? body.endsAt : NaN);
+    if (Number.isNaN(date.getTime())) throw invalid('endsAt');
+    endsAt = date.toISOString();
+  }
+  const maxUses = empty(body.maxUses) ? null : Number(body.maxUses);
+  if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1e6)) throw invalid('maxUses');
+  return { percent, endsAt, maxUses, active: body.active !== false };
+}
+const promoSummary = p => JSON.stringify({ percent: p.percent, endsAt: p.endsAt, maxUses: p.maxUses, active: p.active });
+
+router.get('/promo-codes', asyncRoute(async (req, res) => res.json({ promoCodes: await PromoCode.list() })));
+
+router.post('/promo-codes', asyncRoute(async (req, res) => {
+  const code = promo.normalize(req.body.code);
+  if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code) || promo.isReserved(code)) throw new ApiError(400, 'INVALID_PROMO_FIELDS', 'code');
+  const created = await PromoCode.create({ code, ...promoFields(req.body) });
+  if (!created) throw new ApiError(409, 'PROMO_EXISTS');
+  await audit.record(req, 'promo.create', code, promoSummary(created));
+  res.status(201).json({ promoCode: created });
+}));
+
+router.put('/promo-codes/:code', asyncRoute(async (req, res) => {
+  const updated = await PromoCode.update(promo.normalize(req.params.code), promoFields(req.body));
+  if (!updated) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'promo.update', updated.code, promoSummary(updated));
+  res.json({ promoCode: updated });
+}));
+
+router.delete('/promo-codes/:code', asyncRoute(async (req, res) => {
+  const code = promo.normalize(req.params.code);
+  if (!await PromoCode.remove(code)) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'promo.delete', code);
   res.json({ success: true });
 }));
 
