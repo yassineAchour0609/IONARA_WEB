@@ -13,6 +13,7 @@ import { regionName } from '@/lib/regions';
 import { coverSrc } from '@/lib/covers';
 import { platformIcon } from './CatalogMegaMenu';
 import { GuideSteps } from './Guides';
+import { variantLabel } from '@/lib/variants';
 import { GUIDES, guideFor, type GuideId } from '@/lib/guides';
 import { WarrantyBadge } from './Warranty';
 
@@ -223,19 +224,22 @@ function AccountCard({ account, index, product }: { account: DeliveredAccount; i
   const copy = useCopy();
   const title = product ? s.title(product) : account.productSlug;
   const icon = product ? platformIcon(product.platform) : null;
+  const variant = variantLabel(product, account.planId, account.region, s.locale);
+  // A code alone, as opposed to an account with its password.
+  const isCode = !account.secret && !account.email && Boolean(product?.codeDelivery || product?.category === 'giftcards');
   const all = [account.login, account.secret, account.email, account.emailPassword].filter(Boolean).join('\n');
   return <article className="cred-card">
     <header className="cred-head">
       <ItemThumb product={product} title={title} />
       <div>
-        <span className="cred-index">{s.t('accountNumber')} {index + 1}</span>
-        <strong><bdi>{title}</bdi></strong>
+        <span className="cred-index">{s.t(isCode ? 'codeLabel' : 'accountNumber')} {index + 1}</span>
+        <strong><bdi>{title}</bdi>{variant && <> · <bdi>{variant}</bdi></>}</strong>
         {product?.platform && <small>{icon && <img src={icon} alt="" width="14" height="14" />}{product.platform}</small>}
       </div>
       <button type="button" className="button secondary cred-copy-all" onClick={() => copy(all)}><CopyCheck size={16} />{s.t('copyAll')}</button>
     </header>
     <div className="cred-fields">
-      <SecretField label={s.t('accountLogin')} value={account.login} />
+      <SecretField label={s.t(isCode ? 'codeLabel' : 'accountLogin')} value={account.login} />
       {account.secret && <SecretField label={s.t('accountSecret')} value={account.secret} secret />}
       {account.email && <SecretField label={s.t('accountEmail')} value={account.email} />}
       {account.emailPassword && <SecretField label={s.t('accountEmailPassword')} value={account.emailPassword} secret />}

@@ -1,7 +1,7 @@
 import type { Locale } from '@/i18n';
 import type { Product } from '@/types';
 
-export type GuideId = 'steam-account' | 'steam-code' | 'psn-account' | 'psn-code' | 'roblox-robux' | 'roblox-code';
+export type GuideId = 'steam-account' | 'steam-code' | 'psn-account' | 'psn-code' | 'roblox-robux' | 'roblox-code' | 'free-fire-code';
 type GuideText = { title: string; steps: string[]; notes: string[] };
 type Guide = Record<Locale, GuideText> & { link?: string };
 
@@ -9,6 +9,7 @@ export const GUIDE_GROUPS: { name: string; icon: string; ids: GuideId[] }[] = [
   { name: 'Steam', icon: '/assets/platforms/steam.svg', ids: ['steam-account', 'steam-code'] },
   { name: 'PlayStation', icon: '/assets/platforms/playstation.svg', ids: ['psn-account', 'psn-code'] },
   { name: 'Roblox', icon: '/assets/platforms/roblox.svg', ids: ['roblox-robux', 'roblox-code'] },
+  { name: 'Free Fire', icon: '/assets/platforms/diamond.svg', ids: ['free-fire-code'] },
 ];
 
 // Menu names follow the official help pages of Steam, PlayStation and Roblox.
@@ -222,12 +223,52 @@ export const GUIDES: Record<GuideId, Guide> = {
       notes: ['استعمل المتصفح: التفعيل غير متاح على أجهزة الألعاب ولا في أغلب تطبيقات الهاتف.', 'رُفض الرمز؟ تحقق من الأحرف المتشابهة: 0 وO، ‏1 وI، ‏5 وS، ‏8 وB.'],
     },
   },
+  'free-fire-code': {
+    link: 'https://shop.garena.sg/app',
+    fr: {
+      title: 'Code de diamants Free Fire',
+      steps: [
+        "Dans Free Fire, ouvrez votre profil et copiez votre ID de joueur (le numéro affiché sous votre pseudo).",
+        'Ouvrez la boutique Garena avec le lien ci-dessous et choisissez Free Fire.',
+        'Saisissez votre ID de joueur, puis vérifiez que le pseudo affiché est bien le vôtre.',
+        'Choisissez le paiement par code Garena (« Garena Voucher » ou « Garena PPC »).',
+        'Collez le code affiché dans votre commande et confirmez.',
+        'Relancez le jeu : les diamants sont ajoutés à votre compte.',
+      ],
+      notes: ["Un code ne sert qu'une fois : vérifiez bien l'ID avant de confirmer.", "Un code ne marche que dans sa région. Si une autre adresse est indiquée avec votre code, utilisez celle-là.", "Seul l'ID est nécessaire : ne donnez jamais le mot de passe de votre compte."],
+    },
+    en: {
+      title: 'Free Fire diamonds code',
+      steps: [
+        'In Free Fire, open your profile and copy your player ID (the number under your nickname).',
+        'Open the Garena shop with the link below and choose Free Fire.',
+        'Enter your player ID, then check that the nickname shown is yours.',
+        'Choose to pay with a Garena code ("Garena Voucher" or "Garena PPC").',
+        'Paste the code shown in your order and confirm.',
+        'Restart the game: the diamonds are added to your account.',
+      ],
+      notes: ['A code works only once: check the ID before you confirm.', 'A code only works in its region. If another address is given with your code, use that one.', 'Only the ID is needed: never share your account password.'],
+    },
+    ar: {
+      title: 'رمز جواهر Free Fire',
+      steps: [
+        'في Free Fire، افتح ملفك الشخصي وانسخ معرّف اللاعب ID (الرقم الظاهر تحت اسمك).',
+        'افتح متجر Garena من الرابط أدناه واختر Free Fire.',
+        'أدخل معرّف اللاعب، ثم تأكد أن الاسم الظاهر هو اسمك.',
+        'اختر الدفع برمز Garena («Garena Voucher» أو «Garena PPC»).',
+        'ألصق الرمز الظاهر في طلبك وأكّد.',
+        'أعد تشغيل اللعبة: تُضاف الجواهر إلى حسابك.',
+      ],
+      notes: ['الرمز يُستعمل مرة واحدة: تحقق من المعرّف قبل التأكيد.', 'الرمز لا يعمل إلا في منطقته. إذا أُرفق عنوان آخر مع رمزك، فاستعمل ذلك العنوان.', 'المعرّف وحده يكفي: لا تعطِ كلمة مرور حسابك لأي شخص.'],
+    },
+  },
 };
 
 // The guide that fits a product, or null when none does (PC, Xbox, Riot…).
 export function guideFor(product?: Product): GuideId | null {
   if (!product) return null;
   const code = ['giftcards', 'passes', 'currencies'].includes(product.category);
+  if (code && /free ?fire|garena/i.test(product.title + ' ' + product.platform)) return 'free-fire-code';
   if (/steam/i.test(product.platform)) return code ? 'steam-code' : 'steam-account';
   if (/playstation|psn|ps5|ps4/i.test(product.platform)) return code ? 'psn-code' : 'psn-account';
   if (/roblox/i.test(product.platform)) return product.category === 'currencies' ? 'roblox-robux' : 'roblox-code';

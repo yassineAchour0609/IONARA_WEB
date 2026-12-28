@@ -63,6 +63,8 @@ export interface Product {
   rating?: number;
   reviewCount?: number;
   accountField?: string;
+  /** Always delivered with a code from the stock (never by hand). */
+  codeDelivery?: boolean;
   /** Warranty of each account sold, in days; without it the shop's default applies. */
   warrantyDays?: number;
   trailerUrl?: string;
@@ -70,7 +72,7 @@ export interface Product {
   // Admin panel fields
   active?: boolean;
   position?: number;
-  accountStock?: { available: number; delivered: number };
+  accountStock?: AccountStock;
   // Backwards compatibility
   id?: string;
   subtitle?: string;
@@ -151,18 +153,23 @@ export interface Order {
   deliveredAccounts?: DeliveredAccount[];
   hiddenAccounts?: number;
   // Admin list only: products with units left to hand over. `manual` ones are sent by the admin, not from the stock.
-  pendingDelivery?: { slug: string; title: string; needed: number; available: number; manual: boolean }[];
+  pendingDelivery?: { slug: string; planId?: string; region?: string; title: string; needed: number; available: number; manual: boolean }[];
   discount?: number;
   subtotal?: number;
 }
 
-export interface DeliveredAccount { productSlug: string; login: string; secret: string; email?: string; emailPassword?: string; notes: string; warranty?: Warranty | null }
+/** `variants`: available codes per amount and region, keyed "amount:region". */
+export interface AccountStock { available: number; delivered: number; variants?: Record<string, number> }
+
+export interface DeliveredAccount { productSlug: string; planId?: string; region?: string; login: string; secret: string; email?: string; emailPassword?: string; notes: string; warranty?: Warranty | null }
 
 export interface Warranty { days: number; endsAt: string }
 
 export interface StockAccount {
   id: string;
   productSlug: string;
+  planId: string;
+  region: string;
   login: string;
   secret: string;
   email: string;

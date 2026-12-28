@@ -6,13 +6,14 @@ import { REGION_PRESETS } from '@/lib/regions';
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
-import type { AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
+import type { AccountStock, AdminUser, CurrencyCode, Order, Product, StockAccount } from '@/types';
 import { AdminReceipt } from '../OrderReceipt';
 import { needsSending } from '../OrderSend';
 import { useWarrantyText, WarrantyBadge } from '../Warranty';
 import { coverSrc } from '@/lib/covers';
 import { fromLocalInput, toLocalInput } from '@/lib/dates';
 import { salePreview } from '@/lib/sale';
+import { stockVariants, variantLabel } from '@/lib/variants';
 import { PromoCodesTab } from './PromoCodesTab';
 
 type Tab = 'orders' | 'products' | 'promos' | 'accounts' | 'users' | 'settings' | 'security';
@@ -25,6 +26,8 @@ export function AdminPage() {
   const [tab, setTab] = useState<Tab>('orders');
   // Product picked from the Products tab ("Stock comptes" column): opens the stock tab on that product.
   const [accountsFor, setAccountsFor] = useState('');
+  // Amount and region missing for an order ("amount:region"), preselected in the stock tab.
+  const [variantFor, setVariantFor] = useState('');
   // Re-reads the session on arrival, so a role granted since sign-in (ADMIN_EMAILS, Clients tab) applies at once.
   const { refreshUser } = s;
   useEffect(() => { refreshUser(); }, [refreshUser]);
@@ -42,12 +45,12 @@ export function AdminPage() {
       <p className="muted">{s.t('admForbiddenText')}</p>
     </div> : <>
       <div className="category-tabs admin-tabs" role="tablist">
-        {TABS.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setAccountsFor(''); setTab(key); }}><Icon size={15} />{s.t(label)}</button>)}
+        {TABS.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setAccountsFor(''); setVariantFor(''); setTab(key); }}><Icon size={15} />{s.t(label)}</button>)}
       </div>
-      {tab === 'orders' && <OrdersTab onAddAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
+      {tab === 'orders' && <OrdersTab onAddAccounts={(slug, variant) => { setAccountsFor(slug); setVariantFor(variant); setTab('accounts'); }} />}
       {tab === 'products' && <ProductsTab onManageAccounts={slug => { setAccountsFor(slug); setTab('accounts'); }} />}
       {tab === 'promos' && <PromoCodesTab />}
-      {tab === 'accounts' && <AccountsTab key={accountsFor} initialProduct={accountsFor} />}
+      {tab === 'accounts' && <AccountsTab key={accountsFor + variantFor} initialProduct={accountsFor} initialVariant={variantFor} />}
       {tab === 'users' && <UsersTab />}
       {tab === 'settings' && <SettingsTab />}
       {tab === 'security' && <SecurityTab />}
@@ -60,7 +63,7 @@ type OrderPatch = { status?: string; paymentStatus?: string };
 
 // Received → Paid → Delivered: one next step at a time. "Delivered" stays locked until the order is paid and
 // the stock covers it (the server refuses it too), and the line above the buttons says what to do next.
-function OrderWorkflow({ order, busy, onUpdate, onAddAccounts, children }: { order: Order; busy: boolean; onUpdate: (patch: OrderPatch) => void; onAddAccounts: (slug: string) => void; children: ReactNode }) {
+function OrderWorkflow({ order, busy, onUpdate, onAddAccounts, children }: { order: Order; busy: boolean; onUpdate: (patch: OrderPatch) => void; onAddAccounts: (slug: string, variant: string) => void; children: ReactNode }) {
   const s = useShop();
   const paid = order.paymentStatus === 'paid';
   const delivered = order.status === 'delivered';
@@ -86,7 +89,7 @@ function OrderWorkflow({ order, busy, onUpdate, onAddAccounts, children }: { ord
     <div className="button-row">
       {open && !paid && <button type="button" className="button primary" disabled={busy} onClick={() => onUpdate({ paymentStatus: 'paid', status: 'processing' })}><CheckCircle2 size={16} />{s.t('adminMarkPaid')}</button>}
       {open && <button type="button" className={canDeliver ? 'button primary' : 'button secondary'} disabled={busy || !canDeliver} aria-describedby={hintId} onClick={() => onUpdate({ status: 'delivered' })}>{canDeliver ? <Truck size={16} /> : <Lock size={16} />}{s.t('adminMarkDelivered')}</button>}
-      {open && !!short.length && <button type="button" className={paid ? 'button primary' : 'button secondary'} disabled={busy} onClick={() => onAddAccounts(short[0].slug)}><Plus size={16} />{s.t('admAddAccounts')}</button>}
+      {open && !!short.length && <button type="button" className={paid ? 'button primary' : 'button secondary'} disabled={busy} onClick={() => onAddAccounts(short[0].slug, short[0].planId || short[0].region ? `${short[0].planId || ''}:${short[0].region || ''}` : '')}><Plus size={16} />{s.t('admAddAccounts')}</button>}
       {cancelled && <button type="button" className="button primary" disabled={busy} onClick={() => onUpdate({ status: paid ? 'processing' : 'pending_confirmation' })}><RotateCcw size={16} />{s.t('admReopen')}</button>}
       {!cancelled && <button type="button" className="button secondary" disabled={busy} onClick={() => onUpdate({ status: 'cancelled' })}>{s.t('adminMarkCancelled')}</button>}
       {children}
@@ -94,7 +97,7 @@ function OrderWorkflow({ order, busy, onUpdate, onAddAccounts, children }: { ord
   </>;
 }
 
-function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string) => void }) {
+function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string, variant: string) => void }) {
   const s = useShop();
   const warrantyText = useWarrantyText();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -187,7 +190,7 @@ type PlanInput = { id: string; label: string; prices: PriceInput; region: string
 type RegionInput = { id: string; label: string; flag: string };
 type ProductInput = {
   slug: string; title: string; image: string; platform: string; category: string; description: string;
-  featured: boolean; inStock: boolean; active: boolean; accountField: string; trailerUrl: string;
+  featured: boolean; inStock: boolean; active: boolean; codeDelivery: boolean; accountField: string; trailerUrl: string;
   prices: PriceInput; keyGames: string; library: string; plans: PlanInput[]; regions: RegionInput[]; defaultPlan: string; defaultRegion: string;
   position: string; warrantyDays: string; specs?: Product['specs']; salePercent: string; saleEndsAt: string;
 };
@@ -200,7 +203,7 @@ const optionalNumber = (v: string) => v.trim() === '' ? undefined : Number(v);
 function toInput(p?: Product): ProductInput {
   return {
     slug: p?.slug || '', title: p?.title || '', image: p?.image || '', platform: p?.platform || '', category: p?.category || 'steam',
-    description: p?.description || '', featured: Boolean(p?.featured), inStock: p ? p.inStock : true, active: p ? p.active !== false : true,
+    description: p?.description || '', featured: Boolean(p?.featured), inStock: p ? p.inStock : true, active: p ? p.active !== false : true, codeDelivery: Boolean(p?.codeDelivery),
     accountField: p?.accountField === 'steamOffline' ? '' : p?.accountField || '', trailerUrl: p?.trailerUrl || '', prices: priceText(p?.prices), keyGames: (p?.keyGames || []).join('\n'),
     plans: (p?.plans || []).map(pl => ({ id: pl.id, label: pl.label, prices: priceText(pl.prices), region: pl.region || '' })),
     regions: (p?.regions || []).map(r => ({ id: r.id, label: r.label, flag: r.flag || '' })),
@@ -213,7 +216,7 @@ function toInput(p?: Product): ProductInput {
 function toPayload(f: ProductInput) {
   return {
     slug: f.slug, title: f.title, image: f.image, platform: f.platform, category: f.category, description: f.description,
-    featured: f.featured, inStock: f.inStock, active: f.active, accountField: f.accountField, trailerUrl: f.trailerUrl,
+    featured: f.featured, inStock: f.inStock, active: f.active, codeDelivery: f.codeDelivery, accountField: f.accountField, trailerUrl: f.trailerUrl,
     prices: priceValue(f.prices), keyGames: f.keyGames.split('\n').map(v => v.trim()).filter(Boolean),
     plans: f.plans.map(pl => ({ id: pl.id.trim(), label: pl.label.trim(), prices: priceValue(pl.prices), region: pl.region })),
     regions: f.regions.map(r => ({ id: r.id.trim(), label: r.label.trim(), flag: r.flag.trim() })),
@@ -431,6 +434,7 @@ function ProductForm({ product, draft, report, onClose, onSaved }: { product?: P
         <label className="terms-check"><input type="checkbox" checked={f.active} onChange={e => set('active', e.target.checked)} />{s.t('admVisibleLong')}</label>
         <label className="terms-check"><input type="checkbox" checked={f.inStock} onChange={e => set('inStock', e.target.checked)} />{s.t('admInStock')}</label>
         <label className="terms-check"><input type="checkbox" checked={f.featured} onChange={e => set('featured', e.target.checked)} />{s.t('admFeaturedLong')}</label>
+        <label className="terms-check"><input type="checkbox" checked={f.codeDelivery} onChange={e => set('codeDelivery', e.target.checked)} />{s.t('admCodeDelivery')}</label>
       </div>
 
       <label className="span-3"><span>{s.t('admLibrary')} · {s.t('admLibraryCount').replace('{n}', String(libraryCount))}</span><textarea rows={libraryCount ? 8 : 3} value={f.library} onChange={e => set('library', e.target.value)} /></label>
@@ -525,13 +529,32 @@ function GamePicker({ products, stock, value, onChange }: { products: Product[];
   </div>;
 }
 
-function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
+const variantIds = (value: string) => { const [planId = '', region = ''] = value.split(':'); return { planId, region }; };
+
+// Amount of a code in the stock list. A code that does not say it (added before amounts were recorded, or whose
+// amount was removed) is never delivered: the admin picks its amount here.
+function StockVariant({ account, product, onAssign }: { account: StockAccount; product?: Product; onAssign: (value: string) => void }) {
+  const s = useShop();
+  const options = stockVariants(product, s.locale);
+  if (account.status !== 'available' || !options.length || options.some(o => o.value === `${account.planId}:${account.region}`)) {
+    const label = variantLabel(product, account.planId, account.region, s.locale);
+    return label ? <small className="muted"><bdi>{label}</bdi></small> : null;
+  }
+  return <select className="admin-variant-missing" aria-label={s.t('admCodesFor')} value="" onChange={e => onAssign(e.target.value)}>
+    <option value="">{s.t('admAmountMissing')}</option>
+    {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+  </select>;
+}
+
+function AccountsTab({ initialProduct = '', initialVariant = '' }: { initialProduct?: string; initialVariant?: string }) {
   const s = useShop();
   const [products, setProducts] = useState<Product[]>([]);
-  const [product, setProduct] = useState(initialProduct);
+  const [product, setProductSlug] = useState(initialProduct);
+  const [variant, setVariant] = useState(initialVariant);
+  const setProduct = (slug: string) => { setProductSlug(slug); setVariant(''); };
   const [status, setStatus] = useState<'available' | 'delivered' | ''>('available');
   const [accounts, setAccounts] = useState<StockAccount[]>([]);
-  const [stock, setStock] = useState<Record<string, { available: number; delivered: number }>>({});
+  const [stock, setStock] = useState<Record<string, AccountStock>>({});
   const [mode, setMode] = useState<'form' | 'bulk'>('form');
   const [drafts, setDrafts] = useState<AccountDraft[]>([emptyDraft()]);
   const [bulk, setBulk] = useState('');
@@ -566,10 +589,10 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
   };
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (!product || !parsed.length) return;
+    if (!product || !parsed.length || needsVariant) return;
     setBusy(true);
     try {
-      const res = await api<{ added: number }>('/admin/accounts', { productSlug: product, accounts: parsed });
+      const res = await api<{ added: number }>('/admin/accounts', { productSlug: product, ...variantIds(variant), accounts: parsed });
       setBulk(''); setDrafts([emptyDraft()]); load(); s.setToast(s.t('admAccountsAdded').replace('{n}', String(res.added)));
     } catch (err) { s.setToast(s.errorText(err)); }
     finally { setBusy(false); }
@@ -579,6 +602,13 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
     try { await api('/admin/accounts/' + id, undefined, 'DELETE'); setConfirmDelete(''); load(); s.setToast(s.t('admDeleted')); }
     catch (err) { s.setToast(s.errorText(err)); }
   }
+  async function assignVariant(id: string, value: string) {
+    try { await api('/admin/accounts/' + id, variantIds(value), 'PATCH'); load(); s.setToast(s.t('admSaved')); }
+    catch (err) { s.setToast(s.errorText(err)); }
+  }
+  // Codes of a product sold in several amounts or regions say which one they are for.
+  const variants = stockVariants(products.find(p => p.slug === product), s.locale);
+  const needsVariant = !products.length || (variants.length > 0 && !variants.some(v => v.value === variant));
   const titleOf = (slug: string) => products.find(p => p.slug === slug)?.title || slug;
   const current = product ? stock[product] || { available: 0, delivered: 0 } : null;
 
@@ -599,6 +629,13 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
     <form className="service-card admin-form" onSubmit={add}>
       <h3>{s.t('admAddAccounts')}{product && <> — {titleOf(product)}</>}</h3>
       <div className="admin-field"><span>{s.t('admLinkProduct')}</span><GamePicker products={products} stock={stock} value={product} onChange={setProduct} /></div>
+      {variants.length > 0 && <div className="admin-field">
+        <span>{s.t('admCodesFor')} *</span>
+        <div className="admin-variant-chips" role="radiogroup" aria-label={s.t('admCodesFor')}>
+          {variants.map(v => <button type="button" role="radio" key={v.value} aria-checked={v.value === variant} className={v.value === variant ? 'option-chip active' : 'option-chip'} onClick={() => setVariant(v.value)}><span><bdi>{v.label}</bdi></span><strong>{stock[product]?.variants?.[v.value] || 0} {s.t('admAvailableShort')}</strong></button>)}
+        </div>
+        <small className="muted">{s.t('admCodesForHint')}</small>
+      </div>}
       <div className="segmented" role="tablist" aria-label={s.t('admAddAccounts')}>
         <button type="button" role="tab" aria-selected={mode === 'form'} className={mode === 'form' ? 'active' : ''} onClick={() => setMode('form')}>{s.t('admAccountsModeForm')}</button>
         <button type="button" role="tab" aria-selected={mode === 'bulk'} className={mode === 'bulk' ? 'active' : ''} onClick={() => setMode('bulk')}>{s.t('admAccountsModeBulk')}</button>
@@ -617,12 +654,12 @@ function AccountsTab({ initialProduct = '' }: { initialProduct?: string }) {
         </fieldset>)}
         <button type="button" className="button secondary small" onClick={() => setDrafts(old => [...old, emptyDraft()])}><Plus size={15} />{s.t('admAddAccountRow')}</button>
       </div> : <label><span>{s.t('admAccountsFormat')}</span><textarea rows={5} dir="ltr" value={bulk} placeholder={'login1 | motdepasse1 | mail1@gmail.com | motdepassemail1 | note\nlogin2:motdepasse2\nCODE-XXXX-YYYY'} onChange={e => setBulk(e.target.value)} /></label>}
-      <div className="button-row"><button className="button primary" disabled={busy || !product || !parsed.length}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button>{!product && <small className="muted">{s.t('admPickProduct')}</small>}</div>
+      <div className="button-row"><button className="button primary" disabled={busy || !product || !parsed.length || needsVariant}><Plus size={16} />{s.t('admAddAccounts')} ({parsed.length})</button>{!product ? <small className="muted">{s.t('admPickProduct')}</small> : variants.length > 0 && needsVariant && <small className="muted">{s.t('admPickAmount')}</small>}</div>
     </form>
     <div className="admin-table-wrap"><table className="admin-table">
       <thead><tr><th>{s.t('admProduct')}</th><th>{s.t('accountLogin')}</th><th>{s.t('accountSecret')}</th><th>{s.t('accountEmail')}</th><th>{s.t('admStatus')}</th><th><span className="sr-only">{s.t('admActions')}</span></th></tr></thead>
       <tbody>{accounts.map(a => <tr key={a.id}>
-        <td>{titleOf(a.productSlug)}{a.notes && <small className="muted">{a.notes}</small>}</td>
+        <td>{titleOf(a.productSlug)}<StockVariant account={a} product={products.find(p => p.slug === a.productSlug)} onAssign={value => assignVariant(a.id, value)} />{a.notes && <small className="muted">{a.notes}</small>}</td>
         <td dir="ltr"><code>{a.login}</code></td>
         <td dir="ltr">{hidden(a.id, 'secret', a.hasSecret)}</td>
         <td dir="ltr">{a.email ? <><code>{a.email}</code>{a.hasEmailPassword && <small className="muted">{hidden(a.id, 'emailPassword', a.hasEmailPassword)}</small>}</> : '—'}</td>

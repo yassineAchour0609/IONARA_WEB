@@ -28,6 +28,8 @@ function fromRow(row) {
   return {
     id: row.id,
     productSlug: row.product_slug,
+    planId: row.plan_id,
+    region: row.region_id,
     ...decrypted(row),
     status: row.status,
     orderNumber: row.order_number || null,
@@ -61,21 +63,37 @@ async function reveal(id) {
   return rows[0] ? fromRow(rows[0]) : null;
 }
 
-// Available / delivered counts per product.
+// Available / delivered counts per product, with the available codes per amount and region ("amount:region").
 async function stock() {
   const { rows } = await db.query(
-    `SELECT product_slug, COUNT(*) FILTER (WHERE status = 'available')::int AS available, COUNT(*) FILTER (WHERE status = 'delivered')::int AS delivered
-     FROM product_accounts GROUP BY product_slug`,
+    `SELECT product_slug, plan_id, region_id, COUNT(*) FILTER (WHERE status = 'available')::int AS available, COUNT(*) FILTER (WHERE status = 'delivered')::int AS delivered
+     FROM product_accounts GROUP BY product_slug, plan_id, region_id`,
   );
-  return Object.fromEntries(rows.map(r => [r.product_slug, { available: Number(r.available), delivered: Number(r.delivered) }]));
+  const map = {};
+  for (const r of rows) {
+    const entry = map[r.product_slug] ||= { available: 0, delivered: 0 };
+    entry.available += Number(r.available);
+    entry.delivered += Number(r.delivered);
+    if (r.plan_id || r.region_id) (entry.variants ||= {})[`${r.plan_id}:${r.region_id}`] = Number(r.available);
+  }
+  return map;
 }
 
-async function addMany(productSlug, entries) {
+// Amount and region the codes of a product are for; '' when the product leaves no choice. Null when one is missing or unknown.
+function variantOf(product, { planId = '', region = '' } = {}) {
+  const plan = product.plans?.length > 1 ? product.plans.find(pl => pl.id === planId) : null;
+  if (product.plans?.length > 1 && !plan) return null;
+  if (!(product.regions?.length > 1)) return { planId: plan?.id || '', region: '' };
+  const regionId = plan?.region || region;
+  return product.regions.some(r => r.id === regionId) ? { planId: plan?.id || '', region: regionId } : null;
+}
+
+async function addMany(productSlug, entries, { planId = '', region = '' } = {}) {
   return db.withTransaction(async tx => {
     for (const e of entries) {
       await tx.query(
-        'INSERT INTO product_accounts (id, product_slug, login, secret, email, email_password, notes) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-        [randomUUID(), productSlug, ...sealed(e)],
+        'INSERT INTO product_accounts (id, product_slug, plan_id, region_id, login, secret, email, email_password, notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [randomUUID(), productSlug, planId, region, ...sealed(e)],
       );
     }
     return entries.length;
@@ -87,6 +105,11 @@ async function update(id, fields) {
     `UPDATE product_accounts SET login = $2, secret = $3, email = $4, email_password = $5, notes = $6 WHERE id = $1 AND status = 'available' RETURNING *`,
     [id, ...sealed(fields)],
   );
+  return rows[0] ? masked(fromRow(rows[0])) : null;
+}
+
+async function setVariant(id, { planId, region }) {
+  const { rows } = await db.query("UPDATE product_accounts SET plan_id = $2, region_id = $3 WHERE id = $1 AND status = 'available' RETURNING *", [id, planId, region]);
   return rows[0] ? masked(fromRow(rows[0])) : null;
 }
 
@@ -104,7 +127,7 @@ async function forOrders(orderIds) {
     [orderIds, await settings.warrantyDays()],
   );
   const map = {};
-  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, ...decrypted(row), warranty: warrantyOf(row) });
+  for (const row of rows) (map[row.order_id] ||= []).push({ productSlug: row.product_slug, planId: row.plan_id, region: row.region_id, ...decrypted(row), warranty: warrantyOf(row) });
   return map;
 }
 
@@ -118,74 +141,122 @@ async function encryptLegacy() {
   return rows.length;
 }
 
-const slugOf = productId => String(productId || '').split(':')[0];
-function unitsBySlug(order) {
-  const wanted = {};
-  for (const item of order.items) wanted[slugOf(item.productId)] = (wanted[slugOf(item.productId)] || 0) + item.quantity;
-  return wanted;
-}
-
 // Served on the player's own account rather than with an account or code from the stock: top-ups, passes,
 // and products asking for the player's ID.
 const HAND_DELIVERED_CATEGORIES = ['currencies', 'passes'];
 const HAND_DELIVERED_FIELDS = ['consoleId', 'eaId', 'microsoftEmail', 'riotId', 'giftRecipient'];
 
-// For each product: how many accounts are available, and whether the admin serves it by hand. By hand means:
-// - a card sold in several regions: stock lines do not say which region they are for, so nobody may receive
-//   a code for the wrong one;
-// - a product served on the player's own account, as long as no account was ever stocked for it;
-// - a product that is no longer in the catalog, since nothing can be stocked for it.
-async function supplyOf(slugs, q = db) {
-  if (!slugs.length) return {};
+// What an order line asks for. Its productId is slug[:amount][:region]; with one part only, the product tells which it is.
+function parseLine(item, products) {
+  const [slug, a = '', b = ''] = String(item.productId || '').split(':');
+  const product = products[slug];
+  const isRegion = !b && product?.regions?.some(r => r.id === a) && !product.plans?.some(pl => pl.id === a);
+  return {
+    slug, title: item.title, quantity: item.quantity,
+    planId: isRegion ? '' : a, region: isRegion ? a : b,
+    needsPlan: product?.plans?.length > 1, needsRegion: product?.regions?.length > 1,
+  };
+}
+
+// A code recorded for an amount or region only serves that one. One recorded without it serves the products
+// that leave no doubt (a single amount, a single region).
+const fits = (line, a) => (a.planId === line.planId || (!a.planId && !line.needsPlan))
+  && (a.region === line.region || (!a.region && !line.needsRegion));
+
+// Units of each line still to hand over. Accounts delivered before amounts were recorded count for any line of their product.
+function withNeeds(lines, delivered) {
+  const left = [...delivered];
+  const take = (line, match) => {
+    while (line.needed > 0) {
+      const i = left.findIndex(a => a.productSlug === line.slug && match(a));
+      if (i < 0) return;
+      left.splice(i, 1);
+      line.needed--;
+    }
+  };
+  const result = lines.map(line => ({ ...line, needed: line.quantity }));
+  for (const line of result) take(line, a => a.planId === line.planId && a.region === line.region);
+  for (const line of result) take(line, a => fits(line, a));
+  for (const line of result) take(line, a => !a.planId && !a.region);
+  return result;
+}
+
+async function productsOf(slugs, q = db) {
   const { rows } = await q.query(
-    `SELECT w.slug, p.slug IS NOT NULL AS known, p.data->>'accountField' AS account_field, p.data->>'category' AS category,
-       COALESCE(jsonb_array_length(p.data->'regions'), 0) AS regions,
-       (SELECT COUNT(*) FROM product_accounts a WHERE a.product_slug = w.slug)::int AS tracked,
-       (SELECT COUNT(*) FROM product_accounts a WHERE a.product_slug = w.slug AND a.status = 'available')::int AS available
-     FROM unnest($1::text[]) AS w(slug) LEFT JOIN products p ON p.slug = w.slug`,
+    `SELECT slug, data->>'category' AS category, data->>'accountField' AS account_field, data->'codeDelivery' = 'true'::jsonb AS code_delivery,
+       data->'plans' AS plans, data->'regions' AS regions FROM products WHERE slug = ANY($1::text[])`,
     [slugs],
   );
-  return Object.fromEntries(rows.map(r => {
-    const byHand = !Number(r.tracked) && (!r.known || HAND_DELIVERED_CATEGORIES.includes(r.category) || HAND_DELIVERED_FIELDS.includes(r.account_field));
-    return [r.slug, { available: Number(r.available), manual: Number(r.regions) > 1 || byHand }];
-  }));
+  return Object.fromEntries(rows.map(r => [r.slug, r]));
 }
+
+async function countsOf(slugs, q = db) {
+  const { rows } = await q.query(
+    `SELECT product_slug, plan_id, region_id, COUNT(*)::int AS tracked, COUNT(*) FILTER (WHERE status = 'available')::int AS available
+     FROM product_accounts WHERE product_slug = ANY($1::text[]) GROUP BY product_slug, plan_id, region_id`,
+    [slugs],
+  );
+  return rows.map(r => ({ productSlug: r.product_slug, planId: r.plan_id, region: r.region_id, tracked: Number(r.tracked), available: Number(r.available) }));
+}
+
+// For an order line: how many accounts are available, and whether the admin serves it by hand. By hand means:
+// - a card sold in several regions, as long as no code was ever stocked for the region bought;
+// - a product served on the player's own account, as long as no account was ever stocked for it;
+// - a product that is no longer in the catalog, since nothing can be stocked for it.
+// A product marked "delivered with a code from the stock" is never served by hand.
+function supplyOf(line, products, counts) {
+  const product = products[line.slug];
+  const own = counts.filter(c => c.productSlug === line.slug);
+  const available = own.filter(c => fits(line, c)).reduce((n, c) => n + c.available, 0);
+  const tracked = own.some(c => !line.needsRegion || (c.region && c.region === line.region));
+  const byHand = !product || line.needsRegion || HAND_DELIVERED_CATEGORIES.includes(product.category) || HAND_DELIVERED_FIELDS.includes(product.account_field);
+  return { available, manual: !tracked && !product?.code_delivery && byHand };
+}
+
+const slugsOf = orders => [...new Set(orders.flatMap(o => o.items.map(i => String(i.productId || '').split(':')[0])))];
 
 // What each order still needs before it can be delivered (admin list), one array per order:
-// { slug, title, needed, available, manual } per product with units left to hand over.
+// { slug, planId?, region?, title, needed, available, manual } per line with units left to hand over.
 async function pendingFor(orders) {
-  const supply = await supplyOf([...new Set(orders.flatMap(o => Object.keys(unitsBySlug(o))))]);
-  return orders.map(order => Object.entries(unitsBySlug(order)).map(([slug, quantity]) => ({
-    slug,
-    title: order.items.filter(i => slugOf(i.productId) === slug).map(i => i.title).join(', '),
-    needed: quantity - order.deliveredAccounts.filter(a => a.productSlug === slug).length,
-    ...supply[slug],
-  })).filter(line => line.needed > 0));
+  const slugs = slugsOf(orders);
+  if (!slugs.length) return orders.map(() => []);
+  const [products, counts] = await Promise.all([productsOf(slugs), countsOf(slugs)]);
+  return orders.map(order => withNeeds(order.items.map(i => parseLine(i, products)), order.deliveredAccounts)
+    .filter(line => line.needed > 0)
+    .map(line => ({
+      slug: line.slug,
+      ...(line.needsPlan ? { planId: line.planId } : {}),
+      ...(line.needsRegion ? { region: line.region } : {}),
+      title: line.title, needed: line.needed, ...supplyOf(line, products, counts),
+    })));
 }
 
-// Gives the order one available account per purchased unit. Returns { missing, manual }: units the stock
-// could not serve, and units the admin serves by hand (see supplyOf).
+// Gives the order one available account per purchased unit, of the amount and region bought. Returns
+// { missing, manual }: units the stock could not serve, and units the admin serves by hand (see supplyOf).
 // `complete`: all or nothing, no account leaves the stock when some are missing.
 async function assignToOrder(order, { complete = false } = {}) {
   const defaultWarranty = await settings.warrantyDays();
   return db.withTransaction(async tx => {
     // Two confirmations of the same order at once must not hand over its accounts twice.
     await tx.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order._id]);
-    const wanted = unitsBySlug(order);
-    const supply = await supplyOf(Object.keys(wanted), tx);
+    const slugs = slugsOf([order]);
+    const products = await productsOf(slugs, tx);
+    const counts = await countsOf(slugs, tx);
+    const { rows: done } = await tx.query('SELECT product_slug, plan_id, region_id FROM product_accounts WHERE order_id = $1', [order._id]);
+    const lines = withNeeds(order.items.map(i => parseLine(i, products)), done.map(r => ({ productSlug: r.product_slug, planId: r.plan_id, region: r.region_id })));
     const picks = [];
     let missing = 0, manual = 0;
-    for (const [slug, quantity] of Object.entries(wanted)) {
-      const { rows: done } = await tx.query('SELECT COUNT(*)::int AS n FROM product_accounts WHERE product_slug = $1 AND order_id = $2', [slug, order._id]);
-      const need = quantity - Number(done[0].n);
-      if (need <= 0) continue;
-      if (supply[slug].manual) { manual += need; continue; }
+    for (const line of lines) {
+      if (line.needed <= 0) continue;
+      if (supplyOf(line, products, counts).manual) { manual += line.needed; continue; }
       const { rows: picked } = await tx.query(
-        "SELECT id FROM product_accounts WHERE product_slug = $1 AND status = 'available' ORDER BY created_at LIMIT $2 FOR UPDATE",
-        [slug, need],
+        `SELECT id FROM product_accounts WHERE product_slug = $1 AND status = 'available' AND id <> ALL($3::uuid[])
+           AND (plan_id = $4 OR (plan_id = '' AND NOT $5::boolean)) AND (region_id = $6 OR (region_id = '' AND NOT $7::boolean))
+         ORDER BY created_at LIMIT $2 FOR UPDATE`,
+        [line.slug, line.needed, picks, line.planId, Boolean(line.needsPlan), line.region, Boolean(line.needsRegion)],
       );
       picks.push(...picked.map(p => p.id));
-      missing += need - picked.length;
+      missing += line.needed - picked.length;
     }
     if (picks.length && !(complete && missing)) {
       await tx.query(
@@ -198,4 +269,4 @@ async function assignToOrder(order, { complete = false } = {}) {
   });
 }
 
-module.exports = { list, reveal, stock, addMany, update, remove, forOrders, pendingFor, assignToOrder, encryptLegacy };
+module.exports = { list, reveal, stock, variantOf, addMany, update, setVariant, remove, forOrders, pendingFor, assignToOrder, encryptLegacy };

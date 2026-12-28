@@ -151,6 +151,14 @@ function accountFields(body) {
   return { login, secret, email, emailPassword, notes };
 }
 
+// Products sold in several amounts or regions: the codes must say which one they are for.
+function accountVariant(product, body) {
+  const pick = v => typeof v === 'string' ? v : '';
+  const variant = Account.variantOf(product, { planId: pick(body?.planId), region: pick(body?.region) });
+  if (!variant) throw new ApiError(400, 'ACCOUNT_VARIANT_REQUIRED');
+  return variant;
+}
+
 router.get('/accounts', asyncRoute(async (req, res) => {
   const productSlug = typeof req.query.product === 'string' ? req.query.product : '';
   const status = ['available', 'delivered'].includes(req.query.status) ? req.query.status : '';
@@ -159,11 +167,13 @@ router.get('/accounts', asyncRoute(async (req, res) => {
 
 router.post('/accounts', asyncRoute(async (req, res) => {
   const productSlug = typeof req.body.productSlug === 'string' ? req.body.productSlug : '';
-  if (!await Product.find(productSlug)) throw new ApiError(404, 'NOT_FOUND');
+  const product = await Product.find(productSlug);
+  if (!product) throw new ApiError(404, 'NOT_FOUND');
+  const variant = accountVariant(product, req.body);
   const entries = Array.isArray(req.body.accounts) ? req.body.accounts : [];
   if (!entries.length || entries.length > 500) throw new ApiError(400, 'INVALID_ACCOUNT');
-  const added = await Account.addMany(productSlug, entries.map(accountFields));
-  await audit.record(req, 'accounts.add', productSlug, `${added} account(s)`);
+  const added = await Account.addMany(productSlug, entries.map(accountFields), variant);
+  await audit.record(req, 'accounts.add', productSlug, [`${added} account(s)`, variant.planId, variant.region].filter(Boolean).join(' · '));
   res.status(201).json({ added, stock: await Account.stock() });
 }));
 
@@ -182,6 +192,18 @@ router.put('/accounts/:id', asyncRoute(async (req, res) => {
   if (!account) throw new ApiError(404, 'NOT_FOUND');
   await audit.record(req, 'accounts.update', req.params.id, account.productSlug);
   res.json({ account });
+}));
+
+// Says which amount / region a code in stock is for (codes added before this was recorded).
+router.patch('/accounts/:id', asyncRoute(async (req, res) => {
+  const existing = /^[0-9a-f-]{36}$/i.test(req.params.id) ? await Account.reveal(req.params.id) : null;
+  const product = existing && await Product.find(existing.productSlug);
+  if (!product) throw new ApiError(404, 'NOT_FOUND');
+  const variant = accountVariant(product, req.body);
+  const account = await Account.setVariant(existing.id, variant);
+  if (!account) throw new ApiError(404, 'NOT_FOUND');
+  await audit.record(req, 'accounts.update', existing.id, [existing.productSlug, variant.planId, variant.region].filter(Boolean).join(' · '));
+  res.json({ account, stock: await Account.stock() });
 }));
 
 router.delete('/accounts/:id', asyncRoute(async (req, res) => {
