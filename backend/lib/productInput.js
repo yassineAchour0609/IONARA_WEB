@@ -88,6 +88,8 @@ function parseProduct(body, { slug: fixedSlug } = {}) {
   const description = text(body.description, 'description', { optional: true, max: 2000 });
   if (description) product.description = description;
   if (accountField) product.accountField = accountField;
+  // Always delivered with a code from the stock, also in the categories the admin can serve by hand.
+  if (body.codeDelivery) product.codeDelivery = true;
   const promotion = sale(body.sale);
   if (promotion) product.sale = promotion;
   const trailerUrl = text(body.trailerUrl, 'trailerUrl', { optional: true, max: 500 });

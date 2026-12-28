@@ -140,6 +140,9 @@ ol.admin-steps { display: grid; gap: 6px; padding-inline-start: 20px; list-style
 @media (max-width: 900px) { .admin-account-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .admin-account-fields { grid-template-columns: 1fr; } }
 
+.admin-variant-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-variant-missing { display: block; max-width: 100%; margin-top: 4px; border-color: var(--warning); color: var(--warning); }
+
 /* Payment receipt on an order card */
 .admin-receipt { display: inline-flex; align-items: center; justify-self: start; gap: 12px; max-width: 100%; padding: 8px 14px 8px 8px; border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--text); font-size: 0.875rem; }
 a.admin-receipt:hover { border-color: var(--brand-line); }

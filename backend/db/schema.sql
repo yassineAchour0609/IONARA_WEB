@@ -110,6 +110,9 @@ CREATE INDEX IF NOT EXISTS idx_accounts_order ON product_accounts (order_id);
 -- E-mail linked to the game account and that e-mail's password, handed over with the account.
 ALTER TABLE product_accounts ADD COLUMN IF NOT EXISTS email VARCHAR(255) NOT NULL DEFAULT '';
 ALTER TABLE product_accounts ADD COLUMN IF NOT EXISTS email_password VARCHAR(500) NOT NULL DEFAULT '';
+-- Amount and region a code is for, so a customer never receives a code of another amount or region ('' = not specified).
+ALTER TABLE product_accounts ADD COLUMN IF NOT EXISTS plan_id VARCHAR(60) NOT NULL DEFAULT '';
+ALTER TABLE product_accounts ADD COLUMN IF NOT EXISTS region_id VARCHAR(60) NOT NULL DEFAULT '';
 
 -- Product images uploaded from the admin panel.
 CREATE TABLE IF NOT EXISTS images (
