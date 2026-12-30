@@ -7,26 +7,27 @@
   :root { --bar: 78px; --notch: 268px; --slant: -18deg; --header-offset: 94px; }
 
   /* The header keeps its height when the notch closes, so nothing moves in the page. */
-  .site-header { height: calc(var(--bar) + 36px); border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+  .site-header { --span: calc(var(--notch) * 352 / 328); height: calc(var(--bar) + 36px); border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
   html.scrolled .site-header { box-shadow: none; }
-  .site-header::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: var(--bar); background: linear-gradient(180deg, #0a0a14, #11101f); transition: box-shadow 200ms; }
+  .site-header::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: calc(var(--bar) - 2px); background: linear-gradient(180deg, #0a0a14, #11101f); transition: box-shadow 200ms; }
   html.scrolled .site-header::before { box-shadow: 0 14px 40px rgb(0 0 0 / 0.55); }
   .header-row, .mobile-nav { pointer-events: auto; }
 
-  /* ---------- The bright line and its notch ---------- */
+  /* ---------- The bright line and its notch ----------
+     The line stops before the corners: the drawing of the notch (--span wide) goes on from there. */
   .site-header::after {
     inset: calc(var(--bar) - 2px) 0 auto; height: 2px; opacity: 1; filter: drop-shadow(0 0 6px rgb(150 110 255 / 0.9));
-    background: linear-gradient(90deg, rgb(91 92 246 / 0.15), #6d6cff calc(50% - var(--notch) / 2), transparent 0 calc(50% + var(--notch) / 2), #ff5ec4 0, rgb(255 94 196 / 0.15));
+    background: linear-gradient(90deg, #1c1b3f, #6d6cff calc(50% - var(--span) / 2 + 0.5px), transparent 0 calc(50% + var(--span) / 2 - 0.5px), #ff5ec4 0, #341c38);
   }
-  .nav-notch { position: absolute; z-index: -2; top: calc(var(--bar) - 1px); left: calc(50% - var(--notch) / 2); display: block; width: var(--notch); height: 36px; overflow: visible; filter: drop-shadow(0 0 6px rgb(168 100 240 / 0.8)); transition: transform 320ms var(--ease); }
+  .nav-notch { position: absolute; z-index: -2; top: calc(var(--bar) - 2px); left: calc(50% - var(--span) / 2); display: block; width: var(--span); height: 38px; overflow: visible; filter: drop-shadow(0 0 6px rgb(168 100 240 / 0.8)); transition: transform 320ms var(--ease); }
   /* Closes the line where the notch was. */
-  .header-row::after { content: ""; position: absolute; top: calc(var(--bar) - 2px); left: calc(50% - var(--notch) / 2); width: var(--notch); height: 2px; background: linear-gradient(90deg, #6d6cff, #c07bff, #ff5ec4); opacity: 0; transition: opacity 200ms; pointer-events: none; }
+  .header-row::after { content: ""; position: absolute; top: calc(var(--bar) - 2px); left: calc(50% - var(--span) / 2); width: var(--span); height: 2px; background: linear-gradient(90deg, #6d6cff, #c07bff, #ff5ec4); filter: drop-shadow(0 0 6px rgb(150 110 255 / 0.9)); opacity: 0; transition: opacity 200ms; pointer-events: none; }
   .site-header .brand { position: absolute; z-index: 1; left: 50%; top: 13px; translate: -50% 0; margin: 0; transform-origin: 50% 0; transition: transform 320ms var(--ease); }
   .site-header .brand img { height: 78px; filter: drop-shadow(0 0 14px rgb(168 85 247 / 0.5)); }
 
   /* While the page scrolls, or under an open menu, the notch slides up behind the bar. */
   :is(html.scrolled .site-header, .site-header:has(.nav-mega-item[data-open], .header-search.is-expanded, .mobile-nav)) {
-    & .nav-notch { transform: translateY(-38px); }
+    & .nav-notch { transform: translateY(-40px); }
     & .header-row::after { opacity: 1; }
     & .brand { transform: translateY(-3px) scale(0.72); }
   }
@@ -70,6 +71,9 @@
   .header-row { padding-inline: 24px; }
   .nav-cells { display: flex; height: 100%; }
   .nav-cells li { height: 100%; }
+  /* The slant of the cells next to the logo ends at the corner of the notch. */
+  .nav-start { padding-inline-end: 13px; }
+  .nav-end { padding-inline-start: 13px; }
   .nav-cell, .nav-mega-item {
     position: relative; height: calc(var(--bar) - 2px); transform: skewX(var(--slant)); isolation: isolate;
     color: #bdbcd2; font: 600 0.9375rem var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; transition: color 150ms;
@@ -97,6 +101,7 @@
   .nav-locale { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-sm); color: #fff; font: 600 0.8125rem var(--font-head); }
   .nav-locale:hover { background: rgb(255 255 255 / 0.1); }
   .nav-locale select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+  .nav-locale svg { transition: rotate 320ms var(--ease); }
   .nav-locale:has(select:focus-visible) { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 
   /* ---------- Catalogue menu: whole on a laptop screen, without scrolling ---------- */
