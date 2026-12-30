@@ -58,14 +58,15 @@ export function NavCatalog({ open, setOpen, trigger, onEnter, onLeave, onKey }: 
   </span>;
 }
 
-/** The notch that holds the logo, hanging under the bar. It slides behind the bar once the page scrolls. */
+/** The notch that holds the logo, hanging under the bar. It slides behind the bar once the page scrolls.
+    Its line starts and ends flat, on 12 units each side, so it joins the line of the bar without a step. */
 export function NavNotch() {
-  return <svg className="nav-notch" viewBox="0 0 328 36" preserveAspectRatio="none" aria-hidden="true">
+  return <svg className="nav-notch" viewBox="0 0 352 38" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <linearGradient id="nav-notch-line" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#6d6cff" /><stop offset="0.5" stopColor="#c07bff" /><stop offset="1" stopColor="#ff5ec4" /></linearGradient>
       <linearGradient id="nav-notch-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#11101f" /><stop offset="1" stopColor="#17142e" /></linearGradient>
     </defs>
-    <path d="M0 0H328L292 35H36Z" fill="url(#nav-notch-fill)" />
-    <path d="M0 0L36 35H292L328 0" fill="none" stroke="url(#nav-notch-line)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    <path d="M12 0H340V1L304 36H48L12 1Z" fill="url(#nav-notch-fill)" />
+    <path d="M0 1H12L48 36H304L340 1H352" fill="none" stroke="url(#nav-notch-line)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
   </svg>;
 }

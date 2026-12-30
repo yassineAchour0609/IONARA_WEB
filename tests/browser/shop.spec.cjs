@@ -257,6 +257,25 @@ test('navigation bar marks the category of the page, follows the catalogue tabs 
   await page.mouse.wheel(0, -700);
   await expect.poll(logoHeight).toBeGreaterThan(70);
 });
+test('header joins the logo notch and the product color, and its language list opens in the style of the shop', async ({ page }) => {
+  await page.goto('/catalogue');
+  await page.goto(await page.locator('.product-card a[href^="/produit/"]').first().getAttribute('href'));
+  // The color of the product starts at the top of the screen, behind the bar.
+  expect((await page.locator('.pdp-ambient').boundingBox()).y).toBe(0);
+  // The cells beside the logo stop at the corners of the notch, whose line has 12 flat units of 352 on each side.
+  const notch = await page.locator('.nav-notch').boundingBox();
+  const flat = notch.width * 12 / 352;
+  const before = await page.locator('.nav-start .nav-cell').last().boundingBox();
+  const after = await page.locator('.nav-end .nav-cell').first().boundingBox();
+  expect(before.x + before.width).toBeLessThanOrEqual(notch.x + flat + 1);
+  expect(after.x).toBeGreaterThanOrEqual(notch.x + notch.width - flat - 1);
+  const languages = page.getByRole('combobox', { name: 'Langue', exact: true });
+  await languages.click();
+  const english = languages.getByRole('option', { name: 'English' });
+  await expect(english).toBeInViewport();
+  await english.click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
 test('header search shows live database results, supports the keyboard and opens the filtered catalog', async ({ page }) => {
   // The field is always there on a wide screen. On the others, a button opens it over the bar.
   await page.setViewportSize({ width: 1900, height: 1000 });

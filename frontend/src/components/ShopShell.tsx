@@ -22,7 +22,7 @@ function LocaleControls() {
   const s = useShop();
   return <div className="locale-controls">
     <label className="select-label"><Globe2 size={15} aria-hidden="true" /><span className="sr-only">{s.t('language')}</span>
-      <select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
+      <select className="locale-list" aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
     </label>
     {s.onlinePayment.currencies.length > 1 && <label className="select-label"><span className="sr-only">{s.t('currency')}</span>
       <select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}>{s.onlinePayment.currencies.map(c => <option key={c}>{c}</option>)}</select>
@@ -30,12 +30,12 @@ function LocaleControls() {
   </div>;
 }
 
-/** Language (and currency, when there is a choice) in the header of wide screens: an icon over the native list. */
+/** Language (and currency, when there is a choice) in the header of wide screens: an icon over the list (styles/select.css). */
 function CompactLocale() {
   const s = useShop();
   return <>
     <label className="nav-locale" title={s.t('language')}><Globe2 size={20} aria-hidden="true" />
-      <select aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
+      <select className="locale-list" aria-label={s.t('language')} value={s.locale} onChange={e => s.setLocale(e.target.value as Locale)}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
     </label>
     {s.onlinePayment.currencies.length > 1 && <label className="nav-locale" title={s.t('currency')}><b aria-hidden="true">{s.currency}</b>
       <select aria-label={s.t('currency')} value={s.currency} onChange={e => s.setCurrency(e.target.value as CurrencyCode)}>{s.onlinePayment.currencies.map(c => <option key={c}>{c}</option>)}</select>
