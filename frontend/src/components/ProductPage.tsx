@@ -19,7 +19,7 @@ import { LibraryShowcase, formatCount } from './GameLibrary';
 import { Countdown, OldPrice } from './Price';
 import { NotFoundView } from './NotFoundView';
 
-const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'crypto'] as const;
+const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'ooredoo', 'crypto'] as const;
 
 function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return <span className="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <Star key={i} size={size} fill={i <= Math.round(value) ? 'currentColor' : 'none'} />)}</span>;

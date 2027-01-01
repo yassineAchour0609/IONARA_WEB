@@ -16,7 +16,7 @@ import { isLastTap } from './PageTransition';
 import { paymentLogo } from '@/lib/paymentLogos';
 
 const infoLinks: [string, MessageKey][] = [['/services', 'services'], ['/a-propos', 'about'], ['/contact', 'contact']];
-const FOOTER_PAYMENTS = ['visa', 'mastercard', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'usdt'] as const;
+const FOOTER_PAYMENTS = ['visa', 'mastercard', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'ooredoo', 'usdt'] as const;
 
 function LocaleControls() {
   const s = useShop();
