@@ -156,6 +156,8 @@ export interface Order {
   pendingDelivery?: { slug: string; planId?: string; region?: string; title: string; needed: number; available: number; manual: boolean }[];
   discount?: number;
   subtotal?: number;
+  // Extra for paying with Ooredoo credit, already included in the total.
+  paymentFee?: number;
 }
 
 /** `variants`: available codes per amount and region, keyed "amount:region". */

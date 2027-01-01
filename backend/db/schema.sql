@@ -225,3 +225,6 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS review_request VARCHAR(16) NOT NULL DEFAULT '';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS review_request_attempts INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_orders_review_request ON orders (delivered_at) WHERE review_request = 'pending';
+
+-- Extra charged for the payment method (Ooredoo credit, lib/paymentFee.js), already included in the total.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_fee NUMERIC(12, 3) NOT NULL DEFAULT 0;

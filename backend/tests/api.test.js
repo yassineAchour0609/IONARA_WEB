@@ -124,7 +124,7 @@ test('rejects invalid quantities, missing currency prices, fake providers and in
       notes: 'Riot ID: Player#TN1',
       items: [{ slug: 'valorant-points', planId: 'vp-1000', quantity: 1 }],
     }).expect(201);
-    assert.equal(res.body.order.total, 40);
+    assert.equal(res.body.order.total, method === 'solde ooredoo' ? 56 : 40);
     assert.equal(res.body.order.paymentMethod, method);
     assert.equal(res.body.order.confirmationChannel, 'instagram');
     assert.equal(res.body.order.notes, 'Riot ID: Player#TN1');

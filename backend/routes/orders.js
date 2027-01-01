@@ -5,6 +5,7 @@ const Receipt = require('../models/Receipt');
 const Account = require('../models/Account');
 const { protect } = require('../middleware/auth');
 const { quoteOrder } = require('../lib/catalog');
+const { isOoredoo, withPaymentFee } = require('../lib/paymentFee');
 const { ApiError, asyncRoute } = require('../lib/errors');
 const { awardOrderPoints } = require('../lib/loyalty');
 const { getCardProvider } = require('../lib/payments');
@@ -85,6 +86,8 @@ router.post('/', asyncRoute(async (req, res) => {
   if (!['manual', 'd17', 'flouci', 'wafacash', 'isizitounapayment', 'izi', 'virmentbancaire', 'virement', 'solde_ooredoo', 'solde ooredoo', 'ooredoo', 'edinar', 'sobflous', 'crypto', 'online', 'usdt_trc20'].includes(paymentMethod)) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   if (CRYPTO_METHODS.includes(paymentMethod) && !cryptoEnabled()) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   if (paymentMethod === 'online' && (currency !== 'TND' || !await getCardProvider())) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
+  // Ooredoo credit is in dinars, and so is the rule of its extra charge.
+  if (isOoredoo(paymentMethod) && currency !== 'TND') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   // USDT is pegged to the dollar, so TRC20 orders are priced in USD and paid 1 USD = 1 USDT.
   const trc20Address = paymentMethod === 'usdt_trc20' ? await settings.get('trc20Address') : '';
   if (paymentMethod === 'usdt_trc20' && (currency !== 'USD' || !trc20.isTronAddress(trc20Address))) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
@@ -95,7 +98,7 @@ router.post('/', asyncRoute(async (req, res) => {
   const isGift = Boolean(req.body.isGift);
   const giftRecipientName = isGift && typeof req.body.giftRecipientName === 'string' ? req.body.giftRecipientName.trim().slice(0, 100) : '';
   const giftMessage = isGift && typeof req.body.giftMessage === 'string' ? req.body.giftMessage.trim().slice(0, 240) : '';
-  const pricing = await quoteOrder(items, currency, promoCode, req.user._id);
+  const pricing = withPaymentFee(await quoteOrder(items, currency, promoCode, req.user._id), paymentMethod);
   // The customer agreed to a total: when a sale ended or a price changed meanwhile, they see the new one first.
   if (req.body.expectedTotal !== undefined && req.body.expectedTotal !== pricing.total) throw new ApiError(409, 'PRICE_CHANGED');
   // A USDT order needs its own unique amount (total + a few thousandths) so its payment can be told apart.

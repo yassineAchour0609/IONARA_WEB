@@ -18,7 +18,8 @@ async function startPayment(order) {
   const provider = await requireProvider({ newPayment: true });
   if (order.paymentStatus === 'paid') throw new ApiError(409, 'ALREADY_PAID');
   if (order.status === 'cancelled' || order.currency !== 'TND') throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
-  const amountMillimes = Math.round(order.total * 1000);
+  // An order first placed with Ooredoo credit loses its extra charge once the customer pays by card.
+  const amountMillimes = Math.round((order.total - order.paymentFee) * 1000);
   if (!Number.isInteger(amountMillimes) || amountMillimes <= 0) throw new ApiError(400, 'PAYMENT_UNAVAILABLE');
   const current = order.onlinePayment;
   const stillValid = current?.reference && current.status === 'pending' && current.provider === provider.name
@@ -44,6 +45,8 @@ async function startPayment(order) {
   }
   await Order.updateWhere('id = $1 AND payment_status = \'unpaid\'', [order._id], {
     paymentMethod: 'online',
+    paymentFee: 0,
+    total: amountMillimes / 1000,
     onlineProvider: provider.name,
     onlineReference: session.reference,
     onlinePayUrl: session.payUrl,
