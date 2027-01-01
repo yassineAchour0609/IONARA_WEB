@@ -93,6 +93,10 @@ export interface Product {
   isFeatured?: boolean;
 }
 
+/** Presentation of a game, written from its publisher's page (lib/game-descriptions.json). */
+export interface GameDescriptionText { tags: string[]; intro: string; features: { title: string; text: string }[]; outro: string }
+export type GameDescription = Record<'fr' | 'en' | 'ar', GameDescriptionText>;
+
 export interface ProductReview {
   id: string; 
   authorName: string; 
