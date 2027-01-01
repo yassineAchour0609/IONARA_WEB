@@ -273,6 +273,12 @@ test('header joins the logo notch and the product color, and its language list o
   const after = await page.locator('.nav-end .nav-cell').first().boundingBox();
   expect(before.x + before.width).toBeLessThanOrEqual(notch.x + flat + 1);
   expect(after.x).toBeGreaterThanOrEqual(notch.x + notch.width - flat - 1);
+  // Under the pointer, the light of a cell rises to the top of the bar.
+  const cell = page.locator('.nav-start .nav-cell').last();
+  const light = () => cell.evaluate(e => getComputedStyle(e, '::before').transform);
+  expect(await light()).toBe('matrix(1, 0, 0, 0, 0, 0)');
+  await cell.hover();
+  await expect.poll(light).toBe('none');
   const languages = page.getByRole('combobox', { name: 'Langue', exact: true });
   await languages.click();
   const english = languages.getByRole('option', { name: 'English' });
