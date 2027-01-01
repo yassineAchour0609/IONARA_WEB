@@ -5,7 +5,7 @@ import { ChevronRight, Cpu, Headset, Heart, PlayCircle, BookOpen, ShieldCheck, S
 import { useShop } from '@/context/ShopContext';
 import { api } from '@/lib/api';
 import type { MessageKey } from '@/i18n';
-import type { ProductReview } from '@/types';
+import type { GameDescription, ProductReview } from '@/types';
 import { ProductCard } from './ProductCard';
 import { playerFieldKeyFor } from './ShopDialogs';
 import { platformIcon } from './CatalogMegaMenu';
@@ -17,6 +17,7 @@ import { plansFor, regionName } from '@/lib/regions';
 import { guideFor } from '@/lib/guides';
 import { LibraryShowcase, formatCount } from './GameLibrary';
 import { Countdown, OldPrice } from './Price';
+import { GameDescriptionCard } from './GameDescriptionCard';
 import { NotFoundView } from './NotFoundView';
 
 const PAYMENT_LOGOS = ['visa', 'd17', 'flouci', 'wafacash', 'izi', 'virement', 'ooredoo', 'crypto'] as const;
@@ -36,7 +37,7 @@ function StarPicker({ value, onChange, labelledBy }: { value: number; onChange: 
   </div>;
 }
 
-export function ProductPage({ slug }: { slug: string }) {
+export function ProductPage({ slug, details }: { slug: string; details?: GameDescription }) {
   const s = useShop();
   const live = s.catalog.find(p => p.slug === slug);
   const [planId, setPlanId] = useState(() => live?.defaultPlan && live.plans?.some(pl => pl.id === live.defaultPlan) ? live.defaultPlan : live?.plans?.[0]?.id || '');
@@ -207,6 +208,7 @@ export function ProductPage({ slug }: { slug: string }) {
     </div>
 
     <section className="container pdp-details">
+      {details && <GameDescriptionCard title={title} platform={product.platform} details={details} />}
       {libraryCount > 0 && <LibraryShowcase product={product} />}
       {showIncluded && <article className="pdp-card">
         <h2>{s.t('included')}</h2>
