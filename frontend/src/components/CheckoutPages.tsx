@@ -21,7 +21,7 @@ const MANUAL_METHODS: PayOption[] = [
   { id: 'wafacash', label: 'payWafacash', logos: ['wafacash'] },
   { id: 'isizitounapayment', label: 'payIzi', logos: ['izi'] },
   { id: 'virmentbancaire', label: 'payVirement', logos: ['virement'] },
-  { id: OOREDOO, label: 'payOoredoo', logos: [] },
+  { id: OOREDOO, label: 'payOoredoo', logos: ['ooredoo'] },
   { id: 'crypto', label: 'payCrypto', logos: ['crypto'] },
   // RedotPay is set aside for now: put this line back to offer it again (the backend accepts it again too, see routes/orders.js).
   // { id: 'redotpay', label: 'payRedotpay', logos: ['redotpay'] },
@@ -178,7 +178,7 @@ export function CartPage() {
 
 function PaymentLogos() {
   const s = useShop();
-  const logos = ['visa', 'mastercard', 'usdt', 'd17', 'flouci', 'wafacash', 'izi'].filter(l => l === 'usdt' ? s.onlinePayment.crypto : s.onlinePayment.enabled || (l !== 'visa' && l !== 'mastercard'));
+  const logos = ['visa', 'mastercard', 'usdt', 'd17', 'flouci', 'wafacash', 'izi', 'ooredoo'].filter(l => l === 'usdt' ? s.onlinePayment.crypto : s.onlinePayment.enabled || (l !== 'visa' && l !== 'mastercard'));
   return <div className="co-logos" aria-hidden="true">
     {logos.map(l => <img key={l} src={paymentLogo(l)} alt="" width="38" height="24" />)}
   </div>;
@@ -336,7 +336,7 @@ export function CheckoutPage() {
                   <input type="radio" name="paymentMethod" value={m.id} checked={active} onChange={() => choosePayment(m.id)} />
                   <span className="co-radio" aria-hidden="true" />
                   <span className="co-method-logos">
-                    {m.logos.length ? m.logos.map(l => <img key={l} src={paymentLogo(l)} alt="" width="44" height="28" />) : <span className="co-logo-text">Ooredoo</span>}
+                    {m.logos.map(l => <img key={l} src={paymentLogo(l)} alt="" width="44" height="28" />)}
                     {m.id === 'online' && <span className="co-andmore">{s.t('andMore')}</span>}
                   </span>
                   <span className="co-method-name">{s.t(m.label)}</span>

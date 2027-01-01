@@ -105,7 +105,6 @@
 .co-method-head input:focus-visible + .co-radio { outline: 2px solid var(--brand-text); outline-offset: 2px; }
 .co-method-logos { display: flex; align-items: center; gap: 4px; }
 .co-method-logos img { width: auto; height: 24px; border-radius: var(--r-xs); }
-.co-logo-text { padding: 3px 6px; border: 1px solid currentColor; border-radius: var(--r-xs); color: #ff5a5f; font: 700 0.75rem var(--font-head); }
 .co-andmore { color: var(--muted); font-size: 0.75rem; }
 .co-method-name { flex: 1; min-width: 120px; font: 600 0.9375rem var(--font-head); }
 .co-method-tags { display: flex; flex-wrap: wrap; gap: 6px; }

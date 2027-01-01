@@ -46,6 +46,7 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
   await page.getByRole('link',{name:/^Cart \(1\), .*30\.000/}).click();
   await expect(page).toHaveURL(/\/panier$/);
   await expect(page.getByRole('heading',{name:'Your cart',exact:true})).toBeVisible();
+  await expect(page.locator('.co-logos img[src*="ooredoo"]')).toBeVisible();
   const summary=page.locator('.co-side');
   await expect(summary.getByRole('button',{name:'Sign in',exact:true})).toBeEnabled();
   await expect(page.locator('.total')).toContainText('30.000');
