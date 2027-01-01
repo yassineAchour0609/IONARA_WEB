@@ -10,6 +10,7 @@ import type { Order, Promo } from '@/types';
 import { SavedOrder, playerFieldKeyFor, redirectToPayment } from './ShopDialogs';
 import { ReceiptField, sendReceipt } from './OrderReceipt';
 import { paymentLogo } from '@/lib/paymentLogos';
+import { OOREDOO, ooredooTotal } from '@/lib/paymentFee';
 import { coverSrc } from '@/lib/covers';
 import { OldPrice } from './Price';
 
@@ -20,7 +21,7 @@ const MANUAL_METHODS: PayOption[] = [
   { id: 'wafacash', label: 'payWafacash', logos: ['wafacash'] },
   { id: 'isizitounapayment', label: 'payIzi', logos: ['izi'] },
   { id: 'virmentbancaire', label: 'payVirement', logos: ['virement'] },
-  { id: 'solde ooredoo', label: 'payOoredoo', logos: [] },
+  { id: OOREDOO, label: 'payOoredoo', logos: [] },
   { id: 'crypto', label: 'payCrypto', logos: ['crypto'] },
   // RedotPay is set aside for now: put this line back to offer it again (the backend accepts it again too, see routes/orders.js).
   // { id: 'redotpay', label: 'payRedotpay', logos: ['redotpay'] },
@@ -81,13 +82,14 @@ function PromoBox({ startOpen }: { startOpen?: boolean }) {
   </div>;
 }
 
-function Totals() {
+function Totals({ ooredoo }: { ooredoo?: ReturnType<typeof ooredooTotal> | null }) {
   const s = useShop();
   const count = s.lines.reduce((n, l) => n + l.quantity, 0);
   return <div className="totals co-totals">
     <div><span>{s.t('subtotal')} <small>({s.t('itemsCount').replace('{count}', String(count))})</small></span><span>{s.formatPrice(s.missingPrice ? null : s.subtotal)}</span></div>
     {s.discount > 0 && <div className="co-discount"><span>{s.t('discount')} · {s.appliedPromo?.code} (−{s.appliedPromo?.percent} %)</span><span>−{s.formatPrice(s.missingPrice ? null : s.discount)}</span></div>}
-    <div className="total"><strong>{s.t('total')}</strong><strong className="co-total-value">{s.formatPrice(s.missingPrice ? null : s.total)}</strong></div>
+    {ooredoo && !s.missingPrice && ooredoo.fee > 0 && <div><span>{s.t('ooredooFee')} <small>(+{ooredoo.percent} %)</small></span><span>+{s.formatPrice(ooredoo.fee)}</span></div>}
+    <div className="total"><strong>{s.t('total')}</strong><strong className="co-total-value">{s.formatPrice(s.missingPrice ? null : ooredoo ? ooredoo.total : s.total)}</strong></div>
   </div>;
 }
 
@@ -212,13 +214,15 @@ export function CheckoutPage() {
   const [chosenMethod, setPayMethod] = useState('');
   const fallback = cardAvailable && s.currency === 'TND' ? 'online' : trc20Available && s.currency === 'USD' ? 'usdt_trc20' : 'd17';
   // If the customer changes the currency in the header afterwards, fall back to a method that works in it.
-  const payMethod = !chosenMethod || (chosenMethod === 'online' && (!cardAvailable || s.currency !== 'TND')) || (chosenMethod === 'usdt_trc20' && (!trc20Available || s.currency !== 'USD')) ? fallback : chosenMethod;
+  const payMethod = !chosenMethod || (chosenMethod === 'online' && (!cardAvailable || s.currency !== 'TND')) || (chosenMethod === 'usdt_trc20' && (!trc20Available || s.currency !== 'USD')) || (chosenMethod === OOREDOO && s.currency !== 'TND') ? fallback : chosenMethod;
   const payingOnline = payMethod === 'online';
   const payingTrc20 = payMethod === 'usdt_trc20';
-  // Card payments are charged in TND and USDT is pegged to the dollar, so picking one switches the currency.
+  const ooredoo = payMethod === OOREDOO ? ooredooTotal(s.total) : null;
+  const totalToPay = ooredoo ? ooredoo.total : s.total;
+  // Card payments and Ooredoo credit are charged in TND and USDT is pegged to the dollar, so picking one switches the currency.
   function choosePayment(method: string) {
     setPayMethod(method);
-    if (method === 'online' && s.currency !== 'TND') s.setCurrency('TND');
+    if ((method === 'online' || method === OOREDOO) && s.currency !== 'TND') s.setCurrency('TND');
     if (method === 'usdt_trc20' && s.currency !== 'USD') s.setCurrency('USD');
   }
   // Only products that need an account detail for delivery ask for one.
@@ -236,7 +240,7 @@ export function CheckoutPage() {
       items: s.cart.map(i => ({ slug: i.slug, ...(i.planId ? { planId: i.planId } : {}), ...(i.region ? { region: i.region } : {}), quantity: i.quantity })),
       currency: s.currency,
       promoCode: s.appliedPromo?.code || '',
-      expectedTotal: s.total,
+      expectedTotal: totalToPay,
       paymentMethod: payMethod,
       confirmationChannel: channel,
       playerAccount: String(data.playerAccount || '').trim(),
@@ -299,7 +303,8 @@ export function CheckoutPage() {
   function methodDetails(id: string) {
     if (id === 'online') return <><p>{s.t('payCardInfo')}</p><small>{s.t('payInTnd')}</small></>;
     if (id === 'usdt_trc20') return <><p>{s.t('payTrc20Info')}</p><small>{s.t('payInUsd')}</small><p className="co-warn"><Info size={15} />{s.t('cryptoScamWarning')}</p></>;
-    return <><p>{s.t('manualInfo')}</p>
+    return <>{id === OOREDOO && ooredoo && ooredoo.fee > 0 && !s.missingPrice && <p className="co-warn"><Info size={15} /><span>{s.t('ooredooFeeInfo').replace('{percent}', String(ooredoo.percent))} <strong>{s.formatPrice(ooredoo.total)}</strong></span></p>}
+      <p>{s.t('manualInfo')}</p>
       <ReceiptField file={receipt} onChange={setReceipt} /></>;
   }
 
@@ -370,14 +375,14 @@ export function CheckoutPage() {
         <div className="co-card">
           <h2>{s.t('orderSummary')}</h2>
           <ul className="co-sum-lines">{s.lines.map(line => <SummaryLine key={line.key} line={line} />)}</ul>
-          <Totals />
+          <Totals ooredoo={ooredoo} />
           {s.missingPrice && <p className="notice">{s.t('PRICE_UNAVAILABLE')}</p>}
           <PromoBox />
           <label className="terms-check co-terms"><input type="checkbox" name="acceptTerms" required /><span>{s.t('acceptTerms')} <Link href="/conditions" target="_blank" className="accent">{s.t('legalLink')}</Link></span></label>
           {error && <p role="alert" className="error">{error}</p>}
           <button className="button primary full-width co-cta" disabled={busy || !s.user || s.missingPrice || !s.cart.length}>
             <LockKeyhole size={17} />{s.t(busy ? (payingOnline ? 'redirectingToPayment' : 'working') : (payingOnline ? 'payNow' : 'submitOrder'))}
-            {!busy && <span className="co-cta-total">· {s.formatPrice(s.missingPrice ? null : s.total)}</span>}
+            {!busy && <span className="co-cta-total">· {s.formatPrice(s.missingPrice ? null : totalToPay)}</span>}
           </button>
           <p className="co-secure"><ShieldCheck size={14} />{s.t('secureCheckout')}{payingTrc20 ? ' · TRON TRC20' : payingOnline ? ' · Konnect' : ''}</p>
         </div>

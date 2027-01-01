@@ -164,7 +164,7 @@ function OrdersTab({ onAddAccounts }: { onAddAccounts: (slug: string, variant: s
           <ul>{ord.items.map(i => <li key={i.productId}>{i.title} × {i.quantity} ({s.formatPrice(i.price, ord.currency)})</li>)}</ul>
           <div className="admin-meta-grid">
             <span><strong>{s.t('paymentMethod')}:</strong> {ord.paymentMethod}</span>
-            <span><strong>{s.t('total')}:</strong> {s.formatPrice(ord.total, ord.currency)}</span>
+            <span><strong>{s.t('total')}:</strong> {s.formatPrice(ord.total, ord.currency)}{ord.paymentFee ? ` (${s.t('ooredooFee')}: +${s.formatPrice(ord.paymentFee, ord.currency)})` : ''}</span>
             {ord.playerAccount && <span><strong>{s.t('playerFieldLabel')}:</strong> {ord.playerAccount}</span>}
             {ord.paymentProof && <span><strong>{s.t('paymentProofLabel')}:</strong> {ord.paymentProof}</span>}
             {ord.isGift && <span><Gift size={14} /> <strong>{s.t('giftRecipientLabel')}:</strong> {ord.giftRecipientName} {ord.giftMessage ? `("${ord.giftMessage}")` : ''}</span>}

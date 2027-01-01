@@ -443,6 +443,7 @@ export function OrderDetailPage({ orderNumber }: { orderNumber: string }) {
           <div className="totals">
             <div><span>{s.t('subtotal')}</span><span dir="ltr">{s.formatPrice(subtotal, order.currency)}</span></div>
             {order.discount ? <div className="od-discount"><span>{s.t('discount')}</span><span dir="ltr">−{s.formatPrice(order.discount, order.currency)}</span></div> : null}
+            {order.paymentFee ? <div><span>{s.t('ooredooFee')}</span><span dir="ltr">+{s.formatPrice(order.paymentFee, order.currency)}</span></div> : null}
             <div className="total"><span>{s.t('total')}</span><strong dir="ltr">{s.formatPrice(order.total, order.currency)}</strong></div>
           </div>
         </div>

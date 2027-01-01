@@ -22,6 +22,7 @@ function fromRow(row, items = [], accounts = [], receipt = null) {
     currency: row.currency,
     subtotal: Number(row.subtotal),
     discount: Number(row.discount),
+    paymentFee: Number(row.payment_fee),
     total: Number(row.total),
     promoCode: row.promo_code,
     paymentMethod: row.payment_method,
@@ -108,11 +109,11 @@ async function create(v) {
     await tx.query(
       `INSERT INTO orders (id, order_number, user_id, request_id, customer_name, customer_email, customer_phone, currency,
         subtotal, discount, total, promo_code, payment_method, confirmation_channel, notes, player_account, payment_proof,
-        is_gift, gift_recipient_name, gift_message, locale)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+        is_gift, gift_recipient_name, gift_message, locale, payment_fee)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
       [id, v.orderNumber, v.user, v.requestId, v.customer.name, v.customer.email, v.customer.phone, v.currency,
         v.subtotal, v.discount, v.total, v.promoCode || '', v.paymentMethod, v.confirmationChannel, v.notes, v.playerAccount, v.paymentProof,
-        v.isGift, v.giftRecipientName, v.giftMessage, v.locale],
+        v.isGift, v.giftRecipientName, v.giftMessage, v.locale, v.paymentFee || 0],
     );
     for (const item of v.items) {
       await tx.query(
@@ -131,6 +132,8 @@ const FIELDS = {
   paymentProof: 'payment_proof',
   requestSent: 'request_sent',
   paymentMethod: 'payment_method',
+  paymentFee: 'payment_fee',
+  total: 'total',
   pointsAwarded: 'points_awarded',
   onlineProvider: 'online_provider',
   onlineReference: 'online_reference',

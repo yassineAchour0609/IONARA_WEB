@@ -72,10 +72,14 @@ test('real registration, server-priced TND order, lookup and failed login', asyn
     await page.locator(`input[name="paymentMethod"][value="${method}"]`).check({force:true});
     await expect(page.locator(`input[name="paymentMethod"][value="${method}"]`)).toBeChecked();
   }
+  // Ooredoo credit: 27 DT × 1.4 = 37.8, rounded up to 38 DT. The other methods keep the normal total.
+  await expect(page.locator('.co-total-value')).toContainText('38.000');
+  await expect(page.getByRole('button',{name:/Submit order request/})).toContainText('38.000');
   // Crypto and the other currencies are set aside for now.
   await expect(page.locator('input[name="paymentMethod"][value="crypto"], input[name="paymentMethod"][value="usdt_trc20"]')).toHaveCount(0);
   await expect(page.getByRole('combobox',{name:'Currency',exact:true})).toHaveCount(0);
   await page.locator('input[name="paymentMethod"][value="flouci"]').check({force:true});
+  await expect(page.locator('.co-total-value')).toContainText('27.000');
   const receipt={name:'flouci-receipt.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')};
   await page.locator('.receipt-field input[type="file"]').setInputFiles(receipt);
   await expect(page.locator('.receipt-field')).toContainText('flouci-receipt.png');

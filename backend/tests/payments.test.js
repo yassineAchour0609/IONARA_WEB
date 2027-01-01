@@ -125,6 +125,20 @@ test('Konnect: pay link, owner-only, webhook re-verifies with the gateway before
   await sami.post(`/api/orders/${order.orderNumber}/pay`).send({}).expect(409);
 });
 
+test('an Ooredoo order paid by card in the end is charged without the Ooredoo extra', async () => {
+  useProvider('konnect');
+  const plain = (await sami.post('/api/orders').send(orderBody()).expect(201)).body.order;
+  const { order } = (await sami.post('/api/orders').send(orderBody({ paymentMethod: 'solde ooredoo' })).expect(201)).body;
+  assert.ok(Number.isInteger(order.total) && order.total > plain.total);
+  assert.equal(Math.round((order.total - order.paymentFee) * 1000), Math.round(plain.total * 1000));
+  await sami.post('/api/orders').send(orderBody({ paymentMethod: 'solde ooredoo', expectedTotal: plain.total })).expect(409);
+  await sami.post('/api/orders').send(orderBody({ paymentMethod: 'solde ooredoo', currency: 'EUR' })).expect(400);
+  await sami.post(`/api/orders/${order.orderNumber}/pay`).send({}).expect(200);
+  assert.equal(gateway.calls[0].body.amount, Math.round(plain.total * 1000));
+  const switched = await Order.findByNumber(order.orderNumber);
+  assert.deepEqual([switched.paymentMethod, switched.paymentFee, switched.total], ['online', 0, plain.total]);
+});
+
 test('Flouci: verify after redirect marks paid; amount mismatch and failure do not', async () => {
   useProvider('flouci');
   const { order } = (await sami.post('/api/orders').send(orderBody()).expect(201)).body;
